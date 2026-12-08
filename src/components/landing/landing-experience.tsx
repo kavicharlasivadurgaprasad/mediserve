@@ -6,58 +6,17 @@ import Link from "next/link";
 import { useGSAP } from "@gsap/react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
-import {
-  ArrowRight,
-  CheckCircle2,
-  FastForward,
-  Lock,
-  Move3d,
-  ShieldCheck,
-  Sparkles,
-  Truck,
-} from "lucide-react";
+import { ArrowDown, ArrowRight, CheckCircle2, Lock, Move3d, Sparkles } from "lucide-react";
 import type { SceneScrollState } from "@/components/landing/mediserve-3d-rig";
+import { CONCEPT_D_STORY_REGISTRY } from "@/components/landing/story-config";
 import { WebGLFallbackScene } from "@/components/landing/webgl-fallback";
 
 gsap.registerPlugin(useGSAP, ScrollTrigger);
 
 const Hero3DCanvas = dynamic(() => import("@/components/landing/hero-3d-canvas"), {
   ssr: false,
-  loading: () => <WebGLFallbackScene reason="Initializing 3D Showcase..." />,
+  loading: () => <WebGLFallbackScene reason="Preparing Bright Clinical Studio..." />,
 });
-
-const STORY_CHAPTERS = [
-  {
-    id: "discovery",
-    step: "01 · CLINICAL DISCOVERY",
-    title: "Batch-verified formulations with FEFO precision.",
-    body: "Every medicine in our catalogue is tracked down to individual batch expiry dates. Expiring inventory reservations lock stock atomically before checkout.",
-    bullets: ["First-Expired, First-Out batch allocation", "Clear OTC vs. Rx regulatory badges"],
-    align: "left" as const,
-  },
-  {
-    id: "verification",
-    step: "02 · PHARMACIST PRE-GATE",
-    title: "Licensed pharmacist approval before a single rupee is charged.",
-    body: "Prescriptions are stored privately outside public folders and reviewed inside a dedicated clinical portal. Payment remains locked until an authorized pharmacist approves.",
-    bullets: [
-      "Private encrypted prescription streaming",
-      "Rejected or expired Rx blocked server-side",
-    ],
-    align: "right" as const,
-  },
-  {
-    id: "delivery",
-    step: "03 · PIN-VERIFIED HANDOFF",
-    title: "Sealed cold-chain care, confirmed at your doorstep.",
-    body: "Couriers receive sealed parcel instructions only—never private medical files—and complete handoff through a rate-limited 4-digit customer confirmation PIN.",
-    bullets: [
-      "Hashed delivery PIN with retry protection",
-      "Immutable audit trail across all 4 roles",
-    ],
-    align: "left" as const,
-  },
-];
 
 export function LandingExperience({ forceFallback = false }: { forceFallback?: boolean }) {
   const rootRef = React.useRef<HTMLDivElement>(null);
@@ -68,9 +27,7 @@ export function LandingExperience({ forceFallback = false }: { forceFallback?: b
   });
 
   const [reducedMotion, setReducedMotion] = React.useState(false);
-  const [introSkipped, setIntroSkipped] = React.useState(false);
   const [scrollPercent, setScrollPercent] = React.useState(0);
-  const introTlRef = React.useRef<gsap.core.Timeline | null>(null);
 
   React.useEffect(() => {
     const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -82,22 +39,36 @@ export function LandingExperience({ forceFallback = false }: { forceFallback?: b
 
   useGSAP(
     () => {
-      if (reducedMotion || introSkipped) {
-        gsap.set("[data-intro-item]", { opacity: 1, y: 0, clearProps: "transform" });
-        gsap.set("[data-story-card]", { opacity: 1, y: 0, clearProps: "transform" });
-        return;
+      gsap.registerPlugin(ScrollTrigger);
+
+      const syncScrollProgress = () => {
+        const doc = document.documentElement;
+        const maxScroll = Math.max(1, doc.scrollHeight - window.innerHeight);
+        const progress = Math.min(1, Math.max(0, window.scrollY / maxScroll));
+        scrollRef.current.progress = progress;
+        scrollRef.current.invalidate?.();
+        setScrollPercent(Math.round(progress * 100));
+      };
+
+      window.addEventListener("scroll", syncScrollProgress, { passive: true });
+      syncScrollProgress();
+
+      if (reducedMotion) {
+        gsap.set("[data-s1-reveal]", { opacity: 1, y: 0, clearProps: "transform" });
+        gsap.set("[data-s2-card]", { opacity: 1, y: 0, clearProps: "transform" });
+        return () => {
+          window.removeEventListener("scroll", syncScrollProgress);
+        };
       }
 
-      // Coordinated cinematic intro timeline (~1.0s, non-blocking)
-      const tl = gsap.timeline({ defaults: { ease: "power3.out" } });
-      introTlRef.current = tl;
-      tl.fromTo(
-        "[data-intro-item]",
-        { opacity: 0, y: 18 },
-        { opacity: 1, y: 0, duration: 0.55, stagger: 0.08 }
+      // Scene 1: Coordinated Apple-style staggered studio reveal (~0.8s, non-blocking)
+      gsap.fromTo(
+        "[data-s1-reveal]",
+        { opacity: 0, y: 16 },
+        { opacity: 1, y: 0, duration: 0.65, stagger: 0.08, ease: "power3.out" }
       );
 
-      // Scroll-driven 3D camera progress & story cards
+      // Scene 2: Reversible scroll-controlled capsule rotation, split & particle choreography
       ScrollTrigger.create({
         trigger: rootRef.current,
         start: "top top",
@@ -105,70 +76,73 @@ export function LandingExperience({ forceFallback = false }: { forceFallback?: b
         scrub: 0.65,
         onUpdate: (self) => {
           scrollRef.current.progress = self.progress;
+          scrollRef.current.invalidate?.();
           setScrollPercent(Math.round(self.progress * 100));
         },
       });
 
-      gsap.utils.toArray<HTMLElement>("[data-story-card]").forEach((card) => {
+      gsap.utils.toArray<HTMLElement>("[data-s2-card]").forEach((card) => {
         gsap.fromTo(
           card,
-          { opacity: 0.2, y: 24 },
+          { opacity: 0.88, y: 14 },
           {
             opacity: 1,
             y: 0,
-            duration: 0.4,
+            duration: 0.3,
             ease: "power2.out",
             scrollTrigger: {
               trigger: card,
-              start: "top 92%",
-              end: "top 55%",
+              start: "top 96%",
+              end: "top 65%",
               toggleActions: "play none none reverse",
             },
           }
         );
       });
+
+      ScrollTrigger.refresh();
+      return () => {
+        window.removeEventListener("scroll", syncScrollProgress);
+      };
     },
-    { scope: rootRef, dependencies: [reducedMotion, introSkipped] }
+    { scope: rootRef, dependencies: [reducedMotion] }
   );
 
-  const handleSkipIntro = () => {
-    introTlRef.current?.progress(1).kill();
-    setIntroSkipped(true);
-  };
+  const upcomingScenes = CONCEPT_D_STORY_REGISTRY.filter((s) => !s.active);
 
   return (
     <div
       ref={rootRef}
-      className="relative min-h-screen bg-[#031410] text-slate-50 selection:bg-emerald-400/30 selection:text-emerald-100"
+      className="relative min-h-screen bg-[#F8FAFC] text-[#0F172A] selection:bg-[#BAE6FD]/60 selection:text-[#0F172A]"
     >
-      {/* Fixed Interactive 3D WebGL Canvas Backdrop */}
+      {/* Persistent Fixed Bright Studio 3D Canvas */}
       <div className="fixed inset-0 z-0">
         <Hero3DCanvas
           scrollRef={scrollRef}
           reducedMotion={reducedMotion}
           forceFallback={forceFallback}
         />
-        {/* Subtle radial edge vignette keeping soft white text ultra-legible */}
+        {/* Subtle studio vignette on desktop left edge only so mobile top capsule stays crisp */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#031410]/80 via-transparent to-[#031410]/45"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-t from-white/75 via-transparent to-transparent lg:bg-gradient-to-r lg:from-white/75 lg:via-white/20 lg:to-transparent"
         />
       </div>
 
-      {/* Top Glass Header (Always immediately interactive) */}
-      <header className="fixed top-0 right-0 left-0 z-30 border-b border-emerald-300/10 bg-[#031410]/65 backdrop-blur-xl">
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 lg:h-[72px] lg:px-8">
+      {/* Apple-Inspired Frosted Pearl Navigation */}
+      <header className="fixed top-0 right-0 left-0 z-30 border-b border-slate-200/70 bg-white/75 backdrop-blur-xl">
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 lg:h-[68px] lg:px-8">
           <Link
             href="/"
-            className="flex items-center gap-2.5 rounded-xl focus-visible:ring-2 focus-visible:ring-emerald-400 focus-visible:outline-none"
+            className="flex items-center gap-2.5 rounded-xl focus-visible:ring-2 focus-visible:ring-[#0284C7] focus-visible:outline-none"
           >
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500 text-[#031410] shadow-[0_0_24px_rgba(16,185,129,0.45)]">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#0284C7] text-white shadow-[0_6px_18px_rgba(2,132,199,0.28)]">
               <svg
                 viewBox="0 0 24 24"
                 className="h-5 w-5"
                 fill="none"
                 stroke="currentColor"
-                strokeWidth="2.6"
+                strokeWidth="2.5"
                 strokeLinecap="round"
                 aria-hidden="true"
               >
@@ -176,207 +150,258 @@ export function LandingExperience({ forceFallback = false }: { forceFallback?: b
               </svg>
             </div>
             <div className="leading-tight">
-              <span className="font-display text-lg font-bold tracking-tight text-white">
+              <span className="font-display text-lg font-bold tracking-tight text-[#0F172A]">
                 MediServe
               </span>
-              <span className="hidden text-[10px] font-medium tracking-wider text-emerald-300/80 uppercase sm:block">
-                Future of Healthcare Delivery
+              <span className="hidden text-[10px] font-semibold tracking-wider text-[#0284C7] uppercase sm:block">
+                Concept D · Clinical Studio
               </span>
             </div>
           </Link>
 
           <nav
-            aria-label="Story chapters"
-            className="hidden items-center gap-6 text-xs font-medium text-slate-300 md:flex"
+            aria-label="Storytelling navigation"
+            className="hidden items-center gap-7 text-xs font-semibold text-slate-600 md:flex"
           >
-            <a href="#discovery" className="transition-colors hover:text-emerald-300">
-              Discovery
+            <a href="#scene-care" className="transition-colors hover:text-[#0284C7]">
+              Overview
             </a>
-            <a href="#verification" className="transition-colors hover:text-emerald-300">
-              Rx Pre-Gate
+            <a href="#scene-inside" className="transition-colors hover:text-[#0284C7]">
+              Inside the Capsule
             </a>
-            <a href="#delivery" className="transition-colors hover:text-emerald-300">
-              Doorstep PIN
+            <a href="#scene-standards" className="transition-colors hover:text-[#0284C7]">
+              Clinical Standards
             </a>
-            <a href="#get-started" className="transition-colors hover:text-emerald-300">
-              Get Started
-            </a>
+            <Link href="/shop" className="transition-colors hover:text-[#0284C7]">
+              Demo Marketplace
+            </Link>
           </nav>
 
           <div className="flex items-center gap-2 sm:gap-2.5">
-            {!introSkipped && !reducedMotion && (
-              <button
-                type="button"
-                onClick={handleSkipIntro}
-                className="hidden h-10 cursor-pointer items-center gap-1.5 rounded-xl border border-emerald-300/20 bg-white/5 px-3 text-xs font-medium text-emerald-200 transition-colors hover:bg-white/10 sm:inline-flex"
-              >
-                <FastForward className="h-3.5 w-3.5" />
-                <span>Skip Intro</span>
-              </button>
-            )}
             <Link
               href="/login"
-              className="inline-flex h-10 items-center rounded-xl border border-emerald-300/25 bg-[#06261E]/80 px-3.5 text-xs font-semibold text-white transition-colors hover:border-emerald-300/60 hover:bg-[#083529]"
+              className="inline-flex h-10 items-center rounded-full border border-slate-300/90 bg-white px-4 text-xs font-semibold text-[#0F172A] transition-colors hover:border-[#0284C7] hover:text-[#0284C7]"
             >
               Login
             </Link>
             <Link
-              href="/shop"
-              className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-emerald-500 px-3.5 text-xs font-semibold text-[#031410] shadow-[0_4px_20px_rgba(16,185,129,0.35)] transition-colors hover:bg-emerald-400"
+              href="/register"
+              className="inline-flex h-10 items-center gap-1.5 rounded-full bg-[#0284C7] px-4 text-xs font-semibold text-white shadow-[0_6px_20px_rgba(2,132,199,0.28)] transition-colors hover:bg-[#0369A1]"
             >
-              <span>Demo Shop</span>
+              <span>Get Started</span>
               <ArrowRight className="h-3.5 w-3.5" />
             </Link>
           </div>
         </div>
 
-        {/* Subtle scroll progress bar */}
-        <div className="h-[2px] w-full bg-emerald-950/80">
+        {/* Hairline Ocean-Blue scroll progress indicator */}
+        <div className="h-[2px] w-full bg-slate-200/70">
           <div
-            className="h-full bg-gradient-to-r from-emerald-500 to-emerald-300 transition-[width] duration-75"
+            data-testid="scroll-progress-bar"
+            className="h-full bg-[#0284C7] transition-[width] duration-75"
             style={{ width: `${scrollPercent}%` }}
           />
         </div>
       </header>
 
-      {/* Scroll-Driven Storytelling Overlay (pointer-events-none lets users drag 3D canvas freely!) */}
+      {/* Scroll-Driven Storytelling Track (pointer-events-none lets users drag 3D capsule freely) */}
       <main className="pointer-events-none relative z-10">
-        {/* CHAPTER 1: Full-Viewport 3D Hero */}
+        {/* ================================================================= */}
+        {/* SCENE 1 — A NEW DIMENSION OF CARE                                 */}
+        {/* ================================================================= */}
         <section
-          id="intro"
-          className="mx-auto flex min-h-screen max-w-7xl flex-col justify-end px-4 pt-24 pb-12 sm:px-6 lg:justify-center lg:px-8"
+          id="scene-care"
+          className="relative mx-auto flex min-h-screen max-w-7xl flex-col justify-end px-4 pt-20 pb-6 sm:px-6 lg:justify-center lg:px-8 lg:pt-24 lg:pb-10"
         >
-          <div className="pointer-events-auto max-w-xl rounded-3xl border border-emerald-300/15 bg-[#041A14]/70 p-6 backdrop-blur-xl sm:p-8 lg:bg-[#041A14]/55">
+          <div className="pointer-events-auto max-w-xl rounded-3xl border border-slate-200/80 bg-white/80 p-5 shadow-[0_24px_60px_-20px_rgba(15,23,42,0.1)] backdrop-blur-xl sm:p-8 lg:bg-white/75 lg:p-9">
             <div
-              data-intro-item
-              className="inline-flex items-center gap-2 rounded-full border border-emerald-300/25 bg-emerald-400/10 px-3.5 py-1 text-xs font-semibold text-emerald-200"
+              data-s1-reveal
+              className="inline-flex items-center gap-2 rounded-full border border-[#BAE6FD] bg-[#F0F9FF] px-3.5 py-1 text-[11px] font-semibold tracking-wider text-[#0284C7] uppercase"
             >
-              <Sparkles className="h-3.5 w-3.5 text-emerald-300" />
-              <span>MediServe Clinical Platform</span>
+              <Sparkles className="h-3.5 w-3.5" />
+              <span>A New Dimension of Care</span>
             </div>
 
             <h1
-              data-intro-item
-              className="font-display mt-5 text-4xl leading-[1.06] font-bold tracking-tight text-white sm:text-5xl lg:text-6xl"
+              data-s1-reveal
+              className="font-display mt-5 text-4xl leading-[1.06] font-bold tracking-tight text-[#0F172A] sm:text-5xl lg:text-[3.75rem]"
             >
-              Healthcare.{" "}
-              <span className="bg-gradient-to-r from-emerald-300 to-teal-200 bg-clip-text text-transparent">
-                Reimagined.
-              </span>
+              Healthcare. <span className="block text-[#0284C7]">Beautifully simplified.</span>
             </h1>
 
-            <p data-intro-item className="mt-4 text-sm leading-relaxed text-slate-300 sm:text-base">
-              Precision medicine delivery engineered around licensed pharmacist verification before
-              payment, FEFO batch transparency, and PIN-confirmed doorstep handoff.
+            <p data-s1-reveal className="mt-4 text-base leading-relaxed text-slate-600 sm:text-lg">
+              A smarter way to experience everyday care.
             </p>
 
-            <div data-intro-item className="mt-7 flex flex-wrap items-center gap-3">
+            <div data-s1-reveal className="mt-7 flex flex-wrap items-center gap-3">
               <Link
                 href="/shop"
-                className="inline-flex h-12 items-center gap-2 rounded-xl bg-emerald-500 px-5 text-sm font-semibold text-[#031410] shadow-[0_8px_28px_rgba(16,185,129,0.35)] transition-all hover:bg-emerald-400"
+                className="inline-flex h-12 items-center gap-2 rounded-full bg-[#0284C7] px-6 text-sm font-semibold text-white shadow-[0_10px_28px_rgba(2,132,199,0.28)] transition-all hover:bg-[#0369A1]"
               >
                 <span>Preview Demo Marketplace</span>
                 <ArrowRight className="h-4 w-4" />
               </Link>
               <Link
                 href="/login"
-                className="inline-flex h-12 items-center gap-2 rounded-xl border border-emerald-300/25 bg-white/5 px-5 text-sm font-semibold text-white transition-colors hover:border-emerald-300/60 hover:bg-white/10"
+                className="inline-flex h-12 items-center gap-2 rounded-full border border-slate-300 bg-white px-6 text-sm font-semibold text-[#0F172A] transition-colors hover:border-[#0284C7] hover:text-[#0284C7]"
               >
-                <span>Sign In</span>
+                <Lock className="h-3.5 w-3.5 text-[#0284C7]" />
+                <span>Login</span>
               </Link>
             </div>
 
             <div
-              data-intro-item
-              className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-emerald-300/15 pt-4 text-xs text-slate-400"
+              data-s1-reveal
+              className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/80 pt-4 text-xs text-slate-500"
             >
-              <span className="inline-flex items-center gap-1.5 text-emerald-200/90">
-                <Move3d className="h-4 w-4 text-emerald-400" />
-                Drag open canvas to rotate 3D bottle
+              <span className="inline-flex items-center gap-1.5 font-medium text-slate-700">
+                <Move3d className="h-4 w-4 text-[#0284C7]" />
+                Drag open studio to inspect capsule
               </span>
               <span className="font-mono text-[11px] text-slate-400">
-                Academic Prototype · Synthetic Data
+                Synthetic Prototype · Scenes 1–2
               </span>
+            </div>
+          </div>
+
+          {/* Animated Scroll Indicator */}
+          <a
+            href="#scene-inside"
+            aria-label="Scroll to discover what's inside"
+            className="pointer-events-auto mx-auto mt-8 inline-flex flex-col items-center gap-2 text-xs font-semibold text-slate-600 transition-colors hover:text-[#0284C7] lg:absolute lg:bottom-7 lg:left-1/2 lg:mt-0 lg:-translate-x-1/2"
+          >
+            <span>Scroll to discover what&apos;s inside</span>
+            <span className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 bg-white/90 shadow-xs">
+              <ArrowDown
+                className={`h-4 w-4 text-[#0284C7] ${reducedMotion ? "" : "animate-bounce"}`}
+              />
+            </span>
+          </a>
+        </section>
+
+        {/* ================================================================= */}
+        {/* SCENE 2 — DISCOVER WHAT'S INSIDE (SCROLL-CONTROLLED CAPSULE)      */}
+        {/* ================================================================= */}
+        <section
+          id="scene-inside"
+          className="mx-auto flex min-h-[95vh] max-w-7xl items-center px-4 py-20 sm:px-6 lg:px-8"
+        >
+          <div
+            data-s2-card
+            className="pointer-events-auto max-w-md rounded-3xl border border-slate-200/80 bg-white/82 p-7 shadow-[0_24px_60px_-20px_rgba(15,23,42,0.12)] backdrop-blur-xl sm:p-9"
+          >
+            <p className="font-mono text-xs font-semibold tracking-wider text-[#0284C7]">
+              SCENE 02 · DISCOVER WHAT&apos;S INSIDE
+            </p>
+            <h2 className="font-display mt-3 text-3xl leading-tight font-bold text-[#0F172A]">
+              Engineered clarity in every formulation.
+            </h2>
+            <p className="mt-3.5 text-sm leading-relaxed text-slate-600 sm:text-base">
+              As you scroll, the frosted sky-blue dome rotates horizontal and separates smoothly to
+              reveal pure clinical particles—representing verified batch integrity and pharmacist
+              accountability inside every MediServe order.
+            </p>
+          </div>
+        </section>
+
+        <section
+          id="scene-standards"
+          className="mx-auto flex min-h-[95vh] max-w-7xl items-center justify-end px-4 py-20 sm:px-6 lg:px-8"
+        >
+          <div
+            data-s2-card
+            className="pointer-events-auto w-full max-w-lg rounded-3xl border border-slate-200/80 bg-white/85 p-7 shadow-[0_24px_60px_-20px_rgba(15,23,42,0.12)] backdrop-blur-xl sm:p-9"
+          >
+            <p className="font-mono text-xs font-semibold tracking-wider text-[#0284C7]">
+              CLINICAL ARCHITECTURE
+            </p>
+            <h2 className="font-display mt-2.5 text-2xl leading-snug font-bold text-[#0F172A] sm:text-3xl">
+              Safety built before payment ever happens.
+            </h2>
+
+            <div className="mt-6 space-y-4">
+              {[
+                {
+                  title: "Pharmacist Approval Before Payment",
+                  desc: "Orders containing Rx medicines remain gated until a licensed pharmacist reviews and approves the prescription.",
+                },
+                {
+                  title: "FEFO Expiring Stock Reservations",
+                  desc: "Row-locked non-expired batch allocation prevents overselling while keeping medicine freshness transparent.",
+                },
+                {
+                  title: "Private Prescription Storage",
+                  desc: "Uploaded prescriptions are isolated outside public folders and streamed solely to authorized reviewers.",
+                },
+              ].map((item) => (
+                <div
+                  key={item.title}
+                  className="flex items-start gap-3 rounded-2xl border border-slate-200/80 bg-[#F8FAFC]/90 p-4"
+                >
+                  <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-[#0284C7]" />
+                  <div>
+                    <h3 className="font-display text-sm font-semibold text-[#0F172A]">
+                      {item.title}
+                    </h3>
+                    <p className="mt-1 text-xs leading-relaxed text-slate-600">{item.desc}</p>
+                  </div>
+                </div>
+              ))}
             </div>
           </div>
         </section>
 
-        {/* CHAPTERS 2, 3, 4: Scroll Storytelling Sections */}
-        {STORY_CHAPTERS.map((chapter) => (
-          <section
-            key={chapter.id}
-            id={chapter.id}
-            className="mx-auto flex min-h-[88vh] max-w-7xl items-center px-4 py-20 sm:px-6 lg:px-8"
-          >
-            <div
-              data-story-card
-              className={`pointer-events-auto w-full max-w-lg rounded-3xl border border-emerald-300/20 bg-[#041A14]/75 p-6 shadow-[0_24px_60px_rgba(0,0,0,0.45)] backdrop-blur-xl sm:p-8 ${
-                chapter.align === "right" ? "ml-auto" : "mr-auto"
-              }`}
-            >
-              <p className="font-mono text-xs font-semibold tracking-wider text-emerald-300">
-                {chapter.step}
-              </p>
-              <h2 className="font-display mt-3 text-2xl leading-snug font-bold text-white sm:text-3xl">
-                {chapter.title}
-              </h2>
-              <p className="mt-3 text-sm leading-relaxed text-slate-300 sm:text-base">
-                {chapter.body}
-              </p>
-              <ul className="mt-5 space-y-2.5 border-t border-emerald-300/15 pt-4 text-xs text-emerald-100/90 sm:text-sm">
-                {chapter.bullets.map((b) => (
-                  <li key={b} className="flex items-center gap-2.5">
-                    <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
-                    <span>{b}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </section>
-        ))}
-
-        {/* CHAPTER 5: Final Get Started Showcase */}
-        <section
-          id="get-started"
-          className="mx-auto flex min-h-[80vh] max-w-7xl items-center justify-center px-4 py-20 sm:px-6 lg:px-8"
-        >
+        {/* Transition & Extensible Future Scenes Preview */}
+        <section className="mx-auto flex min-h-[75vh] max-w-7xl items-center justify-center px-4 py-20 sm:px-6 lg:px-8">
           <div
-            data-story-card
-            className="pointer-events-auto w-full max-w-2xl rounded-[32px] border border-emerald-300/25 bg-[#041A14]/80 p-8 text-center shadow-[0_30px_80px_rgba(0,0,0,0.55)] backdrop-blur-2xl sm:p-12"
+            data-s2-card
+            className="pointer-events-auto w-full max-w-3xl rounded-[32px] border border-slate-200/90 bg-white/95 p-8 text-center shadow-[0_30px_80px_-24px_rgba(15,23,42,0.14)] backdrop-blur-2xl sm:p-11"
           >
-            <div className="mx-auto inline-flex items-center gap-2 rounded-full border border-emerald-300/25 bg-emerald-400/10 px-3.5 py-1 text-xs font-semibold text-emerald-200">
-              <ShieldCheck className="h-3.5 w-3.5 text-emerald-300" />
-              <span>Ready to Explore MediServe</span>
-            </div>
-
-            <h2 className="font-display mt-5 text-3xl font-bold tracking-tight text-white sm:text-4xl">
-              Step into the clinical marketplace.
-            </h2>
-            <p className="mx-auto mt-3 max-w-lg text-sm leading-relaxed text-slate-300 sm:text-base">
-              Sign in through our animated portal experience or launch the explicitly labeled Demo
-              Marketplace preview to explore synthetic medicines and live cart controls.
+            <p className="font-mono text-xs font-semibold tracking-wider text-[#0284C7]">
+              SCENES 01–02 COMPLETE · NEXT CHAPTERS READY AFTER APPROVAL
             </p>
+            <h2 className="font-display mt-3 text-3xl font-bold tracking-tight text-[#0F172A] sm:text-4xl">
+              Experience the marketplace preview now.
+            </h2>
+            <p className="mx-auto mt-3 max-w-xl text-sm leading-relaxed text-slate-600 sm:text-base">
+              Scroll back up to smoothly re-seal the capsule, or enter our demo marketplace and
+              authentication views while Scenes 3–6 await your visual sign-off.
+            </p>
+
+            {/* Extensible Scene 3–6 Roadmap Chips */}
+            <div className="mt-6 grid grid-cols-1 gap-2.5 text-left sm:grid-cols-2">
+              {upcomingScenes.map((scene) => (
+                <div
+                  key={scene.id}
+                  className="rounded-2xl border border-slate-200/80 bg-[#F1F5F9]/80 px-4 py-3"
+                >
+                  <p className="font-mono text-[10px] font-semibold text-[#0284C7]">
+                    SCENE 0{scene.order} · QUEUED
+                  </p>
+                  <p className="mt-0.5 text-xs font-semibold text-[#0F172A]">{scene.title}</p>
+                </div>
+              ))}
+            </div>
 
             <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
               <Link
-                href="/login"
-                className="inline-flex h-12 items-center gap-2 rounded-xl bg-emerald-500 px-6 text-sm font-semibold text-[#031410] shadow-[0_8px_28px_rgba(16,185,129,0.35)] transition-colors hover:bg-emerald-400"
+                href="/shop"
+                className="inline-flex h-12 items-center gap-2 rounded-full bg-[#0284C7] px-6 text-sm font-semibold text-white shadow-[0_10px_28px_rgba(2,132,199,0.28)] transition-colors hover:bg-[#0369A1]"
               >
-                <Lock className="h-4 w-4" />
+                <span>Preview Demo Marketplace (/shop)</span>
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+              <Link
+                href="/login"
+                className="inline-flex h-12 items-center gap-2 rounded-full border border-slate-300 bg-white px-6 text-sm font-semibold text-[#0F172A] transition-colors hover:border-[#0284C7] hover:text-[#0284C7]"
+              >
                 <span>Login</span>
               </Link>
               <Link
                 href="/register"
-                className="inline-flex h-12 items-center gap-2 rounded-xl border border-emerald-300/30 bg-white/5 px-6 text-sm font-semibold text-white transition-colors hover:bg-white/10"
+                className="inline-flex h-12 items-center gap-2 rounded-full border border-slate-200 bg-[#F1F5F9] px-6 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-200/70"
               >
-                <span>Create Account</span>
-              </Link>
-              <Link
-                href="/shop"
-                className="inline-flex h-12 items-center gap-2 rounded-xl border border-emerald-400/35 bg-emerald-950/60 px-5 text-sm font-semibold text-emerald-200 transition-colors hover:bg-emerald-900/70"
-              >
-                <Truck className="h-4 w-4 text-emerald-300" />
-                <span>Demo Marketplace (/shop)</span>
+                <span>Register</span>
               </Link>
             </div>
           </div>

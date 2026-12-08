@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
+import { CONCEPT_D_STORY_REGISTRY } from "@/components/landing/story-config";
 import { SYNTHETIC_MEDICINES } from "@/data/medicines";
 import { parseEnv } from "@/lib/env";
 import { calculateDiscountPercent, formatPaiseToINR } from "@/lib/utils";
@@ -42,6 +43,16 @@ describe("Mock medicine service", () => {
 
     const suggestions = await medicineService.searchSuggestions("paracetamol");
     expect(suggestions.some((m) => m.slug.includes("paracetamol"))).toBe(true);
+  });
+});
+
+describe("Concept D 6-scene story registry", () => {
+  it("activates Scenes 1–2 and queues Scenes 3–6 cleanly", () => {
+    expect(CONCEPT_D_STORY_REGISTRY).toHaveLength(6);
+    expect(CONCEPT_D_STORY_REGISTRY.filter((s) => s.active).map((s) => s.order)).toEqual([1, 2]);
+    expect(CONCEPT_D_STORY_REGISTRY.filter((s) => !s.active).map((s) => s.order)).toEqual([
+      3, 4, 5, 6,
+    ]);
   });
 });
 

@@ -7,40 +7,55 @@ export function WebGLFallbackScene({ reason }: { reason?: string }) {
   return (
     <div
       data-testid="webgl-fallback"
-      className="relative flex h-full w-full items-center justify-center overflow-hidden bg-gradient-to-br from-[#031410] via-[#05231B] to-[#020E0B]"
+      className="relative flex h-full w-full items-center justify-center overflow-hidden bg-gradient-to-b from-white via-[#F8FAFC] to-[#F1F5F9]"
     >
-      {/* Subtle architectural radial glow */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute h-[460px] w-[460px] rounded-full bg-emerald-500/15 blur-3xl"
+        className="pointer-events-none absolute h-[420px] w-[420px] rounded-full bg-[#BAE6FD]/45 blur-3xl"
       />
 
       <div className="relative flex flex-col items-center px-6 text-center">
-        <div className="flex h-28 w-28 items-center justify-center rounded-3xl border border-emerald-300/25 bg-[#06261E]/80 shadow-[0_24px_60px_rgba(16,185,129,0.2)] backdrop-blur-xl">
+        {/* Clean Pearl White & Sky Blue Capsule Studio Emblem */}
+        <div className="flex h-36 w-36 items-center justify-center rounded-full border border-slate-200/80 bg-white/85 shadow-[0_24px_60px_-15px_rgba(2,132,199,0.18)] backdrop-blur-xl">
           <svg
-            viewBox="0 0 80 80"
-            className="h-16 w-16"
+            viewBox="0 0 96 96"
+            className="h-24 w-24 -rotate-12"
             role="img"
-            aria-label="MediServe clinical bottle emblem"
+            aria-label="MediServe translucent sky-blue and pearl-white capsule"
           >
-            <rect x="26" y="14" width="28" height="10" rx="3" fill="#CBD5E1" />
+            <defs>
+              <linearGradient id="capSky" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stopColor="#E0F2FE" />
+                <stop offset="100%" stopColor="#38BDF8" />
+              </linearGradient>
+            </defs>
             <rect
-              x="20"
-              y="24"
-              width="40"
-              height="44"
-              rx="10"
-              fill="#064E3B"
-              stroke="#6EE7B7"
-              strokeWidth="2"
+              x="30"
+              y="14"
+              width="36"
+              height="36"
+              rx="18"
+              fill="url(#capSky)"
+              stroke="#0284C7"
+              strokeWidth="1.5"
             />
-            <path d="M40 38v16M32 46h16" stroke="#A7F3D0" strokeWidth="3.5" strokeLinecap="round" />
+            <rect
+              x="32"
+              y="46"
+              width="32"
+              height="36"
+              rx="16"
+              fill="#FFFFFF"
+              stroke="#CBD5E1"
+              strokeWidth="1.5"
+            />
+            <line x1="30" y1="48" x2="66" y2="48" stroke="#0284C7" strokeWidth="2" />
           </svg>
         </div>
 
-        <div className="mt-5 inline-flex items-center gap-2 rounded-full border border-emerald-300/25 bg-[#06261E]/80 px-3.5 py-1 text-xs font-medium text-emerald-200">
-          <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
-          <span>{reason ?? "Adaptive Clinical Fallback View"}</span>
+        <div className="mt-5 inline-flex items-center gap-2 rounded-full border border-sky-200 bg-white/90 px-3.5 py-1 text-xs font-medium text-slate-700 shadow-xs">
+          <ShieldCheck className="h-3.5 w-3.5 text-[#0284C7]" />
+          <span>{reason ?? "Concept D Clinical Studio Fallback"}</span>
         </div>
       </div>
     </div>

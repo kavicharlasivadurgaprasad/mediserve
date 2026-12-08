@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { Canvas } from "@react-three/fiber";
-import { MediServe3DRig, type SceneScrollState } from "@/components/landing/mediserve-3d-rig";
+import { MediServeConceptDRig, type SceneScrollState } from "@/components/landing/mediserve-3d-rig";
 import { WebGLFallbackScene } from "@/components/landing/webgl-fallback";
 import { detectWebGLSupport } from "@/lib/webgl";
 
@@ -91,6 +91,7 @@ export default function Hero3DCanvas({
     const dy = e.clientY - dragStartRef.current.y;
     scrollRef.current.dragYaw = dragStartRef.current.yaw + dx * 0.008;
     scrollRef.current.dragPitch = dragStartRef.current.pitch + dy * 0.004;
+    scrollRef.current.invalidate?.();
   };
 
   const handlePointerUp = () => {
@@ -98,11 +99,11 @@ export default function Hero3DCanvas({
     dragStartRef.current = null;
   };
 
-  if (webglReady === false) {
+  if (!webglReady) {
     return (
       <div ref={containerRef} className="h-full w-full">
         <WebGLFallbackScene
-          reason={forceFallback ? "Fallback Mode Active" : "WebGL Unavailable — Safe View"}
+          reason={forceFallback ? "Fallback Mode Active" : "WebGL Unavailable — Safe Studio View"}
         />
       </div>
     );
@@ -121,22 +122,20 @@ export default function Hero3DCanvas({
       style={{ touchAction: "pan-y" }}
       className={`h-full w-full select-none ${isDragging ? "cursor-grabbing" : "cursor-grab"}`}
     >
-      {webglReady && (
-        <CanvasErrorBoundary fallback={<WebGLFallbackScene reason="WebGL Safe Fallback" />}>
-          <Canvas
-            dpr={isMobile ? [1, 1.25] : [1, 1.5]}
-            frameloop={shouldRenderLoop ? "always" : "demand"}
-            camera={{ position: [-0.65, 0.35, 5.8], fov: 40, near: 0.1, far: 40 }}
-            gl={{ antialias: true, powerPreference: "high-performance", alpha: false }}
-          >
-            <MediServe3DRig
-              scrollRef={scrollRef}
-              isMobile={isMobile}
-              reducedMotion={reducedMotion}
-            />
-          </Canvas>
-        </CanvasErrorBoundary>
-      )}
+      <CanvasErrorBoundary fallback={<WebGLFallbackScene reason="WebGL Safe Studio View" />}>
+        <Canvas
+          dpr={isMobile ? [1, 1.25] : [1, 1.5]}
+          frameloop={shouldRenderLoop ? "always" : "demand"}
+          camera={{ position: [-0.82, 0.48, 5.75], fov: 38, near: 0.1, far: 40 }}
+          gl={{ antialias: true, powerPreference: "high-performance", alpha: false }}
+        >
+          <MediServeConceptDRig
+            scrollRef={scrollRef}
+            isMobile={isMobile}
+            reducedMotion={reducedMotion}
+          />
+        </Canvas>
+      </CanvasErrorBoundary>
     </div>
   );
 }

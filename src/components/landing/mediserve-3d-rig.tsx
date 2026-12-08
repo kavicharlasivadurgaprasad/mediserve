@@ -1,191 +1,95 @@
 "use client";
 
 import * as React from "react";
-import { useFrame } from "@react-three/fiber";
-import { Float } from "@react-three/drei/core/Float";
+import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
-import { createBottleLabelTexture } from "@/lib/webgl";
+import {
+  createCapsuleBandTexture,
+  createSoftContactShadowTexture,
+  createStudioEnvironment,
+} from "@/lib/webgl";
 
 export interface SceneScrollState {
   progress: number;
   dragYaw: number;
   dragPitch: number;
+  invalidate?: () => void;
 }
 
-interface CapsuleSpec {
-  id: string;
-  basePos: [number, number, number];
-  rot: [number, number, number];
+interface ParticleSeed {
+  homePos: THREE.Vector3;
+  targetPos: THREE.Vector3;
+  phase: number;
   scale: number;
-  speed: number;
-  accentColor: string;
+  colorHex: string;
 }
 
-const CAPSULE_SPECS: CapsuleSpec[] = [
-  {
-    id: "c1",
-    basePos: [-2.2, 1.15, 0.7],
-    rot: [0.6, 0.4, 0.3],
-    scale: 0.9,
-    speed: 1.1,
-    accentColor: "#10B981",
-  },
-  {
-    id: "c2",
-    basePos: [2.15, 1.35, -0.4],
-    rot: [-0.4, 0.9, 0.5],
-    scale: 0.85,
-    speed: 0.95,
-    accentColor: "#6EE7B7",
-  },
-  {
-    id: "c3",
-    basePos: [-1.85, -0.95, 1.1],
-    rot: [0.3, -0.6, 0.9],
-    scale: 0.78,
-    speed: 1.25,
-    accentColor: "#34D399",
-  },
-  {
-    id: "c4",
-    basePos: [2.35, -0.8, 0.9],
-    rot: [-0.7, 0.2, -0.4],
-    scale: 0.82,
-    speed: 1.0,
-    accentColor: "#059669",
-  },
-  {
-    id: "c5",
-    basePos: [-0.95, 1.95, -1.2],
-    rot: [0.9, 0.3, -0.6],
-    scale: 0.68,
-    speed: 0.85,
-    accentColor: "#A7F3D0",
-  },
-  {
-    id: "c6",
-    basePos: [1.35, -1.45, -0.9],
-    rot: [0.2, 1.1, 0.3],
-    scale: 0.72,
-    speed: 1.15,
-    accentColor: "#10B981",
-  },
-  {
-    id: "c7",
-    basePos: [-2.85, 0.1, -1.4],
-    rot: [-0.5, -0.3, 0.7],
-    scale: 0.62,
-    speed: 0.9,
-    accentColor: "#6EE7B7",
-  },
-  {
-    id: "c8",
-    basePos: [2.9, 0.35, -1.3],
-    rot: [0.4, -0.8, 0.2],
-    scale: 0.64,
-    speed: 1.05,
-    accentColor: "#34D399",
-  },
-];
+function createUpperCapGeometry(radialSegments: number): THREE.LatheGeometry {
+  const points: THREE.Vector2[] = [];
+  const r = 0.72;
+  const domeSteps = 18;
 
-function TwoToneCapsule({
-  spec,
-  scrollRef,
-  reducedMotion,
-}: {
-  spec: CapsuleSpec;
-  scrollRef: React.RefObject<SceneScrollState>;
-  reducedMotion: boolean;
-}) {
-  const groupRef = React.useRef<THREE.Group>(null);
+  // Top hemispherical dome
+  for (let i = 0; i <= domeSteps; i++) {
+    const theta = (i / domeSteps) * (Math.PI / 2);
+    const x = Math.sin(theta) * r;
+    const y = 0.72 + Math.cos(theta) * r;
+    points.push(new THREE.Vector2(x, y));
+  }
 
-  useFrame((state, delta) => {
-    const g = groupRef.current;
-    if (!g) return;
-    const p = scrollRef.current?.progress ?? 0;
+  // Straight outer skirt down to locking band
+  points.push(new THREE.Vector2(r, 0.34));
+  // Subtle pharmaceutical locking groove
+  points.push(new THREE.Vector2(r * 0.965, 0.28));
+  points.push(new THREE.Vector2(r * 0.965, 0.21));
+  points.push(new THREE.Vector2(r, 0.16));
+  // Rounded beveled bottom lip
+  points.push(new THREE.Vector2(r, 0.02));
+  points.push(new THREE.Vector2(r * 0.96, 0.0));
+  points.push(new THREE.Vector2(r * 0.92, 0.03));
+  // Inner hollow wall up into dome
+  points.push(new THREE.Vector2(r * 0.92, 0.7));
+  for (let i = domeSteps; i >= 0; i--) {
+    const theta = (i / domeSteps) * (Math.PI / 2);
+    const x = Math.sin(theta) * (r * 0.92);
+    const y = 0.7 + Math.cos(theta) * (r * 0.92);
+    points.push(new THREE.Vector2(x, y));
+  }
 
-    // Expand capsules gently during middle chapters, orbit neatly near end
-    const radialSpread = 1 + Math.sin(p * Math.PI) * 0.32;
-    const t = reducedMotion ? 0 : state.clock.elapsedTime * spec.speed;
-    const targetX = spec.basePos[0] * radialSpread + Math.sin(t * 0.7) * 0.14;
-    const targetY = spec.basePos[1] + Math.cos(t * 0.9) * 0.16 - p * 0.15;
-    const targetZ = spec.basePos[2] + Math.sin(t * 0.5) * 0.12;
-
-    g.position.x = THREE.MathUtils.lerp(g.position.x, targetX, 0.08);
-    g.position.y = THREE.MathUtils.lerp(g.position.y, targetY, 0.08);
-    g.position.z = THREE.MathUtils.lerp(g.position.z, targetZ, 0.08);
-
-    if (!reducedMotion) {
-      g.rotation.x += delta * 0.28 * spec.speed;
-      g.rotation.y += delta * 0.36 * spec.speed;
-    }
-  });
-
-  return (
-    <group ref={groupRef} position={spec.basePos} rotation={spec.rot} scale={spec.scale}>
-      {/* Emerald / Mint Half */}
-      <mesh position={[0, 0.13, 0]} castShadow>
-        <capsuleGeometry args={[0.14, 0.18, 12, 24]} />
-        <meshPhysicalMaterial
-          color={spec.accentColor}
-          roughness={0.22}
-          metalness={0.08}
-          clearcoat={0.8}
-          clearcoatRoughness={0.18}
-        />
-      </mesh>
-      {/* Silver / Pearl Half */}
-      <mesh position={[0, -0.11, 0]} castShadow>
-        <capsuleGeometry args={[0.136, 0.17, 12, 24]} />
-        <meshPhysicalMaterial
-          color="#E2E8F0"
-          roughness={0.18}
-          metalness={0.18}
-          clearcoat={0.9}
-          clearcoatRoughness={0.12}
-        />
-      </mesh>
-    </group>
-  );
+  return new THREE.LatheGeometry(points, radialSegments);
 }
 
-function HealthcareCrossEmblem({ reducedMotion }: { reducedMotion: boolean }) {
-  const ref = React.useRef<THREE.Group>(null);
-  useFrame((state) => {
-    if (!ref.current || reducedMotion) return;
-    ref.current.rotation.y = Math.sin(state.clock.elapsedTime * 0.6) * 0.35;
-    ref.current.position.y = 1.48 + Math.sin(state.clock.elapsedTime * 1.1) * 0.08;
-  });
+function createLowerBodyGeometry(radialSegments: number): THREE.LatheGeometry {
+  const points: THREE.Vector2[] = [];
+  const rOuter = 0.675;
+  const rInner = 0.615;
+  const domeSteps = 18;
 
-  return (
-    <group ref={ref} position={[-1.45, 1.48, 0.55]} rotation={[0.15, 0.4, -0.1]}>
-      <mesh>
-        <boxGeometry args={[0.42, 0.14, 0.12]} />
-        <meshPhysicalMaterial
-          color="#34D399"
-          emissive="#065F46"
-          emissiveIntensity={0.35}
-          roughness={0.18}
-          metalness={0.35}
-          clearcoat={0.9}
-        />
-      </mesh>
-      <mesh>
-        <boxGeometry args={[0.14, 0.42, 0.12]} />
-        <meshPhysicalMaterial
-          color="#34D399"
-          emissive="#065F46"
-          emissiveIntensity={0.35}
-          roughness={0.18}
-          metalness={0.35}
-          clearcoat={0.9}
-        />
-      </mesh>
-    </group>
-  );
+  // Inner cavity floor
+  for (let i = 0; i <= domeSteps; i++) {
+    const theta = (i / domeSteps) * (Math.PI / 2);
+    const x = Math.sin(theta) * rInner;
+    const y = -0.68 - Math.cos(theta) * rInner;
+    points.push(new THREE.Vector2(x, y));
+  }
+  points.push(new THREE.Vector2(rInner, 0.1));
+  // Top stepped snap-fit rim
+  points.push(new THREE.Vector2(rOuter * 0.94, 0.12));
+  points.push(new THREE.Vector2(rOuter * 0.94, 0.02));
+  points.push(new THREE.Vector2(rOuter, -0.04));
+  // Outer porcelain body wall down to base dome
+  points.push(new THREE.Vector2(rOuter, -0.68));
+  for (let i = domeSteps; i >= 0; i--) {
+    const theta = (i / domeSteps) * (Math.PI / 2);
+    const x = Math.sin(theta) * rOuter;
+    const y = -0.68 - Math.cos(theta) * rOuter;
+    points.push(new THREE.Vector2(x, y));
+  }
+
+  return new THREE.LatheGeometry(points, radialSegments);
 }
 
-export function MediServe3DRig({
+export function MediServeConceptDRig({
   scrollRef,
   isMobile,
   reducedMotion,
@@ -194,239 +98,321 @@ export function MediServe3DRig({
   isMobile: boolean;
   reducedMotion: boolean;
 }) {
-  const rigRef = React.useRef<THREE.Group>(null);
-  const bottleRef = React.useRef<THREE.Group>(null);
-  const ring1Ref = React.useRef<THREE.Mesh>(null);
-  const ring2Ref = React.useRef<THREE.Mesh>(null);
+  const { gl, invalidate } = useThree();
 
-  const labelTexture = React.useMemo(() => createBottleLabelTexture(), []);
+  React.useEffect(() => {
+    if (scrollRef.current) {
+      scrollRef.current.invalidate = invalidate;
+    }
+  }, [invalidate, scrollRef]);
+
+  const capsuleGroupRef = React.useRef<THREE.Group>(null);
+  const upperCapRef = React.useRef<THREE.Group>(null);
+  const lowerBodyRef = React.useRef<THREE.Group>(null);
+  const platformRef = React.useRef<THREE.Group>(null);
+  const particlesRef = React.useRef<THREE.InstancedMesh>(null);
+
+  const radialSegments = isMobile ? 36 : 56;
+  const particleCount = isMobile ? 48 : 96;
+
+  // Bake lightweight studio PMREM reflections once on mount and attach declaratively
+  const envRT = React.useMemo(() => createStudioEnvironment(gl), [gl]);
 
   React.useEffect(() => {
     return () => {
-      labelTexture.dispose();
+      envRT.dispose();
     };
-  }, [labelTexture]);
+  }, [envRT]);
 
-  const capsules = React.useMemo(
-    () => (isMobile ? CAPSULE_SPECS.slice(0, 5) : CAPSULE_SPECS),
-    [isMobile]
-  );
+  const { capGeo, bodyGeo, bandTexture, shadowTexture } = React.useMemo(() => {
+    return {
+      capGeo: createUpperCapGeometry(radialSegments),
+      bodyGeo: createLowerBodyGeometry(radialSegments),
+      bandTexture: createCapsuleBandTexture(),
+      shadowTexture: createSoftContactShadowTexture(),
+    };
+  }, [radialSegments]);
 
-  useFrame((state, delta) => {
+  React.useEffect(() => {
+    return () => {
+      capGeo.dispose();
+      bodyGeo.dispose();
+      bandTexture.dispose();
+      shadowTexture.dispose();
+    };
+  }, [capGeo, bodyGeo, bandTexture, shadowTexture]);
+
+  // Deterministic particle choreography seeds (blue & white clinical micro-spheres)
+  const particleSeeds = React.useMemo<ParticleSeed[]>(() => {
+    const palette = ["#0284C7", "#38BDF8", "#BAE6FD", "#FFFFFF", "#FFFFFF"];
+    const seeds: ParticleSeed[] = [];
+
+    for (let i = 0; i < particleCount; i++) {
+      const t = i / particleCount;
+      // Packed inside capsule interior at Scene 1
+      const goldenAngle = i * 2.39996;
+      const radial = 0.14 + ((i * 37) % 100) / 310;
+      const yHome = -0.62 + t * 1.22;
+      const homePos = new THREE.Vector3(
+        Math.cos(goldenAngle) * radial,
+        yHome,
+        Math.sin(goldenAngle) * radial
+      );
+
+      // Scene 2: Choreographed horizontal double-helix & orbital wave between open halves
+      const streamSign = i % 2 === 0 ? 1 : -1;
+      const waveAngle = t * Math.PI * 4.5;
+      const waveRadius = 0.42 + (i % 5) * 0.14;
+      const targetPos = new THREE.Vector3(
+        Math.cos(waveAngle) * waveRadius * 0.72,
+        -0.95 + t * 1.9,
+        Math.sin(waveAngle) * waveRadius * streamSign
+      );
+
+      seeds.push({
+        homePos,
+        targetPos,
+        phase: i * 0.41,
+        scale: 0.042 + (i % 4) * 0.012,
+        colorHex: palette[i % palette.length]!,
+      });
+    }
+    return seeds;
+  }, [particleCount]);
+
+  // Initialize InstancedMesh colors once
+  React.useEffect(() => {
+    const mesh = particlesRef.current;
+    if (!mesh) return;
+    const color = new THREE.Color();
+    particleSeeds.forEach((seed, i) => {
+      color.set(seed.colorHex);
+      mesh.setColorAt(i, color);
+    });
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+  }, [particleSeeds]);
+
+  const dummyRef = React.useRef<THREE.Object3D | null>(null);
+  const vecRef = React.useRef<THREE.Vector3 | null>(null);
+
+  useFrame((state) => {
     const scroll = scrollRef.current;
-    const p = scroll?.progress ?? 0;
+    const rawProgress = scroll?.progress ?? 0;
+    // Reduced-motion defaults to a crisp open preview on scroll without oscillation
+    const p = THREE.MathUtils.clamp(rawProgress, 0, 1);
     const dragYaw = scroll?.dragYaw ?? 0;
     const dragPitch = scroll?.dragPitch ?? 0;
+    const elapsed = reducedMotion ? 0 : state.clock.elapsedTime;
 
-    // 1. Scroll-driven cinematic camera composition across 5 chapters
-    let targetCamX = isMobile ? 0 : -0.65;
-    let targetCamY = 0.35;
-    let targetCamZ = isMobile ? 7.2 : 5.8;
-    let targetLookX = isMobile ? 0 : -0.95;
+    // 1. Coordinated Camera Approach & Perspective Shift (Scene 1 -> Scene 2)
+    // Scene 1: Upright studio hero framing right of editorial typography on desktop,
+    // and framed cleanly in the upper studio area above the card on mobile.
+    const s1CamX = isMobile ? 0 : -0.82;
+    const s1CamY = isMobile ? 0.15 : 0.48;
+    const s1CamZ = isMobile ? 8.6 : 5.75;
+    const s1LookX = isMobile ? 0 : -0.92;
+    const s1LookY = isMobile ? -0.95 : 0.05;
 
-    if (p < 0.25) {
-      // Intro -> Discovery transition
-      const k = p / 0.25;
-      targetCamX = THREE.MathUtils.lerp(isMobile ? 0 : -0.65, isMobile ? 0 : -1.05, k);
-      targetCamY = THREE.MathUtils.lerp(0.35, 0.25, k);
-      targetCamZ = THREE.MathUtils.lerp(isMobile ? 7.2 : 5.8, isMobile ? 6.6 : 5.2, k);
-      targetLookX = THREE.MathUtils.lerp(isMobile ? 0 : -0.95, isMobile ? 0 : -0.55, k);
-    } else if (p < 0.55) {
-      // Discovery -> Pharmacist Label Spotlight
-      const k = (p - 0.25) / 0.3;
-      targetCamX = THREE.MathUtils.lerp(isMobile ? 0 : -1.05, isMobile ? 0 : 0.75, k);
-      targetCamY = THREE.MathUtils.lerp(0.25, 0.42, k);
-      targetCamZ = THREE.MathUtils.lerp(isMobile ? 6.6 : 5.2, isMobile ? 5.9 : 4.5, k);
-      targetLookX = THREE.MathUtils.lerp(isMobile ? 0 : -0.55, isMobile ? 0 : 0.45, k);
-    } else if (p < 0.82) {
-      // Verification -> Doorstep Orbital Delivery
-      const k = (p - 0.55) / 0.27;
-      targetCamX = THREE.MathUtils.lerp(isMobile ? 0 : 0.75, isMobile ? 0 : -0.75, k);
-      targetCamY = THREE.MathUtils.lerp(0.42, 0.95, k);
-      targetCamZ = THREE.MathUtils.lerp(isMobile ? 5.9 : 4.5, isMobile ? 6.8 : 5.4, k);
-      targetLookX = THREE.MathUtils.lerp(isMobile ? 0 : 0.45, isMobile ? 0 : -0.45, k);
-    } else {
-      // Delivery -> Final Get Started Showcase
-      const k = (p - 0.82) / 0.18;
-      targetCamX = THREE.MathUtils.lerp(isMobile ? 0 : -0.75, 0, k);
-      targetCamY = THREE.MathUtils.lerp(0.95, 0.25, k);
-      targetCamZ = THREE.MathUtils.lerp(isMobile ? 6.8 : 5.4, isMobile ? 6.8 : 5.6, k);
-      targetLookX = THREE.MathUtils.lerp(isMobile ? 0 : -0.45, 0, k);
+    // Scene 2: Smooth approach, subtle orbital pan as capsule opens horizontally
+    const pCam = THREE.MathUtils.smoothstep(p, 0.05, 0.85);
+    const s2CamX = isMobile ? 0 : 0.42;
+    const s2CamY = isMobile ? 0.25 : 0.28;
+    const s2CamZ = isMobile ? 6.8 : 4.65;
+    const s2LookX = isMobile ? 0 : -0.35;
+    const s2LookY = isMobile ? -0.45 : 0.05;
+
+    const parallaxX = reducedMotion ? 0 : state.pointer.x * 0.24;
+    const parallaxY = reducedMotion ? 0 : state.pointer.y * 0.14;
+
+    const targetCamX = THREE.MathUtils.lerp(s1CamX, s2CamX, pCam) + parallaxX;
+    const targetCamY = THREE.MathUtils.lerp(s1CamY, s2CamY, pCam) + parallaxY;
+    const targetCamZ = THREE.MathUtils.lerp(s1CamZ, s2CamZ, pCam);
+
+    state.camera.position.x = THREE.MathUtils.lerp(state.camera.position.x, targetCamX, 0.08);
+    state.camera.position.y = THREE.MathUtils.lerp(state.camera.position.y, targetCamY, 0.08);
+    state.camera.position.z = THREE.MathUtils.lerp(state.camera.position.z, targetCamZ, 0.08);
+
+    const lookX = THREE.MathUtils.lerp(s1LookX, s2LookX, pCam);
+    const lookY = THREE.MathUtils.lerp(s1LookY, s2LookY, pCam);
+    state.camera.lookAt(lookX, lookY, 0);
+
+    // 2. Capsule Rotation from Hero Tilt -> Horizontal Composition (Scene 1 -> Scene 2)
+    const capsule = capsuleGroupRef.current;
+    if (capsule) {
+      const rotProgress = THREE.MathUtils.smoothstep(p, 0.05, 0.36);
+      const baseTiltZ = THREE.MathUtils.lerp(-0.24, -Math.PI / 2, rotProgress);
+      const gentleSpinY = reducedMotion ? 0.2 : Math.sin(elapsed * 0.45) * 0.18 + elapsed * 0.12;
+      const targetRotY = gentleSpinY + dragYaw;
+      const targetRotX = THREE.MathUtils.clamp(dragPitch, -0.45, 0.45) + rotProgress * 0.16;
+
+      capsule.rotation.z = THREE.MathUtils.lerp(capsule.rotation.z, baseTiltZ, 0.12);
+      capsule.rotation.y = THREE.MathUtils.lerp(capsule.rotation.y, targetRotY, 0.12);
+      capsule.rotation.x = THREE.MathUtils.lerp(capsule.rotation.x, targetRotX, 0.12);
+
+      const floatY = reducedMotion ? 0 : Math.sin(elapsed * 1.1) * 0.055 * (1 - rotProgress * 0.4);
+      const sceneYOffset = THREE.MathUtils.lerp(isMobile ? 0.38 : 0.18, 0.06, rotProgress);
+      capsule.position.y = THREE.MathUtils.lerp(capsule.position.y, sceneYOffset + floatY, 0.12);
     }
 
-    // Pointer parallax (subtle & smooth)
-    const parallaxX = reducedMotion ? 0 : state.pointer.x * 0.35;
-    const parallaxY = reducedMotion ? 0 : state.pointer.y * 0.22;
+    // 3. Reversible Capsule Half Separation (Scene 2: 14% -> 58% scroll)
+    const splitProgress = THREE.MathUtils.smoothstep(p, 0.14, 0.58);
+    const separation = splitProgress * 1.18;
 
-    state.camera.position.x = THREE.MathUtils.lerp(
-      state.camera.position.x,
-      targetCamX + parallaxX,
-      0.06
-    );
-    state.camera.position.y = THREE.MathUtils.lerp(
-      state.camera.position.y,
-      targetCamY + parallaxY,
-      0.06
-    );
-    state.camera.position.z = THREE.MathUtils.lerp(state.camera.position.z, targetCamZ, 0.06);
-    state.camera.lookAt(targetLookX, 0.1, 0);
-
-    // 2. Bottle slow rotation + scroll choreography + user drag rotation
-    if (bottleRef.current) {
-      const autoSpin = reducedMotion ? 0 : state.clock.elapsedTime * 0.22;
-      const scrollSpin = p * Math.PI * 2.1;
-      const desiredY = autoSpin + scrollSpin + dragYaw;
-      const desiredX = THREE.MathUtils.clamp(dragPitch, -0.45, 0.45) + Math.sin(p * Math.PI) * 0.12;
-
-      bottleRef.current.rotation.y = THREE.MathUtils.lerp(
-        bottleRef.current.rotation.y,
-        desiredY,
-        0.12
-      );
-      bottleRef.current.rotation.x = THREE.MathUtils.lerp(
-        bottleRef.current.rotation.x,
-        desiredX,
+    if (upperCapRef.current) {
+      upperCapRef.current.position.y = THREE.MathUtils.lerp(
+        upperCapRef.current.position.y,
+        separation,
         0.12
       );
     }
-
-    // 3. Orbital rings slow precession
-    if (!reducedMotion) {
-      if (ring1Ref.current) ring1Ref.current.rotation.z += delta * 0.18;
-      if (ring2Ref.current) ring2Ref.current.rotation.z -= delta * 0.12;
+    if (lowerBodyRef.current) {
+      lowerBodyRef.current.position.y = THREE.MathUtils.lerp(
+        lowerBodyRef.current.position.y,
+        -separation,
+        0.12
+      );
     }
 
-    if (rigRef.current && !reducedMotion) {
-      rigRef.current.position.y = Math.sin(state.clock.elapsedTime * 0.9) * 0.06;
+    // 4. Platform gently recedes as capsule enters horizontal zero-gravity Scene 2
+    if (platformRef.current) {
+      const platformHide = THREE.MathUtils.smoothstep(p, 0.1, 0.42);
+      platformRef.current.position.y = THREE.MathUtils.lerp(-1.42, -3.2, platformHide);
+      const s = THREE.MathUtils.lerp(1, 0.72, platformHide);
+      platformRef.current.scale.setScalar(s);
+    }
+
+    // 5. Choreographed Blue & White Particles (1 draw call via InstancedMesh)
+    const particles = particlesRef.current;
+    if (particles) {
+      if (!dummyRef.current) dummyRef.current = new THREE.Object3D();
+      if (!vecRef.current) vecRef.current = new THREE.Vector3();
+      const dummy = dummyRef.current;
+      const vec = vecRef.current;
+      const bloom = THREE.MathUtils.smoothstep(p, 0.16, 0.65);
+
+      for (let i = 0; i < particleSeeds.length; i++) {
+        const seed = particleSeeds[i]!;
+        vec.lerpVectors(seed.homePos, seed.targetPos, bloom);
+
+        if (!reducedMotion) {
+          const amp = 0.015 + bloom * 0.045;
+          vec.x += Math.sin(elapsed * 1.3 + seed.phase) * amp;
+          vec.z += Math.cos(elapsed * 1.1 + seed.phase) * amp;
+        }
+
+        dummy.position.copy(vec);
+        const s = seed.scale * (0.85 + bloom * 0.35);
+        dummy.scale.setScalar(s);
+        dummy.updateMatrix();
+        particles.setMatrixAt(i, dummy.matrix);
+      }
+      particles.instanceMatrix.needsUpdate = true;
     }
   });
 
   return (
     <>
-      <color attach="background" args={["#031410"]} />
-      <fog attach="fog" args={["#031410", 7.5, 16]} />
+      <primitive object={envRT.texture} attach="environment" />
+      <color attach="background" args={["#F8FAFC"]} />
+      <fog attach="fog" args={["#F8FAFC", 11, 24]} />
 
-      {/* Studio Procedural Lighting (lightweight, zero external HDRI requests) */}
-      <ambientLight intensity={0.62} color="#D1FAE5" />
-      <hemisphereLight args={["#ECFDF5", "#02100C", 0.9]} />
-      <directionalLight position={[4.5, 6, 4.5]} intensity={2.4} color="#FFFFFF" />
-      <directionalLight position={[-4, 3, -3]} intensity={1.15} color="#A7F3D0" />
-      <pointLight position={[-4, 2.5, 2.5]} intensity={2.8} color="#6EE7B7" distance={14} />
-      <pointLight position={[3, -2, -2.5]} intensity={2.0} color="#10B981" distance={12} />
+      {/* Apple-Inspired Bright Studio Lighting */}
+      <ambientLight intensity={0.85} color="#FFFFFF" />
+      <hemisphereLight args={["#FFFFFF", "#E2E8F0", 0.75]} />
+      <directionalLight position={[4.5, 7, 5]} intensity={1.75} color="#FFFFFF" />
+      <directionalLight position={[-5, 3, 2]} intensity={0.9} color="#BAE6FD" />
+      <pointLight position={[2.5, -1.5, 3.5]} intensity={1.1} color="#E0F2FE" distance={12} />
 
-      <group ref={rigRef}>
-        {/* Branded MediServe 3D Medicine Bottle */}
-        <Float
-          speed={reducedMotion ? 0 : 1.4}
-          rotationIntensity={reducedMotion ? 0 : 0.06}
-          floatIntensity={reducedMotion ? 0 : 0.22}
-        >
-          <group ref={bottleRef} position={[0, 0.15, 0]}>
-            {/* Glass Bottle Body */}
-            <mesh position={[0, -0.15, 0]} castShadow receiveShadow>
-              <cylinderGeometry args={[0.66, 0.68, 1.56, 48]} />
-              <meshPhysicalMaterial
-                color="#093B2E"
-                roughness={0.14}
-                metalness={0.12}
-                clearcoat={1}
-                clearcoatRoughness={0.1}
-                reflectivity={0.9}
-              />
-            </mesh>
-
-            {/* Tapered Bottle Shoulder */}
-            <mesh position={[0, 0.74, 0]} castShadow>
-              <cylinderGeometry args={[0.38, 0.66, 0.24, 48]} />
-              <meshPhysicalMaterial
-                color="#093B2E"
-                roughness={0.14}
-                metalness={0.12}
-                clearcoat={1}
-                clearcoatRoughness={0.1}
-              />
-            </mesh>
-
-            {/* Brushed Silver Neck Collar */}
-            <mesh position={[0, 0.92, 0]} castShadow>
-              <cylinderGeometry args={[0.39, 0.39, 0.12, 40]} />
-              <meshStandardMaterial color="#CBD5E1" metalness={0.85} roughness={0.22} />
-            </mesh>
-
-            {/* Precision Dark Emerald Cap */}
-            <mesh position={[0, 1.12, 0]} castShadow>
-              <cylinderGeometry args={[0.42, 0.42, 0.32, 48]} />
-              <meshPhysicalMaterial
-                color="#064E3B"
-                roughness={0.28}
-                metalness={0.2}
-                clearcoat={0.75}
-              />
-            </mesh>
-
-            {/* Mint Ring Accent on Cap (horizontal watch-bezel collar) */}
-            <mesh position={[0, 0.99, 0]} rotation={[Math.PI / 2, 0, 0]}>
-              <torusGeometry args={[0.425, 0.018, 12, 48]} />
-              <meshStandardMaterial
-                color="#6EE7B7"
-                emissive="#10B981"
-                emissiveIntensity={0.7}
-                roughness={0.2}
-              />
-            </mesh>
-
-            {/* Wraparound Branded MediServe Label (front-facing toward camera) */}
-            <mesh position={[0, -0.16, 0]} rotation={[0, -Math.PI * 0.5, 0]}>
-              <cylinderGeometry args={[0.668, 0.678, 1.02, 48, 1, true]} />
-              <meshStandardMaterial map={labelTexture} roughness={0.35} metalness={0.05} />
-            </mesh>
-          </group>
-        </Float>
-
-        {/* Sculpted 3D Healthcare Cross */}
-        <HealthcareCrossEmblem reducedMotion={reducedMotion} />
-
-        {/* Floating Two-Tone Capsules */}
-        {capsules.map((spec) => (
-          <TwoToneCapsule
-            key={spec.id}
-            spec={spec}
-            scrollRef={scrollRef}
-            reducedMotion={reducedMotion}
-          />
-        ))}
-
-        {/* Precision Circular Display Platform & Orbital Rings */}
-        <group position={[0, -1.28, 0]}>
-          <mesh receiveShadow>
-            <cylinderGeometry args={[1.62, 1.78, 0.14, 64]} />
+      {/* Precision Pharmaceutical Capsule Assembly */}
+      <group ref={capsuleGroupRef} position={[0, 0.18, 0]} rotation={[0, 0, -0.24]}>
+        {/* Upper Half: Frosted Translucent Sky-Blue Glass Cap */}
+        <group ref={upperCapRef}>
+          <mesh geometry={capGeo}>
             <meshPhysicalMaterial
-              color="#07271F"
-              roughness={0.22}
-              metalness={0.45}
-              clearcoat={0.6}
+              color="#7DD3FC"
+              transparent
+              opacity={0.62}
+              roughness={0.09}
+              metalness={0.04}
+              clearcoat={1}
+              clearcoatRoughness={0.06}
+              reflectivity={0.95}
+              envMapIntensity={1.65}
+              depthWrite={false}
+              side={THREE.DoubleSide}
             />
           </mesh>
-          <mesh position={[0, 0.08, 0]}>
-            <cylinderGeometry args={[1.38, 1.46, 0.05, 64]} />
-            <meshStandardMaterial color="#94A3B8" metalness={0.78} roughness={0.25} />
-          </mesh>
 
-          <mesh ref={ring1Ref} position={[0, 0.12, 0]} rotation={[Math.PI / 2, 0, 0]}>
-            <torusGeometry args={[2.15, 0.016, 16, 96]} />
+          {/* Laser-etched Ocean Blue collar band */}
+          <mesh position={[0, 0.24, 0]}>
+            <cylinderGeometry args={[0.724, 0.724, 0.16, radialSegments, 1, true]} />
             <meshStandardMaterial
-              color="#6EE7B7"
-              emissive="#10B981"
-              emissiveIntensity={0.65}
+              map={bandTexture}
+              transparent
               roughness={0.25}
+              metalness={0.1}
+              depthWrite={false}
             />
-          </mesh>
-
-          <mesh ref={ring2Ref} position={[0, 0.42, 0]} rotation={[Math.PI / 2.35, 0.28, 0]}>
-            <torusGeometry args={[2.65, 0.012, 16, 96]} />
-            <meshStandardMaterial color="#94A3B8" metalness={0.7} roughness={0.3} />
           </mesh>
         </group>
+
+        {/* Lower Half: Polished Pearl Ceramic Body */}
+        <group ref={lowerBodyRef}>
+          <mesh geometry={bodyGeo}>
+            <meshPhysicalMaterial
+              color="#FFFFFF"
+              roughness={0.14}
+              metalness={0.03}
+              clearcoat={0.95}
+              clearcoatRoughness={0.09}
+              envMapIntensity={1.3}
+            />
+          </mesh>
+        </group>
+
+        {/* Choreographed Blue & White Clinical Particles */}
+        <instancedMesh ref={particlesRef} args={[undefined, undefined, particleCount]}>
+          <sphereGeometry args={[1, 14, 12]} />
+          <meshPhysicalMaterial
+            roughness={0.12}
+            metalness={0.08}
+            clearcoat={0.95}
+            clearcoatRoughness={0.08}
+            envMapIntensity={1.4}
+          />
+        </instancedMesh>
+      </group>
+
+      {/* Stepped Cloud-White & Brushed-Silver Display Platform */}
+      <group ref={platformRef} position={[0, -1.42, 0]}>
+        {/* Soft studio floor contact shadow */}
+        <mesh position={[0, -0.11, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+          <planeGeometry args={[4.8, 4.8]} />
+          <meshBasicMaterial map={shadowTexture} transparent depthWrite={false} />
+        </mesh>
+
+        {/* Outer matte Cloud White plinth */}
+        <mesh position={[0, -0.04, 0]}>
+          <cylinderGeometry args={[1.65, 1.78, 0.14, radialSegments]} />
+          <meshPhysicalMaterial
+            color="#F1F5F9"
+            roughness={0.32}
+            metalness={0.08}
+            clearcoat={0.45}
+          />
+        </mesh>
+
+        {/* Inner brushed silver/pearl inset disc */}
+        <mesh position={[0, 0.04, 0]}>
+          <cylinderGeometry args={[1.36, 1.42, 0.05, radialSegments]} />
+          <meshPhysicalMaterial color="#FFFFFF" roughness={0.18} metalness={0.16} clearcoat={0.8} />
+        </mesh>
+
+        {/* Precision Ocean Blue hairline ring */}
+        <mesh position={[0, 0.068, 0]} rotation={[Math.PI / 2, 0, 0]}>
+          <torusGeometry args={[1.38, 0.014, 12, radialSegments]} />
+          <meshStandardMaterial color="#0284C7" roughness={0.22} metalness={0.35} />
+        </mesh>
       </group>
     </>
   );
