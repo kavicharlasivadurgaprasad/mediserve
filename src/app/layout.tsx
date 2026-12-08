@@ -87,7 +87,7 @@ export default function RootLayout({
       lang="en"
       className={`${plusJakarta.variable} ${manrope.variable} ${jetbrainsMono.variable}`}
     >
-      <body className="min-h-screen bg-[#F8FAF9] text-slate-900 selection:bg-emerald-100 selection:text-emerald-950">
+      <body className="min-h-screen bg-[#EEF4F8] text-[#0F172A] selection:bg-[#7DD3FC]/35 selection:text-[#080D19]">
         <MotionProvider>
           {children}
           <CartDrawer />

@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import {
   CheckCircle2,
   Clock,
@@ -11,7 +12,6 @@ import {
   ShieldCheck,
   Stethoscope,
 } from "lucide-react";
-import { toast } from "sonner";
 import { BlurFade } from "@/components/motion/primitives";
 import {
   Accordion,
@@ -40,52 +40,44 @@ export function ClinicalSections({
   const activeLocation =
     DELIVERY_LOCATIONS.find((l) => l.id === selectedLocationId) ?? DELIVERY_LOCATIONS[0]!;
 
-  const handleRxPreviewClick = () => {
-    toast.info("Rx Upload Portal Preview", {
-      description:
-        "Private prescription upload & Pharmacist Split-Screen Review arrive in upcoming milestones. No files are uploaded in M0.",
-    });
-  };
-
   return (
     <>
-      {/* 7. Prescription Upload Promotional Section */}
-      <section
-        id="rx-verification"
-        className="border-y border-slate-200/70 bg-white py-16 sm:py-20"
-      >
+      {/* Prescription Upload Section */}
+      <section id="rx-verification" className="border-y border-[#DCE6F2] bg-white py-16 sm:py-20">
         <div className="mx-auto grid max-w-7xl grid-cols-1 items-center gap-12 px-4 sm:px-6 lg:grid-cols-12 lg:px-8">
           <div className="lg:col-span-6">
             <BlurFade>
-              <Badge variant="rx">Pre-Payment Rx Safety Gate</Badge>
-              <h2 className="font-display mt-4 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
-                Upload your prescription first. Pay only after pharmacist sign-off.
+              <Badge variant="rx">Pharmacist Prescription Review</Badge>
+              <h2 className="font-display mt-4 text-2xl font-bold tracking-tight text-[#0F172A] sm:text-3xl">
+                Upload your prescription first. Complete payment after review.
               </h2>
               <p className="mt-4 text-base leading-relaxed text-slate-600">
-                Unlike generic marketplaces that capture money first and cancel later, MediServe
-                enforces licensed pharmacist approval prior to payment for every Rx-marked medicine.
+                For medicines marked Rx Required, a licensed pharmacist reviews your prescription
+                before payment is requested so your order stays safe and accurate.
               </p>
 
               <ul className="mt-6 space-y-3 text-sm text-slate-700">
                 {[
-                  "Private file storage outside public folders (PDF, JPG, PNG up to 5 MB)",
-                  "Rejected or expired prescriptions are automatically blocked from checkout",
-                  "Server revalidates approval, batch stock, and pricing before payment",
+                  "Private prescription upload (PDF, JPG, or PNG up to 5 MB)",
+                  "Clear status updates if an uploaded prescription needs a clearer photo",
+                  "Availability and pricing confirmed cleanly prior to payment",
                 ].map((item) => (
                   <li key={item} className="flex items-start gap-2.5">
-                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#2563EB]" />
                     <span>{item}</span>
                   </li>
                 ))}
               </ul>
 
               <div className="mt-8 flex flex-wrap gap-3">
-                <Button type="button" onClick={handleRxPreviewClick}>
-                  <FileUp className="h-4 w-4" />
-                  Preview Rx Upload Flow
+                <Button asChild>
+                  <Link href="/prescriptions">
+                    <FileUp className="h-4 w-4" />
+                    Go to Prescription Upload
+                  </Link>
                 </Button>
                 <Button asChild variant="outline">
-                  <a href="#how-it-works">See 4-Step Verification</a>
+                  <a href="#how-it-works">See How It Works</a>
                 </Button>
               </div>
             </BlurFade>
@@ -99,15 +91,15 @@ export function ClinicalSections({
         </div>
       </section>
 
-      {/* 8. Healthcare Service Benefits */}
+      {/* Healthcare Safety Benefits */}
       <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 sm:py-20 lg:px-8">
         <BlurFade>
           <div className="max-w-2xl">
-            <p className="text-xs font-semibold tracking-wider text-emerald-700 uppercase">
-              Built for Clinical Accountability
+            <p className="text-xs font-semibold tracking-wider text-[#2563EB] uppercase">
+              Trusted Care Standards
             </p>
-            <h2 className="font-display mt-1.5 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
-              Security and pharmacy rigor at every layer
+            <h2 className="font-display mt-1.5 text-2xl font-bold tracking-tight text-[#0F172A] sm:text-3xl">
+              Safety and reliability built around patients
             </h2>
           </div>
         </BlurFade>
@@ -116,33 +108,33 @@ export function ClinicalSections({
           {[
             {
               icon: Stethoscope,
-              title: "Licensed Pharmacist Gate",
-              body: "Every Rx order stays gated until an authorized pharmacist approves dosage and validity.",
+              title: "Pharmacist Verification",
+              body: "Every prescription order is reviewed by a licensed pharmacist before payment is enabled.",
             },
             {
               icon: PackageCheck,
-              title: "FEFO Batch Freshness",
-              body: "Expiring reservations and row-locked FEFO allocation ensure non-expired inventory.",
+              title: "Fresh Batch Dates",
+              body: "Clear nearest expiry information displayed on every product card before you order.",
             },
             {
               icon: Lock,
-              title: "Zero Public Rx Exposure",
-              body: "Prescriptions stream exclusively through auth-checked handlers with strict CSP headers.",
+              title: "Private Rx Handling",
+              body: "Uploaded prescription records remain private and restricted to reviewing care staff.",
             },
             {
               icon: ShieldCheck,
-              title: "Immutable Audit Trail",
-              body: "Every review, stock change, and PIN handoff appends to an immutable audit ledger.",
+              title: "Tracked Handoff",
+              body: "Clear delivery milestones paired with a 4-digit confirmation PIN at your doorstep.",
             },
           ].map((benefit, idx) => {
             const Icon = benefit.icon;
             return (
               <BlurFade key={benefit.title} delay={idx * 0.05}>
-                <div className="h-full rounded-2xl border border-slate-200/90 bg-white p-6">
-                  <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#ECFDF5] text-emerald-700">
+                <div className="h-full rounded-2xl border border-[#DCE6F2] bg-white p-6 shadow-xs">
+                  <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#DFF4FF] text-[#2563EB]">
                     <Icon className="h-5 w-5" />
                   </div>
-                  <h3 className="font-display mt-5 text-base font-semibold text-slate-900">
+                  <h3 className="font-display mt-5 text-base font-semibold text-[#0F172A]">
                     {benefit.title}
                   </h3>
                   <p className="mt-2 text-sm leading-relaxed text-slate-600">{benefit.body}</p>
@@ -153,17 +145,14 @@ export function ClinicalSections({
         </div>
       </section>
 
-      {/* 9. How MediServe Works */}
-      <section
-        id="how-it-works"
-        className="border-y border-slate-200/70 bg-[#F1F5F3]/70 py-16 sm:py-20"
-      >
+      {/* How MediServe Works */}
+      <section id="how-it-works" className="border-y border-[#DCE6F2] bg-[#F8FAFC] py-16 sm:py-20">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="max-w-2xl">
-            <p className="text-xs font-semibold tracking-wider text-emerald-700 uppercase">
-              End-to-End Care Journey
+            <p className="text-xs font-semibold tracking-wider text-[#2563EB] uppercase">
+              Your Care Journey
             </p>
-            <h2 className="font-display mt-1.5 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
+            <h2 className="font-display mt-1.5 text-2xl font-bold tracking-tight text-[#0F172A] sm:text-3xl">
               How MediServe works
             </h2>
           </div>
@@ -172,31 +161,31 @@ export function ClinicalSections({
             {[
               {
                 step: "01",
-                title: "Select Medicines",
-                desc: "Browse OTC wellness items or Rx therapies with transparent composition and expiry.",
+                title: "Choose Essentials",
+                desc: "Search or browse healthcare essentials with transparent composition and expiry dates.",
               },
               {
                 step: "02",
-                title: "Pharmacist Reviews Rx",
-                desc: "For Rx items, a licensed pharmacist validates your private upload prior to payment.",
+                title: "Upload Prescription",
+                desc: "For Rx medicines, submit a prescription photo or PDF for pharmacist verification.",
               },
               {
                 step: "03",
-                title: "FEFO Reserve & Pay",
-                desc: "Server locks non-expired batches, computes integer-paise totals, and confirms via Razorpay.",
+                title: "Confirm Checkout",
+                desc: "Review itemized totals and complete payment once prescription review passes.",
               },
               {
                 step: "04",
-                title: "PIN-Verified Delivery",
-                desc: "Courier hands off the sealed parcel using your private 4-digit confirmation PIN.",
+                title: "Doorstep Delivery",
+                desc: "Track your order and share your 4-digit handoff PIN when the courier arrives.",
               },
             ].map((item, idx) => (
               <BlurFade key={item.step} delay={idx * 0.06}>
-                <div className="relative h-full rounded-2xl border border-slate-200/90 bg-white p-6">
-                  <span className="font-mono text-xs font-semibold text-emerald-700">
+                <div className="relative h-full rounded-2xl border border-[#DCE6F2] bg-white p-6">
+                  <span className="font-mono text-xs font-semibold text-[#2563EB]">
                     STEP {item.step}
                   </span>
-                  <h3 className="font-display mt-3 text-base font-semibold text-slate-900">
+                  <h3 className="font-display mt-3 text-base font-semibold text-[#0F172A]">
                     {item.title}
                   </h3>
                   <p className="mt-2 text-sm leading-relaxed text-slate-600">{item.desc}</p>
@@ -207,7 +196,7 @@ export function ClinicalSections({
         </div>
       </section>
 
-      {/* 10. Delivery & Convenience Section */}
+      {/* Delivery Care Section */}
       <section id="delivery-care" className="mx-auto max-w-7xl px-4 py-16 sm:px-6 sm:py-20 lg:px-8">
         <div className="grid grid-cols-1 items-center gap-12 lg:grid-cols-12">
           <div className="lg:col-span-6">
@@ -217,35 +206,35 @@ export function ClinicalSections({
           </div>
           <div className="lg:col-span-6">
             <BlurFade delay={0.1}>
-              <p className="text-xs font-semibold tracking-wider text-emerald-700 uppercase">
-                Last-Mile Reliability
+              <p className="text-xs font-semibold tracking-wider text-[#2563EB] uppercase">
+                Connected Delivery
               </p>
-              <h2 className="font-display mt-1.5 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
-                Tamper-evident delivery in {activeLocation.city} ({activeLocation.etaLabel})
+              <h2 className="font-display mt-1.5 text-2xl font-bold tracking-tight text-[#0F172A] sm:text-3xl">
+                Estimated hub coverage in {activeLocation.city} ({activeLocation.etaLabel})
               </h2>
               <p className="mt-4 text-base leading-relaxed text-slate-600">
-                Dispatched from{" "}
-                <strong className="font-semibold text-slate-800">{activeLocation.hubLabel}</strong>{" "}
-                (demo hub). Every delivery partner sees only parcel handling instructions—never
-                sensitive prescription documents.
+                Sample dispatch hub:{" "}
+                <strong className="font-semibold text-[#0F172A]">{activeLocation.hubLabel}</strong>.
+                Delivery partners receive parcel handling instructions only—never private
+                prescription documents.
               </p>
 
               <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div className="flex items-start gap-3 rounded-2xl border border-slate-200 bg-white p-4">
-                  <Clock className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
+                <div className="flex items-start gap-3 rounded-2xl border border-[#DCE6F2] bg-white p-4">
+                  <Clock className="mt-0.5 h-5 w-5 shrink-0 text-[#2563EB]" />
                   <div>
-                    <p className="text-sm font-semibold text-slate-900">Predictable Slots</p>
+                    <p className="text-sm font-semibold text-[#0F172A]">Live Order Steps</p>
                     <p className="mt-0.5 text-xs text-slate-500">
-                      Real-time status steps from packing to doorstep arrival.
+                      Track progress from packing to doorstep handoff.
                     </p>
                   </div>
                 </div>
-                <div className="flex items-start gap-3 rounded-2xl border border-slate-200 bg-white p-4">
-                  <KeyRound className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
+                <div className="flex items-start gap-3 rounded-2xl border border-[#DCE6F2] bg-white p-4">
+                  <KeyRound className="mt-0.5 h-5 w-5 shrink-0 text-[#2563EB]" />
                   <div>
-                    <p className="text-sm font-semibold text-slate-900">Hashed Handoff PIN</p>
+                    <p className="text-sm font-semibold text-[#0F172A]">Confirmation PIN</p>
                     <p className="mt-0.5 text-xs text-slate-500">
-                      Rate-limited 4-digit PIN with retry lockout safeguards delivery completion.
+                      Protected 4-digit handoff PIN confirms safe delivery.
                     </p>
                   </div>
                 </div>
@@ -255,18 +244,18 @@ export function ClinicalSections({
         </div>
       </section>
 
-      {/* 11. Clearly Labeled Demo Testimonials */}
-      <section className="border-y border-slate-200/70 bg-white py-16 sm:py-20">
+      {/* Illustrative Customer Care Scenarios */}
+      <section className="border-y border-[#DCE6F2] bg-white py-16 sm:py-20">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
             <div>
-              <Badge variant="neutral">Synthetic Academic Demo Personas</Badge>
-              <h2 className="font-display mt-3 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
-                Designed around real care scenarios
+              <Badge variant="sapphire">Sample Care Journeys</Badge>
+              <h2 className="font-display mt-3 text-2xl font-bold tracking-tight text-[#0F172A] sm:text-3xl">
+                Designed around everyday patient needs
               </h2>
             </div>
             <p className="text-xs text-slate-500">
-              Illustrative user journeys only — no fabricated ratings or live patient reviews.
+              Illustrative scenarios only — no fabricated customer reviews or ratings.
             </p>
           </div>
 
@@ -274,18 +263,18 @@ export function ClinicalSections({
             {demoStories.map((story) => (
               <article
                 key={story.id}
-                className="flex flex-col justify-between rounded-2xl border border-slate-200/90 bg-[#F8FAF9] p-6"
+                className="flex flex-col justify-between rounded-2xl border border-[#DCE6F2] bg-[#F8FAFC] p-6"
               >
                 <div>
-                  <span className="inline-block rounded-full bg-emerald-100/80 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-900">
+                  <span className="inline-block rounded-full bg-[#DFF4FF] px-2.5 py-0.5 text-[11px] font-semibold text-[#14243D]">
                     {story.careScenario}
                   </span>
                   <p className="mt-4 text-sm leading-relaxed text-slate-700">
                     &ldquo;{story.quote}&rdquo;
                   </p>
                 </div>
-                <div className="mt-6 border-t border-slate-200/80 pt-4">
-                  <p className="text-xs font-semibold text-slate-900">{story.persona}</p>
+                <div className="mt-6 border-t border-[#DCE6F2] pt-4">
+                  <p className="text-xs font-semibold text-[#0F172A]">{story.persona}</p>
                   <p className="text-[11px] text-slate-500">{story.city}</p>
                 </div>
               </article>
@@ -294,13 +283,13 @@ export function ClinicalSections({
         </div>
       </section>
 
-      {/* 12. Frequently Asked Questions */}
+      {/* FAQ */}
       <section id="faq" className="mx-auto max-w-4xl px-4 py-16 sm:px-6 sm:py-20 lg:px-8">
         <div className="text-center">
-          <p className="text-xs font-semibold tracking-wider text-emerald-700 uppercase">
-            Platform &amp; Clinical Clarity
+          <p className="text-xs font-semibold tracking-wider text-[#2563EB] uppercase">
+            Questions &amp; Answers
           </p>
-          <h2 className="font-display mt-1.5 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
+          <h2 className="font-display mt-1.5 text-2xl font-bold tracking-tight text-[#0F172A] sm:text-3xl">
             Frequently asked questions
           </h2>
         </div>

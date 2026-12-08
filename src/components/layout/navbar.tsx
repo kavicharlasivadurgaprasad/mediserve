@@ -2,11 +2,16 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {
+  Bell,
   ChevronDown,
+  FileUp,
   Heart,
   MapPin,
   Menu,
+  Package,
   Search,
   ShoppingBag,
   UserCircle2,
@@ -29,14 +34,15 @@ import { useCartStore } from "@/stores/cart-store";
 import type { Medicine } from "@/types";
 
 const NAV_LINKS = [
-  { label: "Categories", href: "#categories" },
-  { label: "Featured Care", href: "#featured-products" },
-  { label: "Rx Upload", href: "#rx-verification" },
-  { label: "How It Works", href: "#how-it-works" },
-  { label: "FAQ", href: "#faq" },
+  { label: "Storefront", href: "/shop" },
+  { label: "Medicines", href: "/medicines" },
+  { label: "Prescriptions", href: "/prescriptions" },
+  { label: "Orders", href: "/orders" },
 ];
 
-export function Navbar() {
+export function Navbar({ customerName }: { customerName?: string | null }) {
+  const pathname = usePathname();
+  const prefersReduced = useReducedMotion();
   const items = useCartStore((s) => s.items);
   const wishlistIds = useCartStore((s) => s.wishlistIds);
   const hasHydrated = useCartStore((s) => s.hasHydrated);
@@ -47,6 +53,7 @@ export function Navbar() {
 
   const [mobileOpen, setMobileOpen] = React.useState(false);
   const [locationOpen, setLocationOpen] = React.useState(false);
+  const [notificationsOpen, setNotificationsOpen] = React.useState(false);
   const [accountOpen, setAccountOpen] = React.useState(false);
   const [searchQuery, setSearchQuery] = React.useState("");
   const [suggestions, setSuggestions] = React.useState<Medicine[]>([]);
@@ -54,6 +61,7 @@ export function Navbar() {
 
   const searchContainerRef = React.useRef<HTMLDivElement>(null);
   const locationRef = React.useRef<HTMLDivElement>(null);
+  const notificationsRef = React.useRef<HTMLDivElement>(null);
   const accountRef = React.useRef<HTMLDivElement>(null);
 
   const activeLocation =
@@ -82,6 +90,9 @@ export function Navbar() {
       if (locationRef.current && !locationRef.current.contains(target)) {
         setLocationOpen(false);
       }
+      if (notificationsRef.current && !notificationsRef.current.contains(target)) {
+        setNotificationsOpen(false);
+      }
       if (accountRef.current && !accountRef.current.contains(target)) {
         setAccountOpen(false);
       }
@@ -102,15 +113,15 @@ export function Navbar() {
   };
 
   return (
-    <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/85 backdrop-blur-md">
+    <header className="sticky top-0 z-40 border-b border-[#DCE6F2] bg-white/90 backdrop-blur-xl">
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 lg:h-[72px] lg:px-8">
-        {/* Left: Brand + Location Selector */}
+        {/* Left: MediServe Brand + Location Selector */}
         <div className="flex shrink-0 items-center gap-3">
           <Link
             href="/"
-            className="flex items-center gap-2.5 rounded-xl focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 focus-visible:outline-none"
+            className="flex items-center gap-2.5 rounded-xl focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2 focus-visible:outline-none"
           >
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-600 text-white shadow-[0_2px_10px_rgba(5,150,105,0.25)]">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#2563EB] text-white shadow-[0_6px_18px_-4px_rgba(37,99,235,0.45)]">
               <svg
                 viewBox="0 0 24 24"
                 className="h-5 w-5"
@@ -124,11 +135,11 @@ export function Navbar() {
               </svg>
             </div>
             <div className="leading-tight">
-              <span className="font-display text-lg font-bold tracking-tight text-slate-900">
+              <span className="font-display text-lg font-bold tracking-tight text-[#0F172A]">
                 MediServe
               </span>
-              <span className="hidden text-[11px] font-medium text-emerald-700 2xl:block">
-                Demo Marketplace
+              <span className="hidden text-[10px] font-semibold tracking-wider text-[#2563EB] uppercase 2xl:block">
+                Healthcare at Your Doorstep
               </span>
             </div>
           </Link>
@@ -140,59 +151,65 @@ export function Navbar() {
               onClick={() => setLocationOpen((o) => !o)}
               aria-expanded={locationOpen}
               aria-label="Select delivery city"
-              className="flex h-10 cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 bg-[#F8FAF9] px-2.5 text-left transition-colors hover:border-emerald-300 focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:outline-none"
+              className="flex h-10 cursor-pointer items-center gap-1.5 rounded-xl border border-[#DCE6F2] bg-[#EEF4F8] px-2.5 text-left transition-colors hover:border-[#7DD3FC] focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:outline-none"
             >
-              <MapPin className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
-              <span className="text-xs font-semibold whitespace-nowrap text-slate-900">
+              <MapPin className="h-3.5 w-3.5 shrink-0 text-[#2563EB]" />
+              <span className="text-xs font-semibold whitespace-nowrap text-[#0F172A]">
                 {activeLocation.city} · {activeLocation.pincode}
               </span>
               <ChevronDown className="h-3.5 w-3.5 shrink-0 text-slate-400" />
             </button>
 
-            {locationOpen && (
-              <div
-                role="listbox"
-                aria-label="Available delivery locations"
-                className="absolute top-12 left-0 w-72 rounded-2xl border border-slate-200 bg-white p-2 shadow-[0_20px_50px_-12px_rgba(15,23,42,0.16)]"
-              >
-                <p className="px-3 py-1.5 text-[11px] font-semibold tracking-wider text-slate-400 uppercase">
-                  Sample Service Hubs (Demo)
-                </p>
-                {DELIVERY_LOCATIONS.map((loc) => {
-                  const selected = loc.id === activeLocation.id;
-                  return (
-                    <button
-                      key={loc.id}
-                      type="button"
-                      onClick={() => {
-                        setSelectedLocation(loc.id);
-                        setLocationOpen(false);
-                        toast.success(`Delivery hub set to ${loc.city}`, {
-                          description: `${loc.hubLabel} · Est. ${loc.etaLabel}`,
-                        });
-                      }}
-                      className={`flex w-full cursor-pointer items-center justify-between rounded-xl px-3 py-2.5 text-left text-xs transition-colors ${
-                        selected
-                          ? "bg-emerald-50 font-semibold text-emerald-900"
-                          : "text-slate-700 hover:bg-slate-50"
-                      }`}
-                    >
-                      <div>
-                        <p className="font-semibold">
-                          {loc.city} ({loc.pincode})
-                        </p>
-                        <p className="text-[11px] text-slate-500">{loc.hubLabel}</p>
-                      </div>
-                      <span className="font-mono text-[11px] text-emerald-700">{loc.etaLabel}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
+            <AnimatePresence>
+              {locationOpen && (
+                <motion.div
+                  initial={prefersReduced ? false : { opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={prefersReduced ? undefined : { opacity: 0, y: 6 }}
+                  transition={{ duration: 0.16 }}
+                  role="listbox"
+                  aria-label="Available delivery locations"
+                  className="absolute top-12 left-0 w-72 rounded-2xl border border-[#DCE6F2] bg-white p-2 shadow-[0_20px_50px_-12px_rgba(20,36,61,0.18)]"
+                >
+                  <p className="px-3 py-1.5 text-[11px] font-semibold tracking-wider text-slate-400 uppercase">
+                    Select Delivery Hub (Preview)
+                  </p>
+                  {DELIVERY_LOCATIONS.map((loc) => {
+                    const selected = loc.id === activeLocation.id;
+                    return (
+                      <button
+                        key={loc.id}
+                        type="button"
+                        onClick={() => {
+                          setSelectedLocation(loc.id);
+                          setLocationOpen(false);
+                          toast.success(`Delivery location set to ${loc.city}`, {
+                            description: `${loc.hubLabel} · Est. ${loc.etaLabel}`,
+                          });
+                        }}
+                        className={`flex w-full cursor-pointer items-center justify-between rounded-xl px-3 py-2.5 text-left text-xs transition-colors ${
+                          selected
+                            ? "bg-[#DFF4FF]/80 font-semibold text-[#14243D]"
+                            : "text-slate-700 hover:bg-[#EEF4F8]"
+                        }`}
+                      >
+                        <div>
+                          <p className="font-semibold">
+                            {loc.city} ({loc.pincode})
+                          </p>
+                          <p className="text-[11px] text-slate-500">{loc.hubLabel}</p>
+                        </div>
+                        <span className="font-mono text-[11px] text-[#2563EB]">{loc.etaLabel}</span>
+                      </button>
+                    );
+                  })}
+                </motion.div>
+              )}
+            </AnimatePresence>
           </div>
         </div>
 
-        {/* Center: Live Medicine Search Bar (Desktop) */}
+        {/* Center: Interactive Medicine Search */}
         <div
           ref={searchContainerRef}
           className="relative hidden max-w-[230px] min-w-[160px] flex-1 md:block xl:max-w-sm"
@@ -212,87 +229,149 @@ export function Navbar() {
               }}
               placeholder="Search medicines or salts..."
               aria-label="Search medicines and health products"
-              className="h-10 w-full rounded-xl border border-slate-200 bg-[#F8FAF9] pr-9 pl-10 text-sm text-slate-900 transition-colors placeholder:text-slate-400 focus:border-emerald-600 focus:bg-white focus:ring-2 focus:ring-emerald-600/20 focus:outline-none"
+              className="h-10 w-full rounded-xl border border-[#DCE6F2] bg-[#EEF4F8]/80 pr-9 pl-10 text-sm text-[#0F172A] transition-colors placeholder:text-slate-400 focus:border-[#2563EB] focus:bg-white focus:ring-2 focus:ring-[#2563EB]/20 focus:outline-none"
             />
             {searchQuery && (
               <button
                 type="button"
                 aria-label="Clear search"
                 onClick={() => setSearchQuery("")}
-                className="absolute right-2.5 cursor-pointer rounded-lg p-1 text-slate-400 hover:text-slate-700"
+                className="absolute right-2.5 cursor-pointer rounded-lg p-1 text-slate-400 hover:text-[#0F172A]"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
             )}
           </div>
 
-          {searchFocused && searchQuery.trim().length > 0 && (
-            <div className="absolute top-12 right-0 left-0 rounded-2xl border border-slate-200 bg-white p-2 shadow-[0_20px_50px_-12px_rgba(15,23,42,0.16)]">
-              {suggestions.length === 0 ? (
-                <p className="px-3 py-4 text-center text-xs text-slate-500">
-                  No synthetic medicines matched &ldquo;{searchQuery}&rdquo;.
-                </p>
-              ) : (
-                <ul role="listbox" aria-label="Medicine search suggestions" className="space-y-1">
-                  {suggestions.map((med) => (
-                    <li key={med.id}>
-                      <button
-                        type="button"
-                        onClick={() => handleSelectSuggestion(med)}
-                        className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-emerald-50/70"
-                      >
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-2">
-                            <span className="truncate text-sm font-semibold text-slate-900">
-                              {med.name}
-                            </span>
-                            <Badge
-                              variant={med.requiresPrescription ? "rx" : "otc"}
-                              className="px-2 py-0 text-[10px]"
-                            >
-                              {med.requiresPrescription ? "Rx" : "OTC"}
-                            </Badge>
+          <AnimatePresence>
+            {searchFocused && searchQuery.trim().length > 0 && (
+              <motion.div
+                initial={prefersReduced ? false : { opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={prefersReduced ? undefined : { opacity: 0, y: 6 }}
+                transition={{ duration: 0.16 }}
+                className="absolute top-12 right-0 left-0 rounded-2xl border border-[#DCE6F2] bg-white p-2 shadow-[0_20px_50px_-12px_rgba(20,36,61,0.2)]"
+              >
+                {suggestions.length === 0 ? (
+                  <p className="px-3 py-4 text-center text-xs text-slate-500">
+                    No matching sample medicines found for &ldquo;{searchQuery}&rdquo;.
+                  </p>
+                ) : (
+                  <ul role="listbox" aria-label="Medicine search suggestions" className="space-y-1">
+                    {suggestions.map((med) => (
+                      <li key={med.id}>
+                        <button
+                          type="button"
+                          onClick={() => handleSelectSuggestion(med)}
+                          className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-[#EEF4F8]"
+                        >
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2">
+                              <span className="truncate text-sm font-semibold text-[#0F172A]">
+                                {med.name}
+                              </span>
+                              <Badge
+                                variant={med.requiresPrescription ? "rx" : "otc"}
+                                className="px-2 py-0 text-[10px]"
+                              >
+                                {med.requiresPrescription ? "Rx" : "OTC"}
+                              </Badge>
+                            </div>
+                            <p className="truncate text-xs text-slate-500">
+                              {med.genericName} · {med.strength}
+                            </p>
                           </div>
-                          <p className="truncate text-xs text-slate-500">
-                            {med.genericName} · {med.strength}
-                          </p>
-                        </div>
-                        <span className="shrink-0 text-xs font-semibold text-emerald-700 tabular-nums">
-                          + {formatPaiseToINR(med.pricePaise)}
-                        </span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          )}
+                          <span className="shrink-0 text-xs font-semibold text-[#2563EB] tabular-nums">
+                            + {formatPaiseToINR(med.pricePaise)}
+                          </span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
 
-        {/* Right: Links, Demo Account & Cart */}
-        <div className="flex items-center gap-2">
-          <nav aria-label="Primary navigation" className="hidden items-center gap-0.5 lg:flex">
-            <Link
-              href="/"
-              className="rounded-xl px-2 py-2 text-[13px] font-medium whitespace-nowrap text-emerald-700 transition-colors hover:bg-emerald-50/70 focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:outline-none xl:px-2.5"
-            >
-              3D Showcase
-            </Link>
-            {NAV_LINKS.slice(0, 3).map((link) => (
-              <a
-                key={link.href}
-                href={link.href}
-                className="rounded-xl px-2 py-2 text-[13px] font-medium whitespace-nowrap text-slate-600 transition-colors hover:bg-emerald-50/70 hover:text-emerald-800 focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:outline-none xl:px-2.5"
-              >
-                {link.label}
-              </a>
-            ))}
+        {/* Right: Links, Notifications, Wishlist, Account & Cart */}
+        <div className="flex items-center gap-1.5 sm:gap-2">
+          <nav aria-label="Storefront navigation" className="hidden items-center gap-0.5 lg:flex">
+            {NAV_LINKS.map((link) => {
+              const active = pathname === link.href;
+              return (
+                <Link
+                  key={link.href}
+                  href={link.href}
+                  className={`rounded-xl px-2.5 py-2 text-[13px] font-semibold whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:outline-none ${
+                    active
+                      ? "bg-[#DFF4FF] text-[#14243D]"
+                      : "text-slate-600 hover:bg-[#EEF4F8] hover:text-[#2563EB]"
+                  }`}
+                >
+                  {link.label}
+                </Link>
+              );
+            })}
           </nav>
 
-          {/* Wishlist Count Indicator */}
-          <span
+          {/* Notifications Entry Point */}
+          <div ref={notificationsRef} className="relative hidden sm:block">
+            <button
+              type="button"
+              onClick={() => setNotificationsOpen((o) => !o)}
+              aria-label="Care notifications"
+              aria-expanded={notificationsOpen}
+              className="relative inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl border border-[#DCE6F2] bg-white text-slate-600 transition-colors hover:border-[#7DD3FC] hover:text-[#2563EB] focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:outline-none"
+            >
+              <Bell className="h-4 w-4" />
+              <span className="sr-only">Open notifications</span>
+              <span className="absolute top-2.5 right-2.5 h-1.5 w-1.5 rounded-full bg-[#2563EB]" />
+            </button>
+
+            <AnimatePresence>
+              {notificationsOpen && (
+                <motion.div
+                  initial={prefersReduced ? false : { opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={prefersReduced ? undefined : { opacity: 0, y: 6 }}
+                  transition={{ duration: 0.16 }}
+                  className="absolute top-12 right-0 w-72 rounded-2xl border border-[#DCE6F2] bg-white p-3.5 shadow-[0_20px_50px_-12px_rgba(20,36,61,0.2)]"
+                >
+                  <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+                    <span className="text-xs font-semibold text-[#0F172A]">Care Updates</span>
+                    <Badge variant="sapphire" className="text-[10px]">
+                      Preview
+                    </Badge>
+                  </div>
+                  <div className="mt-2.5 space-y-2 text-xs text-slate-600">
+                    <Link
+                      href="/prescriptions"
+                      onClick={() => setNotificationsOpen(false)}
+                      className="flex items-start gap-2.5 rounded-xl bg-[#EEF4F8]/70 p-2.5 transition-colors hover:bg-[#DFF4FF]/70"
+                    >
+                      <FileUp className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#2563EB]" />
+                      <span>Upload prescriptions for pharmacist verification before checkout.</span>
+                    </Link>
+                    <Link
+                      href="/orders"
+                      onClick={() => setNotificationsOpen(false)}
+                      className="flex items-start gap-2.5 rounded-xl bg-[#EEF4F8]/70 p-2.5 transition-colors hover:bg-[#DFF4FF]/70"
+                    >
+                      <Package className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#2563EB]" />
+                      <span>Order updates will appear here once account sessions are live.</span>
+                    </Link>
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+
+          {/* Wishlist Link */}
+          <Link
+            href="/wishlist"
             aria-label={`Saved wishlist items: ${wishlistCount}`}
-            className="hidden h-10 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 sm:inline-flex"
+            className="hidden h-10 items-center gap-1.5 rounded-xl border border-[#DCE6F2] bg-white px-2.5 text-xs font-semibold text-[#0F172A] transition-colors hover:border-[#7DD3FC] sm:inline-flex"
           >
             <Heart
               className={`h-3.5 w-3.5 ${
@@ -300,56 +379,81 @@ export function Navbar() {
               }`}
             />
             <span className="tabular-nums">{wishlistCount}</span>
-          </span>
+          </Link>
 
-          {/* Account Preview Dropdown */}
+          {/* Account Menu (Honest Unauthenticated / Preview Handling) */}
           <div ref={accountRef} className="relative hidden shrink-0 sm:block">
             <Button
               type="button"
               variant="outline"
               size="sm"
-              className="h-10 gap-1.5 rounded-xl px-2.5 text-xs xl:px-3"
+              className="h-10 gap-1.5 rounded-xl border-[#DCE6F2] px-2.5 text-xs xl:px-3"
               aria-expanded={accountOpen}
               onClick={() => setAccountOpen((o) => !o)}
             >
-              <UserCircle2 className="h-4 w-4 text-emerald-700" />
-              <span className="hidden xl:inline">Demo User</span>
+              <UserCircle2 className="h-4 w-4 text-[#2563EB]" />
+              <span className="hidden xl:inline">{customerName ?? "Account"}</span>
             </Button>
 
-            {accountOpen && (
-              <div className="absolute top-12 right-0 w-72 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-[0_20px_50px_-12px_rgba(15,23,42,0.16)]">
-                <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
-                  <span className="text-xs font-semibold text-slate-900">
-                    Frontend Preview Mode
-                  </span>
-                  <Badge variant="emerald" className="text-[10px]">
-                    Demo Only
-                  </Badge>
-                </div>
-                <p className="mt-2.5 text-xs leading-relaxed text-slate-600">
-                  Real authentication &amp; role portals unlock in Backend milestones.
-                </p>
-                <div className="mt-3 flex gap-2">
-                  <Link
-                    href="/login"
-                    onClick={() => setAccountOpen(false)}
-                    className="inline-flex h-9 flex-1 items-center justify-center rounded-lg bg-emerald-600 text-xs font-semibold text-white hover:bg-emerald-700"
-                  >
-                    Login Page
-                  </Link>
-                  <Link
-                    href="/"
-                    onClick={() => setAccountOpen(false)}
-                    className="inline-flex h-9 flex-1 items-center justify-center rounded-lg border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                  >
-                    3D Intro
-                  </Link>
-                </div>
-              </div>
-            )}
+            <AnimatePresence>
+              {accountOpen && (
+                <motion.div
+                  initial={prefersReduced ? false : { opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={prefersReduced ? undefined : { opacity: 0, y: 6 }}
+                  transition={{ duration: 0.16 }}
+                  className="absolute top-12 right-0 w-72 rounded-2xl border border-[#DCE6F2] bg-white p-3.5 shadow-[0_20px_50px_-12px_rgba(20,36,61,0.2)]"
+                >
+                  <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
+                    <span className="text-xs font-semibold text-[#0F172A]">
+                      {customerName ? customerName : "Guest Preview"}
+                    </span>
+                    <Badge variant="neutral" className="text-[10px]">
+                      Not Signed In
+                    </Badge>
+                  </div>
+                  <p className="mt-2.5 text-xs leading-relaxed text-slate-600">
+                    Sign in or create an account to save orders and prescriptions once live
+                    authentication is enabled.
+                  </p>
+                  <div className="mt-3 grid grid-cols-2 gap-2">
+                    <Link
+                      href="/login"
+                      onClick={() => setAccountOpen(false)}
+                      className="inline-flex h-9 items-center justify-center rounded-lg bg-[#2563EB] text-xs font-semibold text-white hover:bg-[#1D4ED8]"
+                    >
+                      Sign In
+                    </Link>
+                    <Link
+                      href="/register"
+                      onClick={() => setAccountOpen(false)}
+                      className="inline-flex h-9 items-center justify-center rounded-lg border border-[#DCE6F2] text-xs font-semibold text-[#0F172A] hover:bg-[#EEF4F8]"
+                    >
+                      Create Account
+                    </Link>
+                  </div>
+                  <div className="mt-2.5 space-y-1 border-t border-slate-100 pt-2.5 text-xs">
+                    <Link
+                      href="/profile"
+                      onClick={() => setAccountOpen(false)}
+                      className="block rounded-lg px-2 py-1.5 font-medium text-slate-700 hover:bg-[#EEF4F8]"
+                    >
+                      Profile Overview
+                    </Link>
+                    <Link
+                      href="/profile/addresses"
+                      onClick={() => setAccountOpen(false)}
+                      className="block rounded-lg px-2 py-1.5 font-medium text-slate-700 hover:bg-[#EEF4F8]"
+                    >
+                      Delivery Addresses
+                    </Link>
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
           </div>
 
-          {/* Cart Button */}
+          {/* Cart Trigger */}
           <Button
             type="button"
             variant="default"
@@ -359,9 +463,14 @@ export function Navbar() {
           >
             <ShoppingBag className="h-4 w-4" />
             <span className="hidden text-xs font-semibold sm:inline">Cart</span>
-            <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-white/20 px-1.5 text-xs font-bold tabular-nums">
+            <motion.span
+              key={cartCount}
+              initial={prefersReduced ? false : { scale: 1.25 }}
+              animate={{ scale: 1 }}
+              className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-white/20 px-1.5 text-xs font-bold tabular-nums"
+            >
               {cartCount}
-            </span>
+            </motion.span>
           </Button>
 
           {/* Mobile Menu Trigger */}
@@ -369,7 +478,7 @@ export function Navbar() {
             type="button"
             onClick={() => setMobileOpen(true)}
             aria-label="Open navigation menu"
-            className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:outline-none lg:hidden"
+            className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-xl border border-[#DCE6F2] bg-white text-[#0F172A] focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:outline-none lg:hidden"
           >
             <Menu className="h-5 w-5" />
           </button>
@@ -382,8 +491,7 @@ export function Navbar() {
           <SheetHeader>
             <SheetTitle>MediServe Navigation</SheetTitle>
             <SheetDescription>
-              Delivering to {activeLocation.city} ({activeLocation.pincode}) ·{" "}
-              {activeLocation.etaLabel}
+              {activeLocation.city} ({activeLocation.pincode}) · {activeLocation.etaLabel}
             </SheetDescription>
           </SheetHeader>
           <div className="flex flex-col gap-5 p-6">
@@ -392,13 +500,13 @@ export function Navbar() {
                 htmlFor="mobile-location"
                 className="block text-xs font-semibold tracking-wider text-slate-500 uppercase"
               >
-                Delivery Hub (Demo)
+                Delivery City (Preview)
               </label>
               <select
                 id="mobile-location"
                 value={activeLocation.id}
                 onChange={(e) => setSelectedLocation(e.target.value)}
-                className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-[#F8FAF9] px-3 text-sm font-medium text-slate-900"
+                className="mt-2 h-11 w-full rounded-xl border border-[#DCE6F2] bg-[#EEF4F8] px-3 text-sm font-medium text-[#0F172A]"
               >
                 {DELIVERY_LOCATIONS.map((loc) => (
                   <option key={loc.id} value={loc.id}>
@@ -408,38 +516,52 @@ export function Navbar() {
               </select>
             </div>
 
-            <nav aria-label="Mobile sections" className="flex flex-col gap-1">
+            <nav aria-label="Mobile navigation" className="flex flex-col gap-1">
+              {NAV_LINKS.map((link) => (
+                <Link
+                  key={link.href}
+                  href={link.href}
+                  onClick={() => setMobileOpen(false)}
+                  className="flex h-11 items-center rounded-xl px-3.5 text-sm font-semibold text-[#0F172A] hover:bg-[#EEF4F8] hover:text-[#2563EB]"
+                >
+                  {link.label}
+                </Link>
+              ))}
               <Link
-                href="/"
+                href="/wishlist"
                 onClick={() => setMobileOpen(false)}
-                className="flex h-11 items-center rounded-xl px-3.5 text-sm font-semibold text-emerald-700 hover:bg-emerald-50"
+                className="flex h-11 items-center rounded-xl px-3.5 text-sm font-semibold text-[#0F172A] hover:bg-[#EEF4F8] hover:text-[#2563EB]"
               >
-                3D Showcase (/)
+                Wishlist ({wishlistCount})
+              </Link>
+              <Link
+                href="/profile"
+                onClick={() => setMobileOpen(false)}
+                className="flex h-11 items-center rounded-xl px-3.5 text-sm font-semibold text-[#0F172A] hover:bg-[#EEF4F8] hover:text-[#2563EB]"
+              >
+                Profile
               </Link>
               <Link
                 href="/login"
                 onClick={() => setMobileOpen(false)}
-                className="flex h-11 items-center rounded-xl px-3.5 text-sm font-semibold text-slate-800 hover:bg-emerald-50 hover:text-emerald-800"
+                className="flex h-11 items-center rounded-xl px-3.5 text-sm font-semibold text-[#2563EB] hover:bg-[#DFF4FF]/60"
               >
-                Sign In (/login)
+                Sign In / Create Account
               </Link>
-              {NAV_LINKS.map((link) => (
-                <a
-                  key={link.href}
-                  href={link.href}
-                  onClick={() => setMobileOpen(false)}
-                  className="flex h-11 items-center rounded-xl px-3.5 text-sm font-semibold text-slate-800 hover:bg-emerald-50 hover:text-emerald-800"
-                >
-                  {link.label}
-                </a>
-              ))}
+              <Link
+                href="/"
+                onClick={() => setMobileOpen(false)}
+                className="flex h-11 items-center rounded-xl px-3.5 text-sm font-medium text-slate-600 hover:bg-[#EEF4F8]"
+              >
+                Back to Public Homepage
+              </Link>
             </nav>
 
-            <div className="rounded-2xl border border-emerald-200/80 bg-emerald-50/70 p-4 text-xs text-emerald-950">
-              <p className="font-semibold">Frontend Preview Notice</p>
-              <p className="mt-1 leading-relaxed text-emerald-900/80">
-                Synthetic catalogue and local demo cart. Full backend authentication, Rx gates &
-                Razorpay Test Mode follow in upcoming milestones.
+            <div className="rounded-2xl border border-[#7DD3FC]/50 bg-[#EEF4F8] p-4 text-xs text-[#14243D]">
+              <p className="font-semibold">Storefront Preview Notice</p>
+              <p className="mt-1 leading-relaxed text-slate-600">
+                Sample catalogue and local cart preview. Backend authentication and persisted orders
+                will connect next.
               </p>
             </div>
           </div>

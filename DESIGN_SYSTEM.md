@@ -1,61 +1,53 @@
-# MediServe — UI/UX Design System & Component Specification (Sapphire Crystal Experience)
+# MediServe — Unified Design System & Frontend Architecture
 
 > **Brand:** MediServe — Healthcare at Your Doorstep  
-> **Creative Direction:** **Sapphire Crystal Experience (Concept D Refined)** — dark midnight-sapphire studio opening transitioning seamlessly on scroll into a bright Pearl White healthcare environment, featuring an independent polished-titanium and sapphire-crystal pharmaceutical capsule.
+> **Unified Theme:** Midnight Navy (`#080D19`) & Deep Navy (`#14243D`) across cinematic 3D hero and split-screen authentication, transitioning naturally into Mist White (`#EEF4F8`), Cloud White (`#F8FAFC`), Sapphire Blue (`#2563EB`), and Ice Blue (`#7DD3FC`) across customer storefront flows.
 
 ---
 
 ## 1. Visual Design Principles
 
-1. **Product-First Cinema:** The public landing page treats the MediServe capsule as precision medical hardware—no surrounding decorative clutter, no cartoonish primitives, and no excessive neon/bloom.
-2. **Dark-to-Pearl Narrative Arc:** Opens in atmospheric Midnight Black-Blue (`#080D19`) with sculpted Ice Blue (`#7DD3FC`) rim reflections, then transitions smoothly on scroll into luminous Pearl White (`#F8FAFC`) as the capsule opens and particles form the MediServe healthcare cross.
-3. **Typography & Clarity:** `Plus Jakarta Sans` headlines (`"Care. Reimagined."`) paired with `Manrope` supporting copy (`"The future of care. Within your reach."`) and `JetBrains Mono` clinical identifiers.
-4. **AMD Ryzen 3 3250U Performance Target:** Baked `PMREM` studio lighting, single-draw-call `InstancedMesh` particles (`<= 100` desktop / `<= 52` mobile), capped DPR (`[1, 1.5]` desktop / `[1, 1.25]` mobile), offscreen/hidden tab pausing, and zero expensive post-processing passes.
-5. **Accessible by Default:** Full `prefers-reduced-motion` compliance, crisp WebGL fallback, and immediately accessible `Login` and `Get Started` controls.
+1. **Cohesive Healthcare Identity:** Every public, authentication, and customer storefront route uses the same sapphire-blue healthcare palette and typography so the journey from `/` -> `/login` -> `/shop` feels like one unified product.
+2. **Product-First Cinema on `/`:** Preserves the 5-scene scroll-driven WebGL showcase (`0.00–1.00`) without unrequested panels or marketing clutter.
+3. **Mist & Cloud Depth on Customer Pages:** Rather than flat white emptiness, storefront pages use Mist White (`#EEF4F8`) canvases with elevated Cloud White (`#F8FAFC`) / `#FFFFFF` cards, soft sapphire shadows, and restrained ice-blue accents.
+4. **Accessible & Reduced-Motion Safe:** Full `prefers-reduced-motion` support (`<MotionConfig reducedMotion="user">`), keyboard focus rings (`#2563EB` / `#7DD3FC`), and crisp typography contrast (`#0F172A` on light, `#F8FAFC` on midnight navy).
 
 ---
 
-## 2. Color System & Semantic Tokens
+## 2. Unified Sapphire & Semantic Color Tokens
 
-| Token                  | Hex       | Role                   | Usage                                                        |
-| :--------------------- | :-------- | :--------------------- | :----------------------------------------------------------- |
-| `--ms-midnight-blue`   | `#080D19` | Opening Studio Canvas  | Dark atmospheric hero backdrop & initial fog                 |
-| `--ms-deep-navy`       | `#14243D` | Metallic / Secondary   | Titanium capsule tint, plinth base, atmospheric horizon glow |
-| `--ms-sapphire-blue`   | `#2563EB` | Primary Crystal Accent | Sapphire crystal glass, primary CTAs, concentric ring glow   |
-| `--ms-ice-blue`        | `#7DD3FC` | Specular / Rim Light   | Light sweep, illuminated center seam ring, cross particles   |
-| `--ms-titanium-silver` | `#E2E8F0` | Metallic Trim          | Brushed branding, platform bevels, subtle glass borders      |
-| `--ms-pearl-white`     | `#F8FAFC` | Finale Studio Canvas   | Scroll finale backdrop, pearl particles, light-stage text    |
+| Token                | Hex       | Role                  | Usage                                                     |
+| :------------------- | :-------- | :-------------------- | :-------------------------------------------------------- |
+| `--ms-midnight-navy` | `#080D19` | Dark Canvas           | Public 3D backdrop, auth left showcase, footer anchor     |
+| `--ms-deep-navy`     | `#14243D` | Elevated Dark Surface | Auth glass card backdrop, 3D dark accents, hero cards     |
+| `--ms-sapphire-600`  | `#2563EB` | Primary Brand Accent  | Primary buttons, focus rings, active filters, brand crest |
+| `--ms-ice-blue`      | `#7DD3FC` | Luminous Highlight    | Auth focus glow, dark-surface highlights, subtle rims     |
+| `--ms-mist-canvas`   | `#EEF4F8` | Storefront Canvas     | Customer marketplace and portal page background           |
+| `--ms-cloud-white`   | `#F8FAFC` | Soft Neutral Card     | Elevated surface accents, secondary panels                |
+| `--ms-ink-900`       | `#0F172A` | Primary Ink           | Headlines, medicine titles, prices (`tabular-nums`)       |
 
-### Clinical & Order Semantic Status Tokens (Preserved for Marketplace & Portals)
+### Preserved Semantic Healthcare Status Tokens
 
-| Status                              | Background | Text / Icon | Border    | Usage                                                          |
-| :---------------------------------- | :--------- | :---------- | :-------- | :------------------------------------------------------------- |
-| **Rx Required / Pending**           | `#FEF3C7`  | `#92400E`   | `#FDE68A` | `Rx Required` medicine badge, `AWAITING_PRESCRIPTION_APPROVAL` |
-| **Approved / Verified / Delivered** | `#ECFDF5`  | `#047857`   | `#A7F3D0` | `Pharmacist Approved`, `CONFIRMED`, `DELIVERED`                |
-| **OTC / Clinical Info**             | `#E0F2FE`  | `#0369A1`   | `#BAE6FD` | `OTC` badge, `OUT_FOR_DELIVERY`, verification callouts         |
-| **Rejected / Out of Stock / Alert** | `#FEF2F2`  | `#B91C1C`   | `#FECACA` | `REJECTED` prescription, `Out of Stock`, expired batch         |
+| Status                             | Background | Text / Icon | Border    | Usage                                                   |
+| :--------------------------------- | :--------- | :---------- | :-------- | :------------------------------------------------------ |
+| **Rx Required / Pending Review**   | `#FEF3C7`  | `#92400E`   | `#FDE68A` | `Rx Required` badges, prescription review notices       |
+| **Approved / Verified / Success**  | `#ECFDF5`  | `#047857`   | `#A7F3D0` | Pharmacist verified states, delivered orders            |
+| **OTC / Active Care Info**         | `#E0F2FE`  | `#0369A1`   | `#BAE6FD` | `OTC Safe` badges, active order tracking highlights     |
+| **Blocked / Out of Stock / Error** | `#FEF2F2`  | `#B91C1C`   | `#FECACA` | Validation alerts, rejected prescriptions, stock limits |
 
 ---
 
 ## 3. Typography System
 
-Self-hosted via `@fontsource` + `next/font/local` for deterministic offline builds and zero layout shift (CLS = 0):
+Self-hosted via `@fontsource` + `next/font/local`:
 
-- **Display & UI Headings:** `Plus Jakarta Sans` (`500`, `600`, `700`)
-- **Body & Clinical UI:** `Manrope` (`400`, `500`, `600`, `700`)
-- **Technical Identifiers:** `JetBrains Mono` (`400`, `500`)
+- **Display Headings (`font-display`):** `Plus Jakarta Sans` (`500`, `600`, `700`)
+- **UI & Clinical Copy (`font-sans`):** `Manrope` (`400`, `500`, `600`, `700`)
+- **Codes & Prices (`font-mono`, `tabular-nums`):** `JetBrains Mono` (`400`, `500`)
 
 ---
 
-## 4. 10-Step Sapphire Crystal Choreography
+## 4. Motion Choreography Guidelines
 
-1. Opening dark Midnight Black-Blue (`#080D19`) atmosphere.
-2. Cinematic spotlight reveal onto the floating capsule.
-3. Controlled Ice Blue light sweep gliding across the polished titanium surface (`MediServe` branding).
-4. Smooth capsule levitation above the stepped circular platform with concentric rings.
-5. Smooth camera approach and subtle orbital sweep.
-6. Pointer-responsive depth parallax + interactive drag rotation.
-7. Scroll-controlled horizontal rotation and smooth separation of independent Titanium & Sapphire Crystal halves.
-8. Luminous Sapphire Blue, Ice Blue, and Pearl White interior particles emerging into formation.
-9. Coordinated assembly into a 3D MediServe Healthcare Cross (`+`) between the open capsule halves.
-10. Smooth scroll-linked environment transition from `#080D19` dark sapphire to `#F8FAFC` Pearl White.
+- **Auth (`/login`, `/register`):** Split-screen staggered entrance, subtle floating Sapphire clinical crest, animated input focus borders/rings, password visibility toggle, and loading feedback without WebGL overhead.
+- **Customer Marketplace (`/shop` & routes):** Staggered page reveals (`BlurFade`, `SplitText`), animated category card elevation, `layoutId` spring pill switches (`All` / `OTC` / `Rx`), product card hover lift + tilt, spring wishlist heart toggle, `AnimatePresence` add-to-cart morphing, sliding cart drawer, animated search suggestions, and skeleton/empty states.

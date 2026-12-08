@@ -48,6 +48,11 @@ describe("Mock medicine service", () => {
 
     const suggestions = await medicineService.searchSuggestions("paracetamol");
     expect(suggestions.some((m) => m.slug.includes("paracetamol"))).toBe(true);
+
+    const single = await medicineService.getMedicineBySlug("calciwell-d3-60k-softgels");
+    expect(single?.name).toBe("CalciWell D3 60K");
+    const missing = await medicineService.getMedicineBySlug("does-not-exist");
+    expect(missing).toBeNull();
   });
 });
 

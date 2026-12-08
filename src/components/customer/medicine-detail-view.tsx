@@ -1,0 +1,193 @@
+"use client";
+
+import * as React from "react";
+import Link from "next/link";
+import { ArrowLeft, Check, Heart, Minus, Plus, ShieldAlert, ShoppingBag } from "lucide-react";
+import { toast } from "sonner";
+import { MedicineCard } from "@/components/catalogue/medicine-card";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { MedicinePackVisual } from "@/components/visuals/medicine-pack-visual";
+import { calculateDiscountPercent, formatPaiseToINR } from "@/lib/utils";
+import { useCartStore } from "@/stores/cart-store";
+import type { Medicine } from "@/types";
+
+export function MedicineDetailView({
+  medicine,
+  related,
+}: {
+  medicine: Medicine;
+  related: Medicine[];
+}) {
+  const items = useCartStore((s) => s.items);
+  const wishlistIds = useCartStore((s) => s.wishlistIds);
+  const hasHydrated = useCartStore((s) => s.hasHydrated);
+  const addItem = useCartStore((s) => s.addItem);
+  const updateQuantity = useCartStore((s) => s.updateQuantity);
+  const toggleWishlist = useCartStore((s) => s.toggleWishlist);
+
+  const cartEntry = hasHydrated ? items.find((i) => i.medicine.id === medicine.id) : undefined;
+  const isWishlisted = hasHydrated ? wishlistIds.includes(medicine.id) : false;
+  const discount = calculateDiscountPercent(medicine.mrpPaise, medicine.pricePaise);
+
+  return (
+    <div className="space-y-12">
+      <Link
+        href="/medicines"
+        className="inline-flex items-center gap-2 text-xs font-semibold text-[#2563EB] hover:underline"
+      >
+        <ArrowLeft className="h-3.5 w-3.5" />
+        Back to Medicine Catalogue
+      </Link>
+
+      <div className="grid grid-cols-1 gap-8 rounded-3xl border border-[#DCE6F2] bg-white p-6 shadow-xs sm:p-8 lg:grid-cols-12">
+        <div className="lg:col-span-5">
+          <div className="rounded-2xl border border-[#DCE6F2] bg-[#EEF4F8]/50 p-6">
+            <MedicinePackVisual
+              form={medicine.form}
+              requiresPrescription={medicine.requiresPrescription}
+            />
+          </div>
+        </div>
+
+        <div className="flex flex-col justify-between lg:col-span-7">
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              {medicine.requiresPrescription ? (
+                <Badge variant="rx">
+                  <ShieldAlert className="h-3 w-3" />
+                  Rx Required
+                </Badge>
+              ) : (
+                <Badge variant="otc">OTC Safe</Badge>
+              )}
+              <Badge variant="sapphire">{medicine.categoryName}</Badge>
+              <span className="font-mono text-xs text-slate-500">
+                {medicine.nearestExpiryLabel}
+              </span>
+            </div>
+
+            <h2 className="font-display mt-4 text-2xl font-bold text-[#0F172A] sm:text-3xl">
+              {medicine.name}
+            </h2>
+            <p className="mt-1 text-sm font-medium text-slate-600">
+              {medicine.genericName} · {medicine.strength} · {medicine.packSize}
+            </p>
+            <p className="mt-4 text-sm leading-relaxed text-slate-600">
+              {medicine.shortDescription}
+            </p>
+
+            <div className="mt-6 grid grid-cols-2 gap-3 rounded-2xl border border-[#DCE6F2] bg-[#F8FAFC] p-4 text-xs sm:grid-cols-3">
+              <div>
+                <p className="text-slate-500">Manufacturer</p>
+                <p className="mt-0.5 font-semibold text-[#0F172A]">{medicine.manufacturer}</p>
+              </div>
+              <div>
+                <p className="text-slate-500">Dosage Form</p>
+                <p className="mt-0.5 font-semibold text-[#0F172A]">{medicine.form}</p>
+              </div>
+              <div>
+                <p className="text-slate-500">Sample Stock</p>
+                <p className="mt-0.5 font-semibold text-[#0F172A] tabular-nums">
+                  {medicine.availableUnits} units
+                </p>
+              </div>
+            </div>
+
+            {medicine.requiresPrescription && (
+              <div className="mt-5 flex items-start gap-2.5 rounded-2xl border border-amber-200 bg-amber-50/85 p-3.5 text-xs text-amber-950">
+                <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
+                <p>
+                  Prescription verification by a licensed pharmacist is required before completing
+                  payment for this medicine.
+                </p>
+              </div>
+            )}
+          </div>
+
+          <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-slate-100 pt-6">
+            <div className="flex items-baseline gap-2.5">
+              <span className="font-display text-2xl font-bold text-[#0F172A] tabular-nums">
+                {formatPaiseToINR(medicine.pricePaise)}
+              </span>
+              {discount > 0 && (
+                <>
+                  <span className="text-sm text-slate-400 tabular-nums line-through">
+                    {formatPaiseToINR(medicine.mrpPaise)}
+                  </span>
+                  <span className="rounded-full bg-[#DFF4FF] px-2.5 py-0.5 text-xs font-semibold text-[#14243D]">
+                    {discount}% off
+                  </span>
+                </>
+              )}
+            </div>
+
+            <div className="flex items-center gap-3">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  const saved = toggleWishlist(medicine.id);
+                  toast(saved ? "Saved to wishlist" : "Removed from wishlist");
+                }}
+              >
+                <Heart className={`h-4 w-4 ${isWishlisted ? "fill-rose-500 text-rose-500" : ""}`} />
+                <span>{isWishlisted ? "Saved" : "Save"}</span>
+              </Button>
+
+              {cartEntry ? (
+                <div className="flex h-11 items-center gap-2 rounded-xl border border-[#7DD3FC] bg-[#EEF4F8] px-2">
+                  <button
+                    type="button"
+                    aria-label="Decrease quantity"
+                    onClick={() => updateQuantity(medicine.id, cartEntry.quantity - 1)}
+                    className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg bg-white text-[#0F172A]"
+                  >
+                    <Minus className="h-4 w-4" />
+                  </button>
+                  <span className="px-2 text-xs font-semibold text-[#14243D] tabular-nums">
+                    <Check className="mr-1 inline h-3.5 w-3.5 text-[#2563EB]" />
+                    {cartEntry.quantity}
+                  </span>
+                  <button
+                    type="button"
+                    aria-label="Increase quantity"
+                    onClick={() => updateQuantity(medicine.id, cartEntry.quantity + 1)}
+                    disabled={cartEntry.quantity >= medicine.availableUnits}
+                    className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg bg-white text-[#0F172A] disabled:opacity-40"
+                  >
+                    <Plus className="h-4 w-4" />
+                  </button>
+                </div>
+              ) : (
+                <Button
+                  type="button"
+                  onClick={() => {
+                    const res = addItem(medicine, 1);
+                    if (res.added) toast.success(`Added ${medicine.name} to cart`);
+                  }}
+                >
+                  <ShoppingBag className="h-4 w-4" />
+                  Add to Cart
+                </Button>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {related.length > 0 && (
+        <section>
+          <h3 className="font-display text-xl font-bold text-[#0F172A]">
+            Related Healthcare Items
+          </h3>
+          <div className="mt-5 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            {related.map((m) => (
+              <MedicineCard key={m.id} medicine={m} />
+            ))}
+          </div>
+        </section>
+      )}
+    </div>
+  );
+}

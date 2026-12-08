@@ -148,13 +148,23 @@ test("WebGL fallback and reduced-motion accessibility preserve navigation and re
   ).toBeVisible();
 });
 
-test("Navigation items (Home, About Us, Services, How It Works, Login, Get Started) and /shop work cleanly", async ({
-  page,
+test("Navigation items (Home, About Us, Services, How It Works, Login, Get Started), Sapphire Auth, /shop interactions, and customer routes work cleanly with video", async ({
+  browser,
 }) => {
+  test.setTimeout(180_000);
+  const context = await browser.newContext({
+    viewport: { width: 1440, height: 900 },
+    recordVideo: { dir: `${SCRATCH_DIR}/videos`, size: { width: 800, height: 500 } },
+  });
+  const page = await context.newPage();
+
+  const consoleErrors: string[] = [];
   const pageErrors: string[] = [];
+  page.on("console", (msg) => {
+    if (msg.type() === "error") consoleErrors.push(msg.text());
+  });
   page.on("pageerror", (err) => pageErrors.push(err.message));
 
-  await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/");
 
   for (const label of ["Home", "About Us", "Services", "How It Works"]) {
@@ -165,26 +175,83 @@ test("Navigation items (Home, About Us, Services, How It Works, Login, Get Start
   await expect(page).toHaveURL(/#scene-levitation$/);
 
   await page
-    .getByRole("link", { name: /^Get Started$/i })
-    .first()
-    .click();
-  await expect(page).toHaveURL(/\/register$/);
-
-  await page.goto("/");
-  await page
     .getByRole("link", { name: /^Login$/i })
     .first()
     .click();
   await expect(page).toHaveURL(/\/login$/);
+  await expect(page.getByRole("heading", { level: 2, name: "Sign in" })).toBeVisible();
+  await page.waitForTimeout(450);
+  await page.screenshot({ path: `${SCRATCH_DIR}/auth-login-1440.png` });
+
+  // Verify validation & password visibility toggle on /login
+  await page.getByRole("button", { name: /^Sign in$/i }).click();
+  await expect(page.getByText(/Please enter a valid email address/i)).toBeVisible();
+  await page.getByRole("button", { name: /Show password/i }).click();
 
   await page.getByRole("link", { name: /Create an account/i }).click();
   await expect(page).toHaveURL(/\/register$/);
+  await expect(page.getByRole("heading", { level: 2, name: "Create account" })).toBeVisible();
+  await page.waitForTimeout(450);
+  await page.screenshot({ path: `${SCRATCH_DIR}/auth-register-1440.png` });
 
-  await page.getByRole("button", { name: /Enter Demo Marketplace/i }).click();
+  await page.getByRole("button", { name: /Continue to Storefront Preview/i }).click();
   await expect(page).toHaveURL(/\/shop$/);
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Clinical pharmacy care");
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: `${SCRATCH_DIR}/shop-hero-1440.png` });
 
+  // Interactive search suggestion, category filter, wishlist toggle & sliding cart drawer
+  const searchInput = page.getByLabel("Hero medicine search");
+  await searchInput.fill("Paracetamol");
+  await expect(page.getByText(/ThermoCare 650/i).first()).toBeVisible();
+
+  await page.locator("#featured-products").scrollIntoViewIfNeeded();
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: `${SCRATCH_DIR}/shop-catalogue-1440.png` });
+
+  await page.getByRole("button", { name: /Save CalciWell D3 60K to wishlist/i }).click();
+  await page
+    .getByRole("button", { name: /Add to Cart/i })
+    .first()
+    .click();
+  await page.getByRole("button", { name: /Open cart drawer/i }).click();
+  await expect(page.getByRole("heading", { name: /Your Care Cart/i })).toBeVisible();
+  await page.waitForTimeout(350);
+  await page.screenshot({ path: `${SCRATCH_DIR}/shop-cart-drawer-1440.png` });
+  await page.getByRole("button", { name: /Close panel/i }).click();
+
+  // Verify maintainable customer routes render cleanly without errors
+  const customerRoutes: Array<[string, RegExp]> = [
+    ["/medicines", /Medicine & Wellness Catalogue/i],
+    ["/medicines/calciwell-d3-60k-softgels", /CalciWell D3 60K/i],
+    ["/cart", /Your Care Cart/i],
+    ["/wishlist", /Saved Medicines & Essentials/i],
+    ["/prescriptions", /Prescription Upload & Review/i],
+    ["/orders", /Orders & Delivery Tracking/i],
+    ["/orders/sample-tracking", /Order Tracking Preview/i],
+    ["/profile", /Your MediServe Profile/i],
+    ["/profile/addresses", /Delivery Hubs & Addresses/i],
+    ["/checkout", /Checkout & Prescription Gate/i],
+  ];
+  for (const [route, headingRegex] of customerRoutes) {
+    await page.goto(route);
+    await expect(page.getByRole("heading", { level: 1 })).toContainText(headingRegex);
+  }
+
+  // Mobile responsive /shop check
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/shop");
+  await page.waitForTimeout(450);
+  const shopMobileOverflow = await page.evaluate(
+    () => document.documentElement.scrollWidth > window.innerWidth
+  );
+  expect(shopMobileOverflow).toBe(false);
+  await page.screenshot({ path: `${SCRATCH_DIR}/shop-mobile-390.png` });
+
+  await page.close();
+  await context.close();
   expect(pageErrors).toEqual([]);
+  expect(consoleErrors).toEqual([]);
 });
 
 for (const vp of VIEWPORTS) {

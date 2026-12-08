@@ -7,13 +7,16 @@
 }
 
 :root {
-  --ms-bg-canvas: #f8faf9;
+  --ms-bg-canvas: #eef4f8;
+  --ms-bg-cloud: #f8fafc;
   --ms-bg-surface: #ffffff;
-  --ms-bg-subtle: #f1f5f3;
+  --ms-midnight-navy: #080d19;
+  --ms-deep-navy: #14243d;
+  --ms-sapphire-600: #2563eb;
+  --ms-sapphire-700: #1d4ed8;
+  --ms-ice-blue: #7dd3fc;
   --ms-ink-900: #0f172a;
   --ms-ink-600: #475569;
-  --ms-emerald-600: #059669;
-  --ms-emerald-700: #047857;
 }
 
 html {

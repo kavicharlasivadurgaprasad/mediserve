@@ -152,14 +152,14 @@ export function NumberTicker({
 }
 
 /**
- * Aceternity UI-inspired subtle clinical Spotlight (mint ambient radial only, no dark neon).
+ * Aceternity UI-inspired subtle clinical Spotlight (Sapphire & Ice mist ambient radial).
  */
 export function ClinicalSpotlight({ className }: { className?: string }) {
   return (
     <div
       aria-hidden="true"
       className={cn(
-        "pointer-events-none absolute -top-24 left-1/2 h-[420px] w-[760px] -translate-x-1/2 rounded-full bg-radial from-emerald-100/65 via-emerald-50/30 to-transparent blur-3xl",
+        "pointer-events-none absolute -top-24 left-1/2 h-[420px] w-[760px] -translate-x-1/2 rounded-full bg-radial from-[#7DD3FC]/35 via-[#DFF4FF]/45 to-transparent blur-3xl",
         className
       )}
     />

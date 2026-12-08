@@ -14,10 +14,10 @@ export default async function ShopMarketplacePage() {
   const demoStories = medicineService.getDemoStories();
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#F8FAF9]">
-      <Navbar />
+    <div className="flex min-h-screen flex-col bg-[#EEF4F8]">
+      <Navbar customerName={null} />
       <main id="main-content" className="flex-1">
-        <HeroSection />
+        <HeroSection customerName={null} />
         <CatalogueShowcase initialCategories={categories} initialMedicines={medicines} />
         <ClinicalSections faqs={faqs} demoStories={demoStories} />
       </main>

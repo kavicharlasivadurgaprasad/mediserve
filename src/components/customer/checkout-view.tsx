@@ -1,0 +1,158 @@
+"use client";
+
+import * as React from "react";
+import Link from "next/link";
+import { Info, ShieldAlert, ShieldCheck } from "lucide-react";
+import { toast } from "sonner";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { DELIVERY_LOCATIONS } from "@/data/homepage";
+import { formatPaiseToINR } from "@/lib/utils";
+import { useCartStore } from "@/stores/cart-store";
+
+export function CheckoutView() {
+  const items = useCartStore((s) => s.items);
+  const selectedLocationId = useCartStore((s) => s.selectedLocationId);
+  const activeLocation =
+    DELIVERY_LOCATIONS.find((l) => l.id === selectedLocationId) ?? DELIVERY_LOCATIONS[0]!;
+
+  const subtotal = items.reduce((sum, i) => sum + i.medicine.pricePaise * i.quantity, 0);
+  const hasRx = items.some((i) => i.medicine.requiresPrescription);
+  const deliveryFee = items.length === 0 || subtotal >= 49900 ? 0 : 4900;
+  const total = subtotal + deliveryFee;
+
+  return (
+    <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
+      <div className="space-y-5 lg:col-span-7">
+        {/* Prescription Verification Gate Notice */}
+        <div
+          className={`flex items-start gap-3 rounded-2xl border p-5 text-sm ${
+            hasRx
+              ? "border-amber-200 bg-amber-50/90 text-amber-950"
+              : "border-[#7DD3FC]/60 bg-[#DFF4FF]/65 text-[#14243D]"
+          }`}
+        >
+          {hasRx ? (
+            <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-amber-700" />
+          ) : (
+            <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-[#2563EB]" />
+          )}
+          <div>
+            <p className="font-display font-semibold">
+              {hasRx
+                ? "Pharmacist Prescription Verification Required Before Payment"
+                : "Over-the-Counter Order Ready"}
+            </p>
+            <p className="mt-1 text-xs leading-relaxed">
+              {hasRx
+                ? "Your cart includes prescription-required medicine(s). Once backend checkout is enabled, payment unlocks strictly after a licensed pharmacist approves your uploaded prescription."
+                : "No prescription-only medicines detected in your cart."}
+            </p>
+            {hasRx && (
+              <Button asChild size="sm" variant="outline" className="mt-3">
+                <Link href="/prescriptions">Review / Upload Prescription</Link>
+              </Button>
+            )}
+          </div>
+        </div>
+
+        {/* Selected Delivery City Summary */}
+        <div className="rounded-3xl border border-[#DCE6F2] bg-white p-6">
+          <div className="flex items-center justify-between">
+            <h2 className="font-display text-base font-bold text-[#0F172A]">
+              Delivery Destination
+            </h2>
+            <Link
+              href="/profile/addresses"
+              className="text-xs font-semibold text-[#2563EB] hover:underline"
+            >
+              Manage Addresses
+            </Link>
+          </div>
+          <p className="mt-2 text-sm font-medium text-[#0F172A]">
+            {activeLocation.city} ({activeLocation.pincode}) · {activeLocation.hubLabel}
+          </p>
+          <p className="mt-1 text-xs text-slate-500">
+            Account-linked street addresses activate after backend authentication is connected.
+          </p>
+        </div>
+
+        {/* Preview Availability Banner */}
+        <div className="flex items-start gap-3 rounded-2xl border border-[#DCE6F2] bg-white p-5 text-xs text-slate-600">
+          <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#2563EB]" />
+          <p className="leading-relaxed">
+            <strong>Frontend Preview Mode:</strong> Server inventory confirmation and Razorpay Test
+            Mode payments are pending backend integration. No order is charged here.
+          </p>
+        </div>
+      </div>
+
+      <aside className="h-fit rounded-3xl border border-[#DCE6F2] bg-white p-6 shadow-xs lg:col-span-5">
+        <h2 className="font-display text-lg font-bold text-[#0F172A]">Checkout Summary</h2>
+
+        {items.length === 0 ? (
+          <div className="mt-4 text-sm text-slate-500">
+            No items in cart yet.{" "}
+            <Link href="/medicines" className="font-semibold text-[#2563EB] hover:underline">
+              Browse medicines
+            </Link>
+          </div>
+        ) : (
+          <>
+            <ul className="mt-4 space-y-2.5 border-b border-slate-100 pb-4 text-xs">
+              {items.map(({ medicine, quantity }) => (
+                <li key={medicine.id} className="flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <span className="font-medium text-[#0F172A]">
+                      {medicine.name} × {quantity}
+                    </span>
+                    {medicine.requiresPrescription && (
+                      <Badge variant="rx" className="ml-2 px-1.5 py-0 text-[10px]">
+                        Rx
+                      </Badge>
+                    )}
+                  </div>
+                  <span className="font-semibold text-[#0F172A] tabular-nums">
+                    {formatPaiseToINR(medicine.pricePaise * quantity)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+
+            <dl className="mt-4 space-y-2 text-sm">
+              <div className="flex justify-between text-slate-600">
+                <dt>Subtotal</dt>
+                <dd className="tabular-nums">{formatPaiseToINR(subtotal)}</dd>
+              </div>
+              <div className="flex justify-between text-slate-600">
+                <dt>Delivery</dt>
+                <dd className="tabular-nums">
+                  {deliveryFee === 0 ? "Free" : formatPaiseToINR(deliveryFee)}
+                </dd>
+              </div>
+              <div className="flex justify-between border-t border-slate-100 pt-2.5 text-base font-bold text-[#0F172A]">
+                <dt>Total</dt>
+                <dd className="font-display tabular-nums">{formatPaiseToINR(total)}</dd>
+              </div>
+            </dl>
+
+            <Button
+              type="button"
+              size="lg"
+              className="mt-6 w-full"
+              onClick={() =>
+                toast.info("Checkout Connects with Backend API", {
+                  description: hasRx
+                    ? "Server will require an approved prescription before opening Razorpay Test Mode."
+                    : "Server will confirm pricing and initiate Razorpay Test Mode once backend milestones ship.",
+                })
+              }
+            >
+              {hasRx ? "Verify Prescription Status (Preview)" : "Continue to Payment (Preview)"}
+            </Button>
+          </>
+        )}
+      </aside>
+    </div>
+  );
+}

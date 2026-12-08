@@ -3,13 +3,13 @@ import { ShieldCheck } from "lucide-react";
 
 export function Footer() {
   return (
-    <footer className="border-t border-slate-200 bg-white">
+    <footer className="border-t border-[#14243D] bg-[#080D19] text-[#F8FAFC]">
       <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 gap-10 md:grid-cols-2 lg:grid-cols-12">
           {/* Brand Column */}
           <div className="lg:col-span-4">
             <Link href="/" className="inline-flex items-center gap-2.5">
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-600 text-white">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#2563EB] text-white shadow-[0_6px_18px_rgba(37,99,235,0.4)]">
                 <svg
                   viewBox="0 0 24 24"
                   className="h-4.5 w-4.5"
@@ -22,108 +22,131 @@ export function Footer() {
                   <path d="M12 5v14M5 12h14" />
                 </svg>
               </div>
-              <span className="font-display text-lg font-bold text-slate-900">MediServe</span>
+              <div>
+                <span className="font-display text-lg font-bold text-[#F8FAFC]">MediServe</span>
+                <p className="text-[10px] font-semibold tracking-wider text-[#7DD3FC] uppercase">
+                  Healthcare at Your Doorstep
+                </p>
+              </div>
             </Link>
-            <p className="mt-4 max-w-sm text-sm leading-relaxed text-slate-600">
-              Healthcare at Your Doorstep. An academic full-stack &amp; AWS cloud medicine delivery
-              architecture enforcing pharmacist-approved prescriptions prior to payment.
+            <p className="mt-4 max-w-sm text-sm leading-relaxed text-slate-300">
+              A modern medicine delivery experience connecting patients with everyday health
+              essentials, pharmacist prescription review, and convenient doorstep delivery.
             </p>
-            <div className="mt-5 inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-800">
+            <div className="mt-5 inline-flex items-center gap-2 rounded-full border border-[#7DD3FC]/25 bg-[#14243D] px-3 py-1 text-xs font-medium text-[#7DD3FC]">
               <ShieldCheck className="h-3.5 w-3.5" />
-              Synthetic Data &amp; Test Mode Preview Only
+              Synthetic Catalogue &amp; Preview Mode
             </div>
           </div>
 
           {/* Care Categories */}
-          <div className="lg:col-span-2">
-            <h3 className="font-display text-xs font-semibold tracking-wider text-slate-900 uppercase">
-              Care Categories
+          <div className="lg:col-span-3">
+            <h3 className="font-display text-xs font-semibold tracking-wider text-[#7DD3FC] uppercase">
+              Healthcare Categories
             </h3>
-            <ul className="mt-4 space-y-2.5 text-sm text-slate-600">
+            <ul className="mt-4 space-y-2.5 text-sm text-slate-300">
               <li>
-                <a href="#categories" className="transition-colors hover:text-emerald-700">
+                <Link
+                  href="/medicines?category=cardiac-care"
+                  className="transition-colors hover:text-[#7DD3FC]"
+                >
                   Cardiac Care
-                </a>
-              </li>
-              <li>
-                <a href="#categories" className="transition-colors hover:text-emerald-700">
-                  Diabetes Care
-                </a>
-              </li>
-              <li>
-                <a href="#categories" className="transition-colors hover:text-emerald-700">
-                  Respiratory
-                </a>
-              </li>
-              <li>
-                <a href="#categories" className="transition-colors hover:text-emerald-700">
-                  Home Diagnostics
-                </a>
-              </li>
-            </ul>
-          </div>
-
-          {/* Clinical Workflow */}
-          <div className="lg:col-span-3">
-            <h3 className="font-display text-xs font-semibold tracking-wider text-slate-900 uppercase">
-              Safety &amp; Verification
-            </h3>
-            <ul className="mt-4 space-y-2.5 text-sm text-slate-600">
-              <li>
-                <a href="#rx-verification" className="transition-colors hover:text-emerald-700">
-                  Pre-Payment Rx Verification
-                </a>
-              </li>
-              <li>
-                <a href="#how-it-works" className="transition-colors hover:text-emerald-700">
-                  FEFO Batch Expiry Tracking
-                </a>
-              </li>
-              <li>
-                <a href="#delivery-care" className="transition-colors hover:text-emerald-700">
-                  PIN-Verified Doorstep Handoff
-                </a>
-              </li>
-              <li>
-                <a href="#faq" className="transition-colors hover:text-emerald-700">
-                  Clinical FAQs
-                </a>
-              </li>
-            </ul>
-          </div>
-
-          {/* Platform Architecture */}
-          <div className="lg:col-span-3">
-            <h3 className="font-display text-xs font-semibold tracking-wider text-slate-900 uppercase">
-              Platform Architecture
-            </h3>
-            <ul className="mt-4 space-y-2.5 text-sm text-slate-600">
-              <li>
-                <Link href="/api/health" className="transition-colors hover:text-emerald-700">
-                  System Health Probe
                 </Link>
               </li>
               <li>
-                <span className="text-slate-500">Customer &amp; Pharmacist Portals (M1–M2)</span>
+                <Link
+                  href="/medicines?category=diabetes-care"
+                  className="transition-colors hover:text-[#7DD3FC]"
+                >
+                  Diabetes Care
+                </Link>
               </li>
               <li>
-                <span className="text-slate-500">PostgreSQL + Prisma FEFO (M3–M6)</span>
+                <Link
+                  href="/medicines?category=respiratory"
+                  className="transition-colors hover:text-[#7DD3FC]"
+                >
+                  Respiratory Care
+                </Link>
               </li>
               <li>
-                <span className="text-slate-500">Docker + AWS Terraform IaC (M8)</span>
+                <Link
+                  href="/medicines?category=diagnostics"
+                  className="transition-colors hover:text-[#7DD3FC]"
+                >
+                  Home Diagnostics
+                </Link>
+              </li>
+            </ul>
+          </div>
+
+          {/* Customer Journeys */}
+          <div className="lg:col-span-3">
+            <h3 className="font-display text-xs font-semibold tracking-wider text-[#7DD3FC] uppercase">
+              Customer Services
+            </h3>
+            <ul className="mt-4 space-y-2.5 text-sm text-slate-300">
+              <li>
+                <Link href="/medicines" className="transition-colors hover:text-[#7DD3FC]">
+                  Order Medicines
+                </Link>
+              </li>
+              <li>
+                <Link href="/prescriptions" className="transition-colors hover:text-[#7DD3FC]">
+                  Upload Prescription
+                </Link>
+              </li>
+              <li>
+                <Link href="/orders" className="transition-colors hover:text-[#7DD3FC]">
+                  Order History &amp; Tracking
+                </Link>
+              </li>
+              <li>
+                <Link href="/wishlist" className="transition-colors hover:text-[#7DD3FC]">
+                  Saved Wishlist
+                </Link>
+              </li>
+            </ul>
+          </div>
+
+          {/* Account & Availability */}
+          <div className="lg:col-span-2">
+            <h3 className="font-display text-xs font-semibold tracking-wider text-[#7DD3FC] uppercase">
+              Account
+            </h3>
+            <ul className="mt-4 space-y-2.5 text-sm text-slate-300">
+              <li>
+                <Link href="/login" className="transition-colors hover:text-[#7DD3FC]">
+                  Sign In
+                </Link>
+              </li>
+              <li>
+                <Link href="/register" className="transition-colors hover:text-[#7DD3FC]">
+                  Create Account
+                </Link>
+              </li>
+              <li>
+                <Link href="/profile" className="transition-colors hover:text-[#7DD3FC]">
+                  Profile &amp; Addresses
+                </Link>
+              </li>
+              <li>
+                <Link href="/cart" className="transition-colors hover:text-[#7DD3FC]">
+                  Care Cart
+                </Link>
               </li>
             </ul>
           </div>
         </div>
 
-        <div className="mt-12 flex flex-col items-start justify-between gap-4 border-t border-slate-100 pt-8 text-xs text-slate-500 sm:flex-row sm:items-center">
+        <div className="mt-12 flex flex-col items-start justify-between gap-4 border-t border-white/10 pt-8 text-xs text-slate-400 sm:flex-row sm:items-center">
           <p>
-            &copy; {new Date().getFullYear()} MediServe Academic Portfolio Platform. No real medical
-            advice, patient health information, or live payments.
+            &copy; {new Date().getFullYear()} MediServe — Healthcare at Your Doorstep. Synthetic
+            sample data only; no real medical advice or live payments.
           </p>
-          <p className="font-mono text-[11px] text-slate-400">
-            Milestone 0 · Frontend Preview · Node 24 LTS
-          </p>
+          <Link href="/" className="font-mono text-[11px] text-[#7DD3FC] hover:underline">
+            Return to Homepage
+          </Link>
         </div>
       </div>
     </footer>

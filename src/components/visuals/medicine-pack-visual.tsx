@@ -6,21 +6,21 @@ interface MedicinePackVisualProps {
 }
 
 /**
- * Clean, distinct vector studio packaging illustration per medicine dosage form.
+ * Clean vector healthcare packaging illustration tailored per dosage form.
  */
 export function MedicinePackVisual({ form, requiresPrescription }: MedicinePackVisualProps) {
-  const accent = requiresPrescription ? "#D97706" : "#059669";
-  const softFill = requiresPrescription ? "#FEF3C7" : "#ECFDF5";
-  const borderAccent = requiresPrescription ? "#F59E0B" : "#10B981";
+  const accent = requiresPrescription ? "#D97706" : "#2563EB";
+  const softFill = requiresPrescription ? "#FEF3C7" : "#DFF4FF";
+  const borderAccent = requiresPrescription ? "#F59E0B" : "#7DD3FC";
 
   return (
-    <div className="relative flex h-36 w-full items-center justify-center overflow-hidden rounded-xl border border-slate-100 bg-gradient-to-b from-[#F8FAF9] to-[#F1F5F3] transition-transform duration-300 group-hover:scale-[1.02]">
+    <div className="relative flex h-36 w-full items-center justify-center overflow-hidden rounded-xl border border-[#DCE6F2] bg-gradient-to-b from-[#F8FAFC] to-[#EEF4F8] transition-transform duration-300 group-hover:scale-[1.02]">
       <svg
         viewBox="0 0 180 110"
         className="h-28 w-44 transition-transform duration-300 group-hover:-translate-y-0.5"
         aria-hidden="true"
       >
-        <ellipse cx="90" cy="96" rx="54" ry="7" fill="#0F172A" fillOpacity="0.06" />
+        <ellipse cx="90" cy="96" rx="54" ry="7" fill="#0F172A" fillOpacity="0.07" />
 
         {form === "TABLET" && (
           <g>
@@ -69,7 +69,7 @@ export function MedicinePackVisual({ form, requiresPrescription }: MedicinePackV
               stroke="#CBD5E1"
               strokeWidth="1.5"
             />
-            <rect x="70" y="10" width="40" height="12" rx="4" fill="#0F172A" />
+            <rect x="70" y="10" width="40" height="12" rx="4" fill="#14243D" />
             <rect x="70" y="34" width="40" height="36" rx="6" fill={softFill} />
             <rect x="76" y="42" width="28" height="10" rx="5" fill={accent} />
             <rect
@@ -87,7 +87,7 @@ export function MedicinePackVisual({ form, requiresPrescription }: MedicinePackV
 
         {form === "SYRUP" && (
           <g>
-            <rect x="68" y="24" width="44" height="66" rx="10" fill="#92400E" fillOpacity="0.88" />
+            <rect x="68" y="24" width="44" height="66" rx="10" fill="#1E3A8A" fillOpacity="0.88" />
             <rect x="76" y="12" width="28" height="12" rx="3" fill="#0F172A" />
             <rect x="72" y="38" width="36" height="38" rx="4" fill="#FFFFFF" />
             <rect x="78" y="46" width="24" height="4" rx="2" fill={accent} />
@@ -123,24 +123,10 @@ export function MedicinePackVisual({ form, requiresPrescription }: MedicinePackV
 
         {form === "OINTMENT" && (
           <g>
-            <path
-              d="M54 34 L122 24 V74 L54 64 Z"
-              fill="#FFFFFF"
-              stroke="#CBD5E1"
-              strokeWidth="1.5"
-            />
-            <rect x="42" y="42" width="12" height="14" rx="3" fill="#0F172A" />
-            <rect
-              x="122"
-              y="24"
-              width="10"
-              height="50"
-              rx="2"
-              fill={softFill}
-              stroke={borderAccent}
-              strokeWidth="1.2"
-            />
-            <rect x="72" y="42" width="38" height="14" rx="4" fill={softFill} />
+            <path d="M56 26 H124 L116 80 H64 Z" fill="#FFFFFF" stroke="#CBD5E1" strokeWidth="1.5" />
+            <rect x="80" y="80" width="20" height="10" rx="2" fill="#14243D" />
+            <rect x="68" y="40" width="44" height="18" rx="4" fill={softFill} />
+            <rect x="74" y="46" width="32" height="5" rx="2.5" fill={accent} />
           </g>
         )}
 
@@ -148,46 +134,44 @@ export function MedicinePackVisual({ form, requiresPrescription }: MedicinePackV
           <g>
             <rect
               x="52"
-              y="20"
+              y="22"
               width="76"
-              height="66"
+              height="62"
               rx="12"
               fill="#FFFFFF"
               stroke="#CBD5E1"
               strokeWidth="1.5"
             />
-            <rect x="64" y="30" width="52" height="30" rx="6" fill="#0F172A" />
+            <rect x="64" y="32" width="52" height="26" rx="5" fill={softFill} />
             <path
-              d="M72 48 L82 48 L87 38 L93 54 L98 44 L108 44"
-              stroke="#10B981"
+              d="M70 46 H80 L85 38 L91 52 L96 43 H110"
+              stroke={accent}
               strokeWidth="2.2"
-              fill="none"
               strokeLinecap="round"
               strokeLinejoin="round"
+              fill="none"
             />
-            <circle cx="90" cy="73" r="5.5" fill={accent} />
+            <circle cx="76" cy="70" r="4" fill="#CBD5E1" />
+            <circle cx="90" cy="70" r="4" fill={accent} />
+            <circle cx="104" cy="70" r="4" fill="#CBD5E1" />
           </g>
         )}
 
         {form === "SUPPLEMENT" && (
           <g>
             <rect
-              x="56"
+              x="58"
               y="18"
-              width="68"
+              width="64"
               height="72"
               rx="10"
               fill="#FFFFFF"
               stroke="#CBD5E1"
               strokeWidth="1.5"
             />
-            <rect x="56" y="18" width="68" height="18" rx="8" fill={softFill} />
-            <path
-              d="M90 46 V68 M79 57 H101"
-              stroke={accent}
-              strokeWidth="3"
-              strokeLinecap="round"
-            />
+            <rect x="64" y="26" width="52" height="16" rx="4" fill={accent} />
+            <rect x="64" y="50" width="52" height="24" rx="4" fill={softFill} />
+            <path d="M74 62 H106" stroke={accent} strokeWidth="2.5" strokeLinecap="round" />
           </g>
         )}
       </svg>

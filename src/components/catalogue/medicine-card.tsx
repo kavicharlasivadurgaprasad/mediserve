@@ -1,7 +1,8 @@
 "use client";
 
 import * as React from "react";
-import { motion, useReducedMotion } from "motion/react";
+import Link from "next/link";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Check, Heart, Minus, Plus, ShieldAlert, ShoppingBag } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
@@ -37,7 +38,7 @@ export function MedicineCard({ medicine, className }: MedicineCardProps) {
     if (result.added) {
       toast.success(`Added ${medicine.name} to cart`, {
         description: medicine.requiresPrescription
-          ? "Note: Pharmacist Rx approval required before payment in full-stack mode."
+          ? "Prescription verification will be required prior to payment."
           : `${medicine.packSize} · ${formatPaiseToINR(medicine.pricePaise)}`,
       });
     } else {
@@ -51,16 +52,19 @@ export function MedicineCard({ medicine, className }: MedicineCardProps) {
   };
 
   return (
-    <article
+    <motion.article
+      whileHover={prefersReduced ? undefined : { y: -5, rotateX: 1.4, rotateY: -1.4 }}
+      transition={{ type: "spring", stiffness: 320, damping: 24 }}
+      style={{ transformPerspective: 900 }}
       className={cn(
-        "group flex h-full flex-col justify-between rounded-2xl border border-slate-200/90 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-all duration-200 hover:border-emerald-300/90 hover:shadow-[0_12px_28px_-10px_rgba(5,150,105,0.14)] sm:p-5",
+        "group flex h-full flex-col justify-between rounded-2xl border border-[#DCE6F2] bg-white p-4 shadow-[0_2px_8px_rgba(15,23,42,0.04)] transition-shadow duration-200 hover:border-[#7DD3FC] hover:shadow-[0_18px_36px_-14px_rgba(37,99,235,0.2)] sm:p-5",
         className
       )}
     >
       <div>
         <div className="mb-3 flex items-center justify-between gap-2">
           {medicine.requiresPrescription ? (
-            <Badge variant="rx" title="Requires licensed pharmacist prescription approval">
+            <Badge variant="rx" title="Requires pharmacist prescription verification">
               <ShieldAlert className="h-3 w-3" />
               Rx Required
             </Badge>
@@ -73,7 +77,8 @@ export function MedicineCard({ medicine, className }: MedicineCardProps) {
             </span>
             <motion.button
               type="button"
-              whileTap={prefersReduced ? undefined : { scale: 0.85 }}
+              whileHover={prefersReduced ? undefined : { scale: 1.1 }}
+              whileTap={prefersReduced ? undefined : { scale: 0.82 }}
               onClick={handleWishlist}
               aria-label={
                 isWishlisted
@@ -81,10 +86,10 @@ export function MedicineCard({ medicine, className }: MedicineCardProps) {
                   : `Save ${medicine.name} to wishlist`
               }
               aria-pressed={isWishlisted}
-              className={`inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border transition-colors focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:outline-none ${
+              className={`inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border transition-colors focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:outline-none ${
                 isWishlisted
                   ? "border-rose-200 bg-rose-50 text-rose-600"
-                  : "border-slate-200 bg-[#F8FAF9] text-slate-400 hover:border-rose-200 hover:text-rose-500"
+                  : "border-slate-200 bg-[#F8FAFC] text-slate-400 hover:border-rose-200 hover:text-rose-500"
               }`}
             >
               <Heart className={`h-3.5 w-3.5 ${isWishlisted ? "fill-rose-500" : ""}`} />
@@ -92,18 +97,28 @@ export function MedicineCard({ medicine, className }: MedicineCardProps) {
           </div>
         </div>
 
-        <MedicinePackVisual
-          form={medicine.form}
-          requiresPrescription={medicine.requiresPrescription}
-        />
+        <Link
+          href={`/medicines/${medicine.slug}`}
+          className="block rounded-xl focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:outline-none"
+        >
+          <MedicinePackVisual
+            form={medicine.form}
+            requiresPrescription={medicine.requiresPrescription}
+          />
+        </Link>
 
         <div className="mt-4">
-          <p className="text-[11px] font-semibold tracking-wider text-emerald-700 uppercase">
+          <p className="text-[11px] font-semibold tracking-wider text-[#2563EB] uppercase">
             {medicine.categoryName}
           </p>
-          <h3 className="font-display mt-1 text-base leading-snug font-semibold text-slate-900">
-            {medicine.name}
-          </h3>
+          <Link
+            href={`/medicines/${medicine.slug}`}
+            className="mt-1 block rounded-md focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:outline-none"
+          >
+            <h3 className="font-display text-base leading-snug font-semibold text-[#0F172A] transition-colors group-hover:text-[#2563EB]">
+              {medicine.name}
+            </h3>
+          </Link>
           <p className="mt-0.5 text-xs font-medium text-slate-600">
             {medicine.genericName} · {medicine.strength}
           </p>
@@ -114,7 +129,7 @@ export function MedicineCard({ medicine, className }: MedicineCardProps) {
       <div className="mt-5 border-t border-slate-100 pt-4">
         <div className="flex items-baseline justify-between gap-2">
           <div className="flex items-baseline gap-2">
-            <span className="font-display text-lg font-bold text-slate-900 tabular-nums">
+            <span className="font-display text-lg font-bold text-[#0F172A] tabular-nums">
               {formatPaiseToINR(medicine.pricePaise)}
             </span>
             {discount > 0 && (
@@ -124,71 +139,88 @@ export function MedicineCard({ medicine, className }: MedicineCardProps) {
             )}
           </div>
           {discount > 0 && (
-            <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 tabular-nums">
+            <span className="rounded-full bg-[#DFF4FF] px-2 py-0.5 text-[11px] font-semibold text-[#14243D] tabular-nums">
               {discount}% off
             </span>
           )}
         </div>
 
         <div className="mt-3">
-          {cartEntry ? (
-            <div className="flex h-11 items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50/70 px-2">
-              <button
-                type="button"
-                aria-label={`Decrease quantity of ${medicine.name}`}
-                onClick={() => updateQuantity(medicine.id, cartEntry.quantity - 1)}
-                className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg bg-white text-slate-700 shadow-xs transition-colors hover:bg-emerald-100 hover:text-emerald-900 focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:outline-none"
+          <AnimatePresence mode="wait" initial={false}>
+            {cartEntry ? (
+              <motion.div
+                key="stepper"
+                initial={prefersReduced ? false : { opacity: 0, scale: 0.96 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={prefersReduced ? undefined : { opacity: 0, scale: 0.96 }}
+                transition={{ duration: 0.16 }}
+                className="flex h-11 items-center justify-between rounded-xl border border-[#7DD3FC]/70 bg-[#EEF4F8] px-2"
               >
-                <Minus className="h-4 w-4" />
-              </button>
-              <span className="flex items-center gap-1.5 text-xs font-semibold text-emerald-900 tabular-nums">
-                <Check className="h-3.5 w-3.5 text-emerald-600" />
-                {cartEntry.quantity} in cart
-              </span>
-              <button
-                type="button"
-                aria-label={`Increase quantity of ${medicine.name}`}
-                onClick={() => updateQuantity(medicine.id, cartEntry.quantity + 1)}
-                disabled={cartEntry.quantity >= medicine.availableUnits}
-                className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg bg-white text-slate-700 shadow-xs transition-colors hover:bg-emerald-100 hover:text-emerald-900 focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:outline-none disabled:opacity-40"
+                <button
+                  type="button"
+                  aria-label={`Decrease quantity of ${medicine.name}`}
+                  onClick={() => updateQuantity(medicine.id, cartEntry.quantity - 1)}
+                  className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg bg-white text-[#0F172A] shadow-xs transition-colors hover:bg-[#DFF4FF] hover:text-[#2563EB] focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:outline-none"
+                >
+                  <Minus className="h-4 w-4" />
+                </button>
+                <span className="flex items-center gap-1.5 text-xs font-semibold text-[#14243D] tabular-nums">
+                  <Check className="h-3.5 w-3.5 text-[#2563EB]" />
+                  {cartEntry.quantity} in cart
+                </span>
+                <button
+                  type="button"
+                  aria-label={`Increase quantity of ${medicine.name}`}
+                  onClick={() => updateQuantity(medicine.id, cartEntry.quantity + 1)}
+                  disabled={cartEntry.quantity >= medicine.availableUnits}
+                  className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg bg-white text-[#0F172A] shadow-xs transition-colors hover:bg-[#DFF4FF] hover:text-[#2563EB] focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:outline-none disabled:opacity-40"
+                >
+                  <Plus className="h-4 w-4" />
+                </button>
+              </motion.div>
+            ) : (
+              <motion.div
+                key="add-btn"
+                initial={prefersReduced ? false : { opacity: 0, scale: 0.96 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={prefersReduced ? undefined : { opacity: 0, scale: 0.96 }}
+                transition={{ duration: 0.16 }}
               >
-                <Plus className="h-4 w-4" />
-              </button>
-            </div>
-          ) : (
-            <Button
-              type="button"
-              onClick={handleAdd}
-              className="w-full"
-              size="default"
-              aria-label={`Add ${medicine.name} to cart`}
-            >
-              <ShoppingBag className="h-4 w-4" />
-              Add to Cart
-            </Button>
-          )}
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={handleAdd}
+                  disabled={!medicine.inStock || medicine.availableUnits <= 0}
+                  className="h-11 w-full justify-center border-[#DCE6F2] font-semibold hover:border-[#2563EB] hover:bg-[#2563EB] hover:text-white"
+                >
+                  <ShoppingBag className="h-4 w-4" />
+                  <span>{medicine.inStock ? "Add to Cart" : "Out of Stock"}</span>
+                </Button>
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
       </div>
-    </article>
+    </motion.article>
   );
 }
 
 export function MedicineCardSkeleton() {
   return (
-    <div className="flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-white p-5">
+    <div className="flex h-full flex-col justify-between rounded-2xl border border-[#DCE6F2] bg-white p-5">
       <div>
-        <div className="mb-3 flex justify-between">
-          <Skeleton className="h-5 w-20 rounded-full" />
-          <Skeleton className="h-4 w-16" />
+        <div className="mb-3 flex items-center justify-between">
+          <Skeleton className="h-5 w-20 rounded-full bg-[#EEF4F8]" />
+          <Skeleton className="h-8 w-8 rounded-full bg-[#EEF4F8]" />
         </div>
-        <Skeleton className="h-36 w-full rounded-xl" />
-        <Skeleton className="mt-4 h-3 w-24" />
-        <Skeleton className="mt-2 h-5 w-3/4" />
-        <Skeleton className="mt-1.5 h-4 w-1/2" />
+        <Skeleton className="h-36 w-full rounded-xl bg-[#EEF4F8]" />
+        <Skeleton className="mt-4 h-3 w-24 bg-[#EEF4F8]" />
+        <Skeleton className="mt-2 h-5 w-4/5 bg-[#EEF4F8]" />
+        <Skeleton className="mt-1.5 h-3.5 w-3/5 bg-[#EEF4F8]" />
       </div>
       <div className="mt-5 border-t border-slate-100 pt-4">
-        <Skeleton className="h-6 w-24" />
-        <Skeleton className="mt-3 h-11 w-full rounded-xl" />
+        <Skeleton className="h-6 w-20 bg-[#EEF4F8]" />
+        <Skeleton className="mt-3 h-11 w-full rounded-xl bg-[#EEF4F8]" />
       </div>
     </div>
   );

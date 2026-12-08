@@ -66,6 +66,10 @@ export const medicineService = {
     return [...SYNTHETIC_CATEGORIES];
   },
 
+  async getMedicineBySlug(slug: string): Promise<Medicine | null> {
+    return SYNTHETIC_MEDICINES.find((m) => m.slug === slug) ?? null;
+  },
+
   getLocations(): DeliveryLocation[] {
     return [...DELIVERY_LOCATIONS];
   },
