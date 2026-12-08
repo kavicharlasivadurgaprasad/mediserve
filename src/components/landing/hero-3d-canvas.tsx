@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { Canvas } from "@react-three/fiber";
-import { MediServeConceptDRig, type SceneScrollState } from "@/components/landing/mediserve-3d-rig";
+import { SapphireCapsuleRig, type SceneScrollState } from "@/components/landing/mediserve-3d-rig";
 import { WebGLFallbackScene } from "@/components/landing/webgl-fallback";
 import { detectWebGLSupport } from "@/lib/webgl";
 
@@ -103,7 +103,7 @@ export default function Hero3DCanvas({
     return (
       <div ref={containerRef} className="h-full w-full">
         <WebGLFallbackScene
-          reason={forceFallback ? "Fallback Mode Active" : "WebGL Unavailable — Safe Studio View"}
+          reason={forceFallback ? "Fallback Mode Active" : "WebGL Unavailable — Safe View"}
         />
       </div>
     );
@@ -122,14 +122,18 @@ export default function Hero3DCanvas({
       style={{ touchAction: "pan-y" }}
       className={`h-full w-full select-none ${isDragging ? "cursor-grabbing" : "cursor-grab"}`}
     >
-      <CanvasErrorBoundary fallback={<WebGLFallbackScene reason="WebGL Safe Studio View" />}>
+      <CanvasErrorBoundary fallback={<WebGLFallbackScene reason="WebGL Safe View" />}>
         <Canvas
           dpr={isMobile ? [1, 1.25] : [1, 1.5]}
           frameloop={shouldRenderLoop ? "always" : "demand"}
-          camera={{ position: [-0.82, 0.48, 5.75], fov: 38, near: 0.1, far: 40 }}
+          camera={{ position: [-0.88, 0.42, 6.2], fov: 38, near: 0.1, far: 40 }}
           gl={{ antialias: true, powerPreference: "high-performance", alpha: false }}
+          onCreated={(state) => {
+            // Cap transmission render target resolution for Ryzen 3 3250U / integrated GPUs
+            state.gl.transmissionResolutionScale = isMobile ? 0.35 : 0.5;
+          }}
         >
-          <MediServeConceptDRig
+          <SapphireCapsuleRig
             scrollRef={scrollRef}
             isMobile={isMobile}
             reducedMotion={reducedMotion}

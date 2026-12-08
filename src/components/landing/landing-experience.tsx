@@ -15,13 +15,14 @@ gsap.registerPlugin(useGSAP, ScrollTrigger);
 
 const Hero3DCanvas = dynamic(() => import("@/components/landing/hero-3d-canvas"), {
   ssr: false,
-  loading: () => <WebGLFallbackScene reason="Preparing Bright Clinical Studio..." />,
+  loading: () => <WebGLFallbackScene reason="Initializing Sapphire Studio..." />,
 });
 
 export function LandingExperience({ forceFallback = false }: { forceFallback?: boolean }) {
   const rootRef = React.useRef<HTMLDivElement>(null);
   const scrollRef = React.useRef<SceneScrollState>({
     progress: 0,
+    introProgress: 0,
     dragYaw: 0,
     dragPitch: 0,
   });
@@ -54,6 +55,8 @@ export function LandingExperience({ forceFallback = false }: { forceFallback?: b
       syncScrollProgress();
 
       if (reducedMotion) {
+        scrollRef.current.introProgress = 1;
+        scrollRef.current.invalidate?.();
         gsap.set("[data-s1-reveal]", { opacity: 1, y: 0, clearProps: "transform" });
         gsap.set("[data-s2-card]", { opacity: 1, y: 0, clearProps: "transform" });
         return () => {
@@ -61,25 +64,26 @@ export function LandingExperience({ forceFallback = false }: { forceFallback?: b
         };
       }
 
-      // Scene 1: Coordinated Apple-style staggered studio reveal (~0.8s, non-blocking)
-      gsap.fromTo(
-        "[data-s1-reveal]",
-        { opacity: 0, y: 16 },
-        { opacity: 1, y: 0, duration: 0.65, stagger: 0.08, ease: "power3.out" }
-      );
-
-      // Scene 2: Reversible scroll-controlled capsule rotation, split & particle choreography
-      ScrollTrigger.create({
-        trigger: rootRef.current,
-        start: "top top",
-        end: "bottom bottom",
-        scrub: 0.65,
-        onUpdate: (self) => {
-          scrollRef.current.progress = self.progress;
+      // 10-step Cinematic Opening: dark glow -> spotlight -> metallic sweep -> capsule levitation -> text reveal
+      const introDriver = { t: 0 };
+      gsap.to(introDriver, {
+        t: 1,
+        duration: 1.4,
+        ease: "power2.out",
+        onUpdate: () => {
+          scrollRef.current.introProgress = introDriver.t;
           scrollRef.current.invalidate?.();
-          setScrollPercent(Math.round(self.progress * 100));
         },
       });
+
+      gsap.fromTo(
+        "[data-s1-reveal]",
+        { opacity: 0, y: 18 },
+        { opacity: 1, y: 0, duration: 0.65, delay: 0.15, stagger: 0.08, ease: "power3.out" }
+      );
+
+      // Scroll-Controlled Capsule Split, Cross Assembly & Dark-to-Pearl Transition
+      // (Single deterministic scroll source; 3D rig damps smoothly per frame via delta)
 
       gsap.utils.toArray<HTMLElement>("[data-s2-card]").forEach((card) => {
         gsap.fromTo(
@@ -108,35 +112,49 @@ export function LandingExperience({ forceFallback = false }: { forceFallback?: b
     { scope: rootRef, dependencies: [reducedMotion] }
   );
 
+  // Smoothly switch UI surface contrast once environment transitions into bright Pearl White
+  const isPearlStage = scrollPercent >= 68;
   const upcomingScenes = CONCEPT_D_STORY_REGISTRY.filter((s) => !s.active);
 
   return (
     <div
       ref={rootRef}
-      className="relative min-h-screen bg-[#F8FAFC] text-[#0F172A] selection:bg-[#BAE6FD]/60 selection:text-[#0F172A]"
+      className={`relative min-h-screen transition-colors duration-500 selection:bg-[#2563EB]/25 ${
+        isPearlStage ? "bg-[#F8FAFC] text-[#0F172A]" : "bg-[#080D19] text-[#F8FAFC]"
+      }`}
     >
-      {/* Persistent Fixed Bright Studio 3D Canvas */}
+      {/* Persistent WebGL Canvas Stage */}
       <div className="fixed inset-0 z-0">
         <Hero3DCanvas
           scrollRef={scrollRef}
           reducedMotion={reducedMotion}
           forceFallback={forceFallback}
         />
-        {/* Subtle studio vignette on desktop left edge only so mobile top capsule stays crisp */}
+        {/* Atmospheric sapphire glow vignette on dark stage; softens in Pearl White finale */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-gradient-to-t from-white/75 via-transparent to-transparent lg:bg-gradient-to-r lg:from-white/75 lg:via-white/20 lg:to-transparent"
+          className={`pointer-events-none absolute inset-0 transition-opacity duration-500 ${
+            isPearlStage
+              ? "bg-gradient-to-t from-[#F8FAFC]/80 via-transparent to-transparent opacity-80"
+              : "bg-gradient-to-t from-[#080D19]/80 via-transparent to-[#080D19]/30 lg:bg-gradient-to-r lg:from-[#080D19]/80 lg:via-[#080D19]/25 lg:to-transparent"
+          }`}
         />
       </div>
 
-      {/* Apple-Inspired Frosted Pearl Navigation */}
-      <header className="fixed top-0 right-0 left-0 z-30 border-b border-slate-200/70 bg-white/75 backdrop-blur-xl">
+      {/* Top Glass Header (Adapts seamlessly from Midnight Sapphire -> Pearl White) */}
+      <header
+        className={`fixed top-0 right-0 left-0 z-30 border-b backdrop-blur-xl transition-colors duration-200 ${
+          isPearlStage
+            ? "border-slate-200/80 bg-white/85 text-[#0F172A]"
+            : "border-[#7DD3FC]/15 bg-[#080D19]/70 text-[#F8FAFC]"
+        }`}
+      >
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 lg:h-[68px] lg:px-8">
           <Link
             href="/"
-            className="flex items-center gap-2.5 rounded-xl focus-visible:ring-2 focus-visible:ring-[#0284C7] focus-visible:outline-none"
+            className="flex items-center gap-2.5 rounded-xl focus-visible:ring-2 focus-visible:ring-[#7DD3FC] focus-visible:outline-none"
           >
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#0284C7] text-white shadow-[0_6px_18px_rgba(2,132,199,0.28)]">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#2563EB] text-white shadow-[0_6px_20px_rgba(37,99,235,0.4)]">
               <svg
                 viewBox="0 0 24 24"
                 className="h-5 w-5"
@@ -150,29 +168,33 @@ export function LandingExperience({ forceFallback = false }: { forceFallback?: b
               </svg>
             </div>
             <div className="leading-tight">
-              <span className="font-display text-lg font-bold tracking-tight text-[#0F172A]">
-                MediServe
-              </span>
-              <span className="hidden text-[10px] font-semibold tracking-wider text-[#0284C7] uppercase sm:block">
-                Concept D · Clinical Studio
+              <span className="font-display text-lg font-bold tracking-tight">MediServe</span>
+              <span
+                className={`hidden text-[10px] font-semibold tracking-wider uppercase sm:block ${
+                  isPearlStage ? "text-[#2563EB]" : "text-[#7DD3FC]"
+                }`}
+              >
+                Sapphire Clinical Series
               </span>
             </div>
           </Link>
 
           <nav
             aria-label="Storytelling navigation"
-            className="hidden items-center gap-7 text-xs font-semibold text-slate-600 md:flex"
+            className={`hidden items-center gap-7 text-xs font-semibold md:flex ${
+              isPearlStage ? "text-slate-600" : "text-[#E2E8F0]/80"
+            }`}
           >
-            <a href="#scene-care" className="transition-colors hover:text-[#0284C7]">
+            <a href="#scene-care" className="transition-colors hover:text-[#7DD3FC]">
               Overview
             </a>
-            <a href="#scene-inside" className="transition-colors hover:text-[#0284C7]">
+            <a href="#scene-inside" className="transition-colors hover:text-[#7DD3FC]">
               Inside the Capsule
             </a>
-            <a href="#scene-standards" className="transition-colors hover:text-[#0284C7]">
-              Clinical Standards
+            <a href="#scene-cross" className="transition-colors hover:text-[#7DD3FC]">
+              Clinical Cross
             </a>
-            <Link href="/shop" className="transition-colors hover:text-[#0284C7]">
+            <Link href="/shop" className="transition-colors hover:text-[#7DD3FC]">
               Demo Marketplace
             </Link>
           </nav>
@@ -180,13 +202,17 @@ export function LandingExperience({ forceFallback = false }: { forceFallback?: b
           <div className="flex items-center gap-2 sm:gap-2.5">
             <Link
               href="/login"
-              className="inline-flex h-10 items-center rounded-full border border-slate-300/90 bg-white px-4 text-xs font-semibold text-[#0F172A] transition-colors hover:border-[#0284C7] hover:text-[#0284C7]"
+              className={`inline-flex h-10 items-center rounded-full border px-4 text-xs font-semibold transition-colors ${
+                isPearlStage
+                  ? "border-slate-300 bg-white text-[#0F172A] hover:border-[#2563EB] hover:text-[#2563EB]"
+                  : "border-[#E2E8F0]/25 bg-[#14243D]/70 text-[#F8FAFC] hover:border-[#7DD3FC]"
+              }`}
             >
               Login
             </Link>
             <Link
               href="/register"
-              className="inline-flex h-10 items-center gap-1.5 rounded-full bg-[#0284C7] px-4 text-xs font-semibold text-white shadow-[0_6px_20px_rgba(2,132,199,0.28)] transition-colors hover:bg-[#0369A1]"
+              className="inline-flex h-10 items-center gap-1.5 rounded-full bg-[#2563EB] px-4 text-xs font-semibold text-white shadow-[0_6px_22px_rgba(37,99,235,0.42)] transition-colors hover:bg-[#1D4ED8]"
             >
               <span>Get Started</span>
               <ArrowRight className="h-3.5 w-3.5" />
@@ -194,93 +220,92 @@ export function LandingExperience({ forceFallback = false }: { forceFallback?: b
           </div>
         </div>
 
-        {/* Hairline Ocean-Blue scroll progress indicator */}
-        <div className="h-[2px] w-full bg-slate-200/70">
+        {/* Ice-Blue to Sapphire scroll progress bar */}
+        <div
+          className={isPearlStage ? "h-[2px] w-full bg-slate-200" : "h-[2px] w-full bg-[#14243D]"}
+        >
           <div
             data-testid="scroll-progress-bar"
-            className="h-full bg-[#0284C7] transition-[width] duration-75"
+            className="h-full bg-gradient-to-r from-[#2563EB] to-[#7DD3FC] transition-[width] duration-75"
             style={{ width: `${scrollPercent}%` }}
           />
         </div>
       </header>
 
-      {/* Scroll-Driven Storytelling Track (pointer-events-none lets users drag 3D capsule freely) */}
+      {/* Scroll-Driven Storytelling Track (pointer-events-none lets users drag capsule directly) */}
       <main className="pointer-events-none relative z-10">
         {/* ================================================================= */}
-        {/* SCENE 1 — A NEW DIMENSION OF CARE                                 */}
+        {/* SCENE 1 — SAPPHIRE CRYSTAL HERO                                   */}
         {/* ================================================================= */}
         <section
           id="scene-care"
           className="relative mx-auto flex min-h-screen max-w-7xl flex-col justify-end px-4 pt-20 pb-6 sm:px-6 lg:justify-center lg:px-8 lg:pt-24 lg:pb-10"
         >
-          <div className="pointer-events-auto max-w-xl rounded-3xl border border-slate-200/80 bg-white/80 p-5 shadow-[0_24px_60px_-20px_rgba(15,23,42,0.1)] backdrop-blur-xl sm:p-8 lg:bg-white/75 lg:p-9">
+          <div className="pointer-events-auto max-w-xl rounded-3xl border border-[#7DD3FC]/20 bg-[#080D19]/70 p-5 shadow-[0_28px_80px_rgba(0,0,0,0.48)] backdrop-blur-xl sm:p-8 lg:bg-[#080D19]/60 lg:p-9">
             <div
               data-s1-reveal
-              className="inline-flex items-center gap-2 rounded-full border border-[#BAE6FD] bg-[#F0F9FF] px-3.5 py-1 text-[11px] font-semibold tracking-wider text-[#0284C7] uppercase"
+              className="inline-flex items-center gap-2 rounded-full border border-[#7DD3FC]/30 bg-[#14243D]/80 px-3.5 py-1 text-[11px] font-semibold tracking-wider text-[#7DD3FC] uppercase"
             >
               <Sparkles className="h-3.5 w-3.5" />
-              <span>A New Dimension of Care</span>
+              <span>Sapphire Crystal Edition</span>
             </div>
 
             <h1
               data-s1-reveal
-              className="font-display mt-5 text-4xl leading-[1.06] font-bold tracking-tight text-[#0F172A] sm:text-5xl lg:text-[3.75rem]"
+              className="font-display mt-5 text-4xl leading-[1.06] font-bold tracking-tight text-[#F8FAFC] sm:text-5xl lg:text-[3.75rem]"
             >
-              Healthcare. <span className="block text-[#0284C7]">Beautifully simplified.</span>
+              Care. <span className="text-[#7DD3FC]">Reimagined.</span>
             </h1>
 
-            <p data-s1-reveal className="mt-4 text-base leading-relaxed text-slate-600 sm:text-lg">
-              A smarter way to experience everyday care.
+            <p data-s1-reveal className="mt-4 text-base leading-relaxed text-[#E2E8F0] sm:text-lg">
+              The future of care. Within your reach.
             </p>
 
             <div data-s1-reveal className="mt-7 flex flex-wrap items-center gap-3">
               <Link
                 href="/shop"
-                className="inline-flex h-12 items-center gap-2 rounded-full bg-[#0284C7] px-6 text-sm font-semibold text-white shadow-[0_10px_28px_rgba(2,132,199,0.28)] transition-all hover:bg-[#0369A1]"
+                className="inline-flex h-12 items-center gap-2 rounded-full bg-[#2563EB] px-6 text-sm font-semibold text-white shadow-[0_10px_28px_rgba(37,99,235,0.4)] transition-all hover:bg-[#1D4ED8]"
               >
                 <span>Preview Demo Marketplace</span>
                 <ArrowRight className="h-4 w-4" />
               </Link>
               <Link
                 href="/login"
-                className="inline-flex h-12 items-center gap-2 rounded-full border border-slate-300 bg-white px-6 text-sm font-semibold text-[#0F172A] transition-colors hover:border-[#0284C7] hover:text-[#0284C7]"
+                className="inline-flex h-12 items-center gap-2 rounded-full border border-[#E2E8F0]/30 bg-[#14243D]/60 px-6 text-sm font-semibold text-[#F8FAFC] transition-colors hover:border-[#7DD3FC]"
               >
-                <Lock className="h-3.5 w-3.5 text-[#0284C7]" />
+                <Lock className="h-3.5 w-3.5 text-[#7DD3FC]" />
                 <span>Login</span>
               </Link>
             </div>
 
             <div
               data-s1-reveal
-              className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/80 pt-4 text-xs text-slate-500"
+              className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-[#7DD3FC]/15 pt-4 text-xs text-[#E2E8F0]/70"
             >
-              <span className="inline-flex items-center gap-1.5 font-medium text-slate-700">
-                <Move3d className="h-4 w-4 text-[#0284C7]" />
-                Drag open studio to inspect capsule
+              <span className="inline-flex items-center gap-1.5 font-medium text-[#7DD3FC]">
+                <Move3d className="h-4 w-4" />
+                Drag studio stage to inspect titanium &amp; crystal
               </span>
-              <span className="font-mono text-[11px] text-slate-400">
-                Synthetic Prototype · Scenes 1–2
-              </span>
+              <span className="font-mono text-[11px] text-[#E2E8F0]/60">Synthetic Prototype</span>
             </div>
           </div>
 
-          {/* Animated Scroll Indicator */}
           <a
             href="#scene-inside"
-            aria-label="Scroll to discover what's inside"
-            className="pointer-events-auto mx-auto mt-8 inline-flex flex-col items-center gap-2 text-xs font-semibold text-slate-600 transition-colors hover:text-[#0284C7] lg:absolute lg:bottom-7 lg:left-1/2 lg:mt-0 lg:-translate-x-1/2"
+            aria-label="Scroll to open the capsule"
+            className="pointer-events-auto mx-auto mt-8 inline-flex flex-col items-center gap-2 text-xs font-semibold text-[#E2E8F0]/85 transition-colors hover:text-[#7DD3FC] lg:absolute lg:bottom-7 lg:left-10 lg:mx-0 lg:mt-0 lg:flex-row lg:gap-3"
           >
-            <span>Scroll to discover what&apos;s inside</span>
-            <span className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 bg-white/90 shadow-xs">
+            <span>Scroll to open the capsule</span>
+            <span className="flex h-8 w-8 items-center justify-center rounded-full border border-[#7DD3FC]/30 bg-[#14243D]/80">
               <ArrowDown
-                className={`h-4 w-4 text-[#0284C7] ${reducedMotion ? "" : "animate-bounce"}`}
+                className={`h-4 w-4 text-[#7DD3FC] ${reducedMotion ? "" : "animate-bounce"}`}
               />
             </span>
           </a>
         </section>
 
         {/* ================================================================= */}
-        {/* SCENE 2 — DISCOVER WHAT'S INSIDE (SCROLL-CONTROLLED CAPSULE)      */}
+        {/* SCENE 2A — TITANIUM & SAPPHIRE HALVES SEPARATE                    */}
         {/* ================================================================= */}
         <section
           id="scene-inside"
@@ -288,62 +313,85 @@ export function LandingExperience({ forceFallback = false }: { forceFallback?: b
         >
           <div
             data-s2-card
-            className="pointer-events-auto max-w-md rounded-3xl border border-slate-200/80 bg-white/82 p-7 shadow-[0_24px_60px_-20px_rgba(15,23,42,0.12)] backdrop-blur-xl sm:p-9"
+            className="pointer-events-auto max-w-md rounded-3xl border border-[#7DD3FC]/20 bg-[#080D19]/78 p-7 shadow-[0_24px_60px_rgba(0,0,0,0.48)] backdrop-blur-xl sm:p-9"
           >
-            <p className="font-mono text-xs font-semibold tracking-wider text-[#0284C7]">
-              SCENE 02 · DISCOVER WHAT&apos;S INSIDE
+            <p className="font-mono text-xs font-semibold tracking-wider text-[#7DD3FC]">
+              01 · PRECISION SEPARATION
             </p>
-            <h2 className="font-display mt-3 text-3xl leading-tight font-bold text-[#0F172A]">
-              Engineered clarity in every formulation.
+            <h2 className="font-display mt-3 text-3xl leading-tight font-bold text-[#F8FAFC]">
+              Titanium engineering meets sapphire clarity.
             </h2>
-            <p className="mt-3.5 text-sm leading-relaxed text-slate-600 sm:text-base">
-              As you scroll, the frosted sky-blue dome rotates horizontal and separates smoothly to
-              reveal pure clinical particles—representing verified batch integrity and pharmacist
-              accountability inside every MediServe order.
+            <p className="mt-3.5 text-sm leading-relaxed text-[#E2E8F0]/85 sm:text-base">
+              As you scroll, the dark titanium barrel and translucent sapphire crystal dome part
+              smoothly along the illuminated collar ring, releasing luminous clinical spheres from
+              within.
             </p>
           </div>
         </section>
 
+        {/* ================================================================= */}
+        {/* SCENE 2B — HEALTHCARE CROSS PARTICLE FORMATION                    */}
+        {/* ================================================================= */}
         <section
-          id="scene-standards"
+          id="scene-cross"
           className="mx-auto flex min-h-[95vh] max-w-7xl items-center justify-end px-4 py-20 sm:px-6 lg:px-8"
         >
           <div
             data-s2-card
-            className="pointer-events-auto w-full max-w-lg rounded-3xl border border-slate-200/80 bg-white/85 p-7 shadow-[0_24px_60px_-20px_rgba(15,23,42,0.12)] backdrop-blur-xl sm:p-9"
+            className={`pointer-events-auto w-full max-w-lg rounded-3xl border p-7 backdrop-blur-xl transition-colors duration-500 sm:p-9 ${
+              isPearlStage
+                ? "border-slate-200/90 bg-white/90 text-[#0F172A] shadow-[0_24px_60px_rgba(15,23,42,0.12)]"
+                : "border-[#7DD3FC]/25 bg-[#0E192D]/82 text-[#F8FAFC] shadow-[0_24px_60px_rgba(0,0,0,0.45)]"
+            }`}
           >
-            <p className="font-mono text-xs font-semibold tracking-wider text-[#0284C7]">
-              CLINICAL ARCHITECTURE
+            <p
+              className={`font-mono text-xs font-semibold tracking-wider ${
+                isPearlStage ? "text-[#2563EB]" : "text-[#7DD3FC]"
+              }`}
+            >
+              02 · MEDISERVE CLINICAL CROSS
             </p>
-            <h2 className="font-display mt-2.5 text-2xl leading-snug font-bold text-[#0F172A] sm:text-3xl">
-              Safety built before payment ever happens.
+            <h2 className="font-display mt-2.5 text-2xl leading-snug font-bold sm:text-3xl">
+              Accountability assembled at every layer.
             </h2>
 
-            <div className="mt-6 space-y-4">
+            <div className="mt-6 space-y-3.5">
               {[
                 {
                   title: "Pharmacist Approval Before Payment",
-                  desc: "Orders containing Rx medicines remain gated until a licensed pharmacist reviews and approves the prescription.",
+                  desc: "Rx orders remain strictly gated until a licensed pharmacist verifies your prescription.",
                 },
                 {
-                  title: "FEFO Expiring Stock Reservations",
-                  desc: "Row-locked non-expired batch allocation prevents overselling while keeping medicine freshness transparent.",
+                  title: "FEFO Expiring Batch Reservations",
+                  desc: "Row-locked non-expired inventory guarantees fresh formulations without overselling.",
                 },
                 {
-                  title: "Private Prescription Storage",
-                  desc: "Uploaded prescriptions are isolated outside public folders and streamed solely to authorized reviewers.",
+                  title: "Private Encrypted Prescriptions",
+                  desc: "Documents live outside public storage behind strict role-checked streaming.",
                 },
               ].map((item) => (
                 <div
                   key={item.title}
-                  className="flex items-start gap-3 rounded-2xl border border-slate-200/80 bg-[#F8FAFC]/90 p-4"
+                  className={`flex items-start gap-3 rounded-2xl border p-4 transition-colors duration-500 ${
+                    isPearlStage
+                      ? "border-slate-200 bg-[#F8FAFC]"
+                      : "border-[#7DD3FC]/15 bg-[#14243D]/60"
+                  }`}
                 >
-                  <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-[#0284C7]" />
+                  <CheckCircle2
+                    className={`mt-0.5 h-5 w-5 shrink-0 ${
+                      isPearlStage ? "text-[#2563EB]" : "text-[#7DD3FC]"
+                    }`}
+                  />
                   <div>
-                    <h3 className="font-display text-sm font-semibold text-[#0F172A]">
-                      {item.title}
-                    </h3>
-                    <p className="mt-1 text-xs leading-relaxed text-slate-600">{item.desc}</p>
+                    <h3 className="font-display text-sm font-semibold">{item.title}</h3>
+                    <p
+                      className={`mt-1 text-xs leading-relaxed ${
+                        isPearlStage ? "text-slate-600" : "text-[#E2E8F0]/80"
+                      }`}
+                    >
+                      {item.desc}
+                    </p>
                   </div>
                 </div>
               ))}
@@ -351,31 +399,35 @@ export function LandingExperience({ forceFallback = false }: { forceFallback?: b
           </div>
         </section>
 
-        {/* Transition & Extensible Future Scenes Preview */}
-        <section className="mx-auto flex min-h-[75vh] max-w-7xl items-center justify-center px-4 py-20 sm:px-6 lg:px-8">
+        {/* ================================================================= */}
+        {/* SCENE 2C — BRIGHT PEARL WHITE HEALTHCARE FINALE                   */}
+        {/* ================================================================= */}
+        <section
+          id="scene-finale"
+          className="mx-auto flex min-h-[82vh] max-w-7xl items-center justify-start px-4 py-20 sm:px-6 lg:px-8"
+        >
           <div
             data-s2-card
-            className="pointer-events-auto w-full max-w-3xl rounded-[32px] border border-slate-200/90 bg-white/95 p-8 text-center shadow-[0_30px_80px_-24px_rgba(15,23,42,0.14)] backdrop-blur-2xl sm:p-11"
+            className="pointer-events-auto w-full max-w-xl rounded-[32px] border border-slate-200/90 bg-white/95 p-7 text-left text-[#0F172A] shadow-[0_30px_80px_-24px_rgba(15,23,42,0.16)] backdrop-blur-2xl sm:p-10"
           >
-            <p className="font-mono text-xs font-semibold tracking-wider text-[#0284C7]">
-              SCENES 01–02 COMPLETE · NEXT CHAPTERS READY AFTER APPROVAL
+            <p className="font-mono text-xs font-semibold tracking-wider text-[#2563EB]">
+              PEARL WHITE CLINICAL FINALE · SCENES 01–02 COMPLETE
             </p>
             <h2 className="font-display mt-3 text-3xl font-bold tracking-tight text-[#0F172A] sm:text-4xl">
-              Experience the marketplace preview now.
+              The future of care. Within your reach.
             </h2>
-            <p className="mx-auto mt-3 max-w-xl text-sm leading-relaxed text-slate-600 sm:text-base">
-              Scroll back up to smoothly re-seal the capsule, or enter our demo marketplace and
-              authentication views while Scenes 3–6 await your visual sign-off.
+            <p className="mt-3 max-w-lg text-sm leading-relaxed text-slate-600 sm:text-base">
+              Scroll back up to watch the Healthcare Cross return inside and re-seal the Sapphire
+              Crystal capsule, or explore the Demo Marketplace and auth flows below.
             </p>
 
-            {/* Extensible Scene 3–6 Roadmap Chips */}
             <div className="mt-6 grid grid-cols-1 gap-2.5 text-left sm:grid-cols-2">
               {upcomingScenes.map((scene) => (
                 <div
                   key={scene.id}
-                  className="rounded-2xl border border-slate-200/80 bg-[#F1F5F9]/80 px-4 py-3"
+                  className="rounded-2xl border border-slate-200/80 bg-[#F1F5F9]/85 px-4 py-3"
                 >
-                  <p className="font-mono text-[10px] font-semibold text-[#0284C7]">
+                  <p className="font-mono text-[10px] font-semibold text-[#2563EB]">
                     SCENE 0{scene.order} · QUEUED
                   </p>
                   <p className="mt-0.5 text-xs font-semibold text-[#0F172A]">{scene.title}</p>
@@ -383,17 +435,17 @@ export function LandingExperience({ forceFallback = false }: { forceFallback?: b
               ))}
             </div>
 
-            <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+            <div className="mt-8 flex flex-wrap items-center justify-start gap-3">
               <Link
                 href="/shop"
-                className="inline-flex h-12 items-center gap-2 rounded-full bg-[#0284C7] px-6 text-sm font-semibold text-white shadow-[0_10px_28px_rgba(2,132,199,0.28)] transition-colors hover:bg-[#0369A1]"
+                className="inline-flex h-12 items-center gap-2 rounded-full bg-[#2563EB] px-6 text-sm font-semibold text-white shadow-[0_10px_28px_rgba(37,99,235,0.3)] transition-colors hover:bg-[#1D4ED8]"
               >
                 <span>Preview Demo Marketplace (/shop)</span>
                 <ArrowRight className="h-4 w-4" />
               </Link>
               <Link
                 href="/login"
-                className="inline-flex h-12 items-center gap-2 rounded-full border border-slate-300 bg-white px-6 text-sm font-semibold text-[#0F172A] transition-colors hover:border-[#0284C7] hover:text-[#0284C7]"
+                className="inline-flex h-12 items-center gap-2 rounded-full border border-slate-300 bg-white px-6 text-sm font-semibold text-[#0F172A] transition-colors hover:border-[#2563EB] hover:text-[#2563EB]"
               >
                 <span>Login</span>
               </Link>
@@ -401,7 +453,7 @@ export function LandingExperience({ forceFallback = false }: { forceFallback?: b
                 href="/register"
                 className="inline-flex h-12 items-center gap-2 rounded-full border border-slate-200 bg-[#F1F5F9] px-6 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-200/70"
               >
-                <span>Register</span>
+                <span>Get Started</span>
               </Link>
             </div>
           </div>
