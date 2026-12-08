@@ -10,6 +10,8 @@ const VIEWPORTS = [
 const SCRATCH_DIR =
   "/home/rgukt/.gemini/antigravity/brain/5b2d0630-a815-4fa6-a43f-a5c0ccef7c11/scratch";
 
+const CAPTURE_STOPS = [0, 10, 25, 45, 60, 75, 90, 100];
+
 test("GET /api/health returns healthy non-sensitive payload", async ({ request }) => {
   const res = await request.get("/api/health");
   expect(res.status()).toBe(200);
@@ -20,10 +22,10 @@ test("GET /api/health returns healthy non-sensitive payload", async ({ request }
   expect(JSON.stringify(body)).not.toContain("SECRET");
 });
 
-test("Sapphire Crystal Scenes 1 & 2 render WebGL capsule, separate/form cross on scroll, transition to Pearl White, and reverse cleanly", async ({
+test("5-scene Sapphire Crystal scroll sequence captures 0-100% screenshots, plays reverse scroll, and records video", async ({
   browser,
 }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(360_000);
   const context = await browser.newContext({
     viewport: { width: 1440, height: 900 },
     recordVideo: { dir: `${SCRATCH_DIR}/videos`, size: { width: 800, height: 500 } },
@@ -39,9 +41,6 @@ test("Sapphire Crystal Scenes 1 & 2 render WebGL capsule, separate/form cross on
 
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Care. Reimagined.");
-  await expect(
-    page.locator("#scene-care").getByText("The future of care. Within your reach.")
-  ).toBeVisible();
 
   const canvas = page.locator('[data-testid="webgl-stage"] canvas');
   await expect(canvas).toBeVisible({ timeout: 30000 });
@@ -52,84 +51,60 @@ test("Sapphire Crystal Scenes 1 & 2 render WebGL capsule, separate/form cross on
     expect(box!.height).toBeGreaterThan(600);
   }).toPass({ timeout: 30000 });
 
-  // Wait for 10-step sapphire spotlight & levitation intro to settle, then capture Scene 1
-  await page.waitForTimeout(1200);
-  const frameScene1 = await page.screenshot({ path: `${SCRATCH_DIR}/sapphire-scene1-1440.png` });
+  const capturedFrames: Buffer[] = [];
+  for (const pct of CAPTURE_STOPS) {
+    await page.evaluate((targetPct) => {
+      const doc = document.documentElement;
+      const maxScroll = Math.max(1, doc.scrollHeight - window.innerHeight);
+      window.scrollTo({ top: Math.round((targetPct / 100) * maxScroll), behavior: "instant" });
+      window.dispatchEvent(new Event("scroll"));
+    }, pct);
 
-  // Pointer parallax & drag on open studio canvas
-  await page.mouse.move(1020, 420);
-  await page.mouse.down();
-  await page.mouse.move(1180, 450, { steps: 6 });
-  await page.mouse.up();
-  await page.waitForTimeout(350);
+    await expect(async () => {
+      const actual = await page
+        .getByTestId("scroll-progress-bar")
+        .evaluate((el) => parseFloat((el as HTMLElement).style.width || "0"));
+      expect(Math.abs(actual - pct)).toBeLessThanOrEqual(4);
+    }).toPass({ timeout: 5000 });
 
-  // Forward scroll into Scene 2A (capsule halves separate & spheres emerge)
-  await page.evaluate(() => {
-    const el = document.getElementById("scene-inside");
-    el?.scrollIntoView({ behavior: "instant", block: "center" });
-    window.dispatchEvent(new Event("scroll"));
-  });
-  await expect(async () => {
-    const progressSplit = await page
-      .getByTestId("scroll-progress-bar")
-      .evaluate((el) => parseFloat((el as HTMLElement).style.width || "0"));
-    expect(progressSplit).toBeGreaterThan(20);
-  }).toPass({ timeout: 5000 });
-  await expect(
-    page.getByRole("heading", { level: 2, name: /Titanium engineering meets sapphire clarity/i })
-  ).toBeVisible();
-  await page.waitForTimeout(600);
+    // Let delta-damped WebGL transforms arrive cleanly at keyframe
+    await page.waitForTimeout(480);
+    const frame = await page.screenshot({
+      path: `${SCRATCH_DIR}/scene-${String(pct).padStart(2, "0")}.png`,
+    });
+    capturedFrames.push(frame);
+  }
 
-  const frameScene2Split = await page.screenshot({
-    path: `${SCRATCH_DIR}/sapphire-scene2-split-1440.png`,
-  });
-  expect(Buffer.compare(frameScene1, frameScene2Split)).not.toBe(0);
+  // Assert Scene 05 reveal copy & CTAs visible at 100%
+  await expect(page.getByRole("heading", { level: 2, name: /Better care\./i })).toBeVisible();
+  await expect(page.getByRole("link", { name: /^Get Started$/i }).last()).toBeVisible();
+  await expect(page.getByRole("link", { name: /^Login$/i }).last()).toBeVisible();
 
-  // Scroll through Scene 2B (Healthcare Cross formation) into Scene 2C (Pearl White finale)
-  await page.evaluate(() => {
-    const cross = document.getElementById("scene-cross");
-    cross?.scrollIntoView({ behavior: "instant", block: "center" });
-    window.dispatchEvent(new Event("scroll"));
-  });
-  await expect(
-    page.getByRole("heading", { level: 2, name: /Accountability assembled at every layer/i })
-  ).toBeVisible();
-  await page.waitForTimeout(750);
-  await page.screenshot({ path: `${SCRATCH_DIR}/sapphire-scene2-cross-1440.png` });
+  // Assert forward progression produced distinct rendered frames
+  expect(Buffer.compare(capturedFrames[0]!, capturedFrames[2]!)).not.toBe(0);
+  expect(Buffer.compare(capturedFrames[2]!, capturedFrames[5]!)).not.toBe(0);
+  expect(Buffer.compare(capturedFrames[5]!, capturedFrames[7]!)).not.toBe(0);
 
-  await page.evaluate(() => {
-    window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" });
-    window.dispatchEvent(new Event("scroll"));
-  });
-  await expect(async () => {
-    const progressFinale = await page
-      .getByTestId("scroll-progress-bar")
-      .evaluate((el) => parseFloat((el as HTMLElement).style.width || "0"));
-    expect(progressFinale).toBeGreaterThanOrEqual(68);
-  }).toPass({ timeout: 5000 });
-  await expect(page.getByText(/PEARL WHITE CLINICAL FINALE/i)).toBeVisible();
-  await page.waitForTimeout(750);
+  // Smooth continuous reverse scroll back to 0% for video completeness
+  for (const revPct of [60, 25, 0]) {
+    await page.evaluate((targetPct) => {
+      const doc = document.documentElement;
+      const maxScroll = Math.max(1, doc.scrollHeight - window.innerHeight);
+      window.scrollTo({ top: Math.round((targetPct / 100) * maxScroll), behavior: "instant" });
+      window.dispatchEvent(new Event("scroll"));
+    }, revPct);
+    await page.waitForTimeout(350);
+  }
 
-  const frameScene2Pearl = await page.screenshot({
-    path: `${SCRATCH_DIR}/sapphire-scene2-pearl-1440.png`,
-  });
-  expect(Buffer.compare(frameScene2Split, frameScene2Pearl)).not.toBe(0);
-
-  // Reverse scroll back to Scene 1 (cross collapses, halves re-seal, dark sapphire returns)
-  await page.evaluate(() => {
-    window.scrollTo({ top: 0, behavior: "instant" });
-    window.dispatchEvent(new Event("scroll"));
-  });
   await expect(async () => {
     const progressBack = await page
       .getByTestId("scroll-progress-bar")
       .evaluate((el) => parseFloat((el as HTMLElement).style.width || "0"));
-    expect(progressBack).toBeLessThan(5);
+    expect(progressBack).toBeLessThan(4);
   }).toPass({ timeout: 5000 });
-  await page.waitForTimeout(450);
 
-  const frameReversed = await page.screenshot();
-  expect(Buffer.compare(frameScene2Pearl, frameReversed)).not.toBe(0);
+  const reversedFrame = await page.screenshot();
+  expect(Buffer.compare(capturedFrames[7]!, reversedFrame)).not.toBe(0);
 
   await page.close();
   await context.close();
@@ -148,12 +123,10 @@ test("WebGL fallback and reduced-motion accessibility preserve navigation and re
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Care. Reimagined.");
-  await expect(
-    page.getByRole("heading", { level: 2, name: /Titanium engineering meets sapphire clarity/i })
-  ).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: /Better care\./i })).toBeVisible();
 });
 
-test("Navigation from Sapphire landing to /login, /register, and /shop works cleanly", async ({
+test("Navigation from 5-scene landing to /login, /register, and /shop works cleanly", async ({
   page,
 }) => {
   const pageErrors: string[] = [];
@@ -179,7 +152,9 @@ test("Navigation from Sapphire landing to /login, /register, and /shop works cle
 });
 
 for (const vp of VIEWPORTS) {
-  test(`Zero horizontal overflow on Sapphire landing at ${vp.width}px`, async ({ page }) => {
+  test(`Zero horizontal overflow on 5-scene Sapphire landing at ${vp.width}px`, async ({
+    page,
+  }) => {
     await page.setViewportSize({ width: vp.width, height: vp.height });
     await page.goto("/");
     await page.waitForTimeout(550);
@@ -191,8 +166,8 @@ for (const vp of VIEWPORTS) {
 
     if (vp.width === 390) {
       await page.locator('[data-testid="webgl-stage"] canvas').waitFor({ state: "visible" });
-      await page.waitForTimeout(1300);
-      await page.screenshot({ path: `${SCRATCH_DIR}/sapphire-scene1-390.png` });
+      await page.waitForTimeout(1000);
+      await page.screenshot({ path: `${SCRATCH_DIR}/scene-00-390.png` });
     }
   });
 }

@@ -126,11 +126,12 @@ export default function Hero3DCanvas({
         <Canvas
           dpr={isMobile ? [1, 1.25] : [1, 1.5]}
           frameloop={shouldRenderLoop ? "always" : "demand"}
-          camera={{ position: [-0.88, 0.42, 6.2], fov: 38, near: 0.1, far: 40 }}
+          camera={{ position: [-0.22, 0.16, 2.85], fov: 35, near: 0.1, far: 45 }}
           gl={{ antialias: true, powerPreference: "high-performance", alpha: false }}
           onCreated={(state) => {
-            // Cap transmission render target resolution for Ryzen 3 3250U / integrated GPUs
+            // Cap transmission render target resolution & control tone mapping exposure
             state.gl.transmissionResolutionScale = isMobile ? 0.35 : 0.5;
+            state.gl.toneMappingExposure = 1.02;
           }}
         >
           <SapphireCapsuleRig

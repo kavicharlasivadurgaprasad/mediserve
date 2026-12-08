@@ -1,5 +1,10 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { CONCEPT_D_STORY_REGISTRY } from "@/components/landing/story-config";
+import {
+  CONCEPT_D_STORY_REGISTRY,
+  evaluateCameraKeyframes,
+  getActiveSapphireScene,
+  SAPPHIRE_5_SCENES,
+} from "@/components/landing/story-config";
 import { SYNTHETIC_MEDICINES } from "@/data/medicines";
 import { parseEnv } from "@/lib/env";
 import { calculateDiscountPercent, formatPaiseToINR } from "@/lib/utils";
@@ -46,13 +51,34 @@ describe("Mock medicine service", () => {
   });
 });
 
-describe("Concept D 6-scene story registry", () => {
+describe("Concept D 6-scene story registry & 5-scene camera controller", () => {
   it("activates Scenes 1–2 and queues Scenes 3–6 cleanly", () => {
     expect(CONCEPT_D_STORY_REGISTRY).toHaveLength(6);
     expect(CONCEPT_D_STORY_REGISTRY.filter((s) => s.active).map((s) => s.order)).toEqual([1, 2]);
     expect(CONCEPT_D_STORY_REGISTRY.filter((s) => !s.active).map((s) => s.order)).toEqual([
       3, 4, 5, 6,
     ]);
+  });
+
+  it("maps mandatory 5-scene scroll boundaries and evaluates desktop & mobile camera keyframes", () => {
+    expect(SAPPHIRE_5_SCENES.map((s) => [s.start, s.end])).toEqual([
+      [0.0, 0.15],
+      [0.15, 0.35],
+      [0.35, 0.6],
+      [0.6, 0.8],
+      [0.8, 1.0],
+    ]);
+    expect(getActiveSapphireScene(0.05).key).toBe("emergence");
+    expect(getActiveSapphireScene(0.25).key).toBe("levitation");
+    expect(getActiveSapphireScene(0.45).key).toBe("transformation");
+    expect(getActiveSapphireScene(0.75).key).toBe("formation");
+    expect(getActiveSapphireScene(0.95).key).toBe("healthcare-reveal");
+
+    const k0 = evaluateCameraKeyframes(0, false);
+    const k100 = evaluateCameraKeyframes(1, false);
+    expect(k0.position[2]).toBeLessThan(k100.position[2]);
+    const kMob = evaluateCameraKeyframes(0.5, true);
+    expect(kMob.position[0]).toBeGreaterThanOrEqual(0);
   });
 });
 
