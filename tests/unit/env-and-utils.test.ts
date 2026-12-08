@@ -45,9 +45,9 @@ describe("Mock medicine service", () => {
   });
 });
 
-describe("Cart store (Zustand)", () => {
+describe("Cart & Wishlist store (Zustand)", () => {
   beforeEach(() => {
-    useCartStore.setState({ items: [], isDrawerOpen: false });
+    useCartStore.setState({ items: [], wishlistIds: [], isDrawerOpen: false });
   });
 
   it("adds items and caps quantity at available batch units", () => {
@@ -59,5 +59,13 @@ describe("Cart store (Zustand)", () => {
     const exceeded = useCartStore.getState().addItem(sample, sample.availableUnits + 10);
     expect(exceeded.added).toBe(false);
     expect(exceeded.reason).toContain("available");
+  });
+
+  it("toggles wishlist medicine IDs cleanly", () => {
+    const id = SYNTHETIC_MEDICINES[0]!.id;
+    expect(useCartStore.getState().toggleWishlist(id)).toBe(true);
+    expect(useCartStore.getState().wishlistIds).toContain(id);
+    expect(useCartStore.getState().toggleWishlist(id)).toBe(false);
+    expect(useCartStore.getState().wishlistIds).not.toContain(id);
   });
 });

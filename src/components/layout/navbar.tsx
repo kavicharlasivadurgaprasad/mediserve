@@ -2,7 +2,16 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { ChevronDown, MapPin, Menu, Search, ShoppingBag, UserCircle2, X } from "lucide-react";
+import {
+  ChevronDown,
+  Heart,
+  MapPin,
+  Menu,
+  Search,
+  ShoppingBag,
+  UserCircle2,
+  X,
+} from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -29,6 +38,7 @@ const NAV_LINKS = [
 
 export function Navbar() {
   const items = useCartStore((s) => s.items);
+  const wishlistIds = useCartStore((s) => s.wishlistIds);
   const hasHydrated = useCartStore((s) => s.hasHydrated);
   const setDrawerOpen = useCartStore((s) => s.setDrawerOpen);
   const selectedLocationId = useCartStore((s) => s.selectedLocationId);
@@ -49,6 +59,7 @@ export function Navbar() {
   const activeLocation =
     DELIVERY_LOCATIONS.find((l) => l.id === selectedLocationId) ?? DELIVERY_LOCATIONS[0]!;
   const cartCount = hasHydrated ? items.reduce((sum, item) => sum + item.quantity, 0) : 0;
+  const wishlistCount = hasHydrated ? wishlistIds.length : 0;
 
   React.useEffect(() => {
     let active = true;
@@ -117,7 +128,7 @@ export function Navbar() {
                 MediServe
               </span>
               <span className="hidden text-[11px] font-medium text-emerald-700 2xl:block">
-                Healthcare at Your Doorstep
+                Demo Marketplace
               </span>
             </div>
           </Link>
@@ -261,7 +272,13 @@ export function Navbar() {
         {/* Right: Links, Demo Account & Cart */}
         <div className="flex items-center gap-2">
           <nav aria-label="Primary navigation" className="hidden items-center gap-0.5 lg:flex">
-            {NAV_LINKS.slice(0, 4).map((link) => (
+            <Link
+              href="/"
+              className="rounded-xl px-2 py-2 text-[13px] font-medium whitespace-nowrap text-emerald-700 transition-colors hover:bg-emerald-50/70 focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:outline-none xl:px-2.5"
+            >
+              3D Showcase
+            </Link>
+            {NAV_LINKS.slice(0, 3).map((link) => (
               <a
                 key={link.href}
                 href={link.href}
@@ -271,6 +288,19 @@ export function Navbar() {
               </a>
             ))}
           </nav>
+
+          {/* Wishlist Count Indicator */}
+          <span
+            aria-label={`Saved wishlist items: ${wishlistCount}`}
+            className="hidden h-10 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 sm:inline-flex"
+          >
+            <Heart
+              className={`h-3.5 w-3.5 ${
+                wishlistCount > 0 ? "fill-rose-500 text-rose-500" : "text-slate-400"
+              }`}
+            />
+            <span className="tabular-nums">{wishlistCount}</span>
+          </span>
 
           {/* Account Preview Dropdown */}
           <div ref={accountRef} className="relative hidden shrink-0 sm:block">
@@ -283,7 +313,7 @@ export function Navbar() {
               onClick={() => setAccountOpen((o) => !o)}
             >
               <UserCircle2 className="h-4 w-4 text-emerald-700" />
-              <span className="hidden xl:inline">Account</span>
+              <span className="hidden xl:inline">Demo User</span>
             </Button>
 
             {accountOpen && (
@@ -293,18 +323,27 @@ export function Navbar() {
                     Frontend Preview Mode
                   </span>
                   <Badge variant="emerald" className="text-[10px]">
-                    M0 Demo
+                    Demo Only
                   </Badge>
                 </div>
                 <p className="mt-2.5 text-xs leading-relaxed text-slate-600">
-                  Role-based portals (Customer, Pharmacist, Admin, Delivery Partner) and Auth.js
-                  sessions will unlock in subsequent milestones.
+                  Real authentication &amp; role portals unlock in Backend milestones.
                 </p>
-                <div className="mt-3 grid grid-cols-2 gap-1.5 text-[11px] font-medium text-slate-600">
-                  <span className="rounded-lg bg-[#F8FAF9] px-2.5 py-1.5">Customer Portal</span>
-                  <span className="rounded-lg bg-[#F8FAF9] px-2.5 py-1.5">Pharmacist Queue</span>
-                  <span className="rounded-lg bg-[#F8FAF9] px-2.5 py-1.5">Admin Inventory</span>
-                  <span className="rounded-lg bg-[#F8FAF9] px-2.5 py-1.5">Delivery Partner</span>
+                <div className="mt-3 flex gap-2">
+                  <Link
+                    href="/login"
+                    onClick={() => setAccountOpen(false)}
+                    className="inline-flex h-9 flex-1 items-center justify-center rounded-lg bg-emerald-600 text-xs font-semibold text-white hover:bg-emerald-700"
+                  >
+                    Login Page
+                  </Link>
+                  <Link
+                    href="/"
+                    onClick={() => setAccountOpen(false)}
+                    className="inline-flex h-9 flex-1 items-center justify-center rounded-lg border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                  >
+                    3D Intro
+                  </Link>
                 </div>
               </div>
             )}
@@ -370,6 +409,20 @@ export function Navbar() {
             </div>
 
             <nav aria-label="Mobile sections" className="flex flex-col gap-1">
+              <Link
+                href="/"
+                onClick={() => setMobileOpen(false)}
+                className="flex h-11 items-center rounded-xl px-3.5 text-sm font-semibold text-emerald-700 hover:bg-emerald-50"
+              >
+                3D Showcase (/)
+              </Link>
+              <Link
+                href="/login"
+                onClick={() => setMobileOpen(false)}
+                className="flex h-11 items-center rounded-xl px-3.5 text-sm font-semibold text-slate-800 hover:bg-emerald-50 hover:text-emerald-800"
+              >
+                Sign In (/login)
+              </Link>
               {NAV_LINKS.map((link) => (
                 <a
                   key={link.href}

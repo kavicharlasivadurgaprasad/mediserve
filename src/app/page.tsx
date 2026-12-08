@@ -1,27 +1,12 @@
-import { Footer } from "@/components/layout/footer";
-import { Navbar } from "@/components/layout/navbar";
-import { CatalogueShowcase } from "@/components/home/catalogue-showcase";
-import { ClinicalSections } from "@/components/home/clinical-sections";
-import { HeroSection } from "@/components/home/hero-section";
-import { medicineService } from "@/services/medicine.service";
+import { LandingExperience } from "@/components/landing/landing-experience";
 
-export default async function HomePage() {
-  const [categories, medicines] = await Promise.all([
-    medicineService.listCategories(),
-    medicineService.listMedicines(),
-  ]);
-  const faqs = medicineService.getFaqs();
-  const demoStories = medicineService.getDemoStories();
+export default async function HomePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ fallback?: string }>;
+}) {
+  const resolved = await searchParams;
+  const forceFallback = resolved.fallback === "1";
 
-  return (
-    <div className="flex min-h-screen flex-col">
-      <Navbar />
-      <main id="main-content" className="flex-1">
-        <HeroSection />
-        <CatalogueShowcase initialCategories={categories} initialMedicines={medicines} />
-        <ClinicalSections faqs={faqs} demoStories={demoStories} />
-      </main>
-      <Footer />
-    </div>
-  );
+  return <LandingExperience forceFallback={forceFallback} />;
 }

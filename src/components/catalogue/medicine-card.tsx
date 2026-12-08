@@ -1,7 +1,8 @@
 "use client";
 
 import * as React from "react";
-import { Check, Minus, Plus, ShieldAlert, ShoppingBag } from "lucide-react";
+import { motion, useReducedMotion } from "motion/react";
+import { Check, Heart, Minus, Plus, ShieldAlert, ShoppingBag } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -17,14 +18,18 @@ interface MedicineCardProps {
 }
 
 export function MedicineCard({ medicine, className }: MedicineCardProps) {
+  const prefersReduced = useReducedMotion();
   const items = useCartStore((s) => s.items);
+  const wishlistIds = useCartStore((s) => s.wishlistIds);
   const hasHydrated = useCartStore((s) => s.hasHydrated);
   const addItem = useCartStore((s) => s.addItem);
   const updateQuantity = useCartStore((s) => s.updateQuantity);
+  const toggleWishlist = useCartStore((s) => s.toggleWishlist);
 
   const cartEntry = hasHydrated
     ? items.find((item) => item.medicine.id === medicine.id)
     : undefined;
+  const isWishlisted = hasHydrated ? wishlistIds.includes(medicine.id) : false;
   const discount = calculateDiscountPercent(medicine.mrpPaise, medicine.pricePaise);
 
   const handleAdd = () => {
@@ -38,6 +43,11 @@ export function MedicineCard({ medicine, className }: MedicineCardProps) {
     } else {
       toast.error("Cannot add item", { description: result.reason });
     }
+  };
+
+  const handleWishlist = () => {
+    const saved = toggleWishlist(medicine.id);
+    toast(saved ? `Saved ${medicine.name} to wishlist` : `Removed ${medicine.name} from wishlist`);
   };
 
   return (
@@ -57,9 +67,29 @@ export function MedicineCard({ medicine, className }: MedicineCardProps) {
           ) : (
             <Badge variant="otc">OTC Safe</Badge>
           )}
-          <span className="font-mono text-[11px] font-medium text-slate-500">
-            {medicine.nearestExpiryLabel}
-          </span>
+          <div className="flex items-center gap-2">
+            <span className="font-mono text-[11px] font-medium text-slate-500">
+              {medicine.nearestExpiryLabel}
+            </span>
+            <motion.button
+              type="button"
+              whileTap={prefersReduced ? undefined : { scale: 0.85 }}
+              onClick={handleWishlist}
+              aria-label={
+                isWishlisted
+                  ? `Remove ${medicine.name} from wishlist`
+                  : `Save ${medicine.name} to wishlist`
+              }
+              aria-pressed={isWishlisted}
+              className={`inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border transition-colors focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:outline-none ${
+                isWishlisted
+                  ? "border-rose-200 bg-rose-50 text-rose-600"
+                  : "border-slate-200 bg-[#F8FAF9] text-slate-400 hover:border-rose-200 hover:text-rose-500"
+              }`}
+            >
+              <Heart className={`h-3.5 w-3.5 ${isWishlisted ? "fill-rose-500" : ""}`} />
+            </motion.button>
+          </div>
         </div>
 
         <MedicinePackVisual

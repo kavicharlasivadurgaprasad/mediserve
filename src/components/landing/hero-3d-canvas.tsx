@@ -1,0 +1,142 @@
+"use client";
+
+import * as React from "react";
+import { Canvas } from "@react-three/fiber";
+import { MediServe3DRig, type SceneScrollState } from "@/components/landing/mediserve-3d-rig";
+import { WebGLFallbackScene } from "@/components/landing/webgl-fallback";
+import { detectWebGLSupport } from "@/lib/webgl";
+
+class CanvasErrorBoundary extends React.Component<
+  { children: React.ReactNode; fallback: React.ReactNode },
+  { hasError: boolean }
+> {
+  constructor(props: { children: React.ReactNode; fallback: React.ReactNode }) {
+    super(props);
+    this.state = { hasError: false };
+  }
+
+  static getDerivedStateFromError(): { hasError: boolean } {
+    return { hasError: true };
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return this.props.fallback;
+    }
+    return this.props.children;
+  }
+}
+
+export default function Hero3DCanvas({
+  scrollRef,
+  reducedMotion,
+  forceFallback = false,
+}: {
+  scrollRef: React.RefObject<SceneScrollState>;
+  reducedMotion: boolean;
+  forceFallback?: boolean;
+}) {
+  const containerRef = React.useRef<HTMLDivElement>(null);
+  const [webglReady] = React.useState<boolean>(() =>
+    forceFallback ? false : detectWebGLSupport()
+  );
+  const [isMobile, setIsMobile] = React.useState(false);
+  const [isVisible, setIsVisible] = React.useState(true);
+  const [isTabActive, setIsTabActive] = React.useState(true);
+  const [isDragging, setIsDragging] = React.useState(false);
+
+  const dragStartRef = React.useRef<{ x: number; y: number; yaw: number; pitch: number } | null>(
+    null
+  );
+
+  React.useEffect(() => {
+    const checkMobile = () => setIsMobile(window.innerWidth < 768);
+    checkMobile();
+    window.addEventListener("resize", checkMobile);
+
+    const handleVisibility = () => setIsTabActive(document.visibilityState === "visible");
+    document.addEventListener("visibilitychange", handleVisibility);
+
+    let observer: IntersectionObserver | null = null;
+    if (containerRef.current && typeof IntersectionObserver !== "undefined") {
+      observer = new IntersectionObserver(
+        ([entry]) => {
+          if (entry) setIsVisible(entry.isIntersecting);
+        },
+        { threshold: 0.05 }
+      );
+      observer.observe(containerRef.current);
+    }
+
+    return () => {
+      window.removeEventListener("resize", checkMobile);
+      document.removeEventListener("visibilitychange", handleVisibility);
+      observer?.disconnect();
+    };
+  }, []);
+
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    setIsDragging(true);
+    dragStartRef.current = {
+      x: e.clientX,
+      y: e.clientY,
+      yaw: scrollRef.current?.dragYaw ?? 0,
+      pitch: scrollRef.current?.dragPitch ?? 0,
+    };
+  };
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!isDragging || !dragStartRef.current || !scrollRef.current) return;
+    const dx = e.clientX - dragStartRef.current.x;
+    const dy = e.clientY - dragStartRef.current.y;
+    scrollRef.current.dragYaw = dragStartRef.current.yaw + dx * 0.008;
+    scrollRef.current.dragPitch = dragStartRef.current.pitch + dy * 0.004;
+  };
+
+  const handlePointerUp = () => {
+    setIsDragging(false);
+    dragStartRef.current = null;
+  };
+
+  if (webglReady === false) {
+    return (
+      <div ref={containerRef} className="h-full w-full">
+        <WebGLFallbackScene
+          reason={forceFallback ? "Fallback Mode Active" : "WebGL Unavailable — Safe View"}
+        />
+      </div>
+    );
+  }
+
+  const shouldRenderLoop = isVisible && isTabActive && !reducedMotion;
+
+  return (
+    <div
+      ref={containerRef}
+      data-testid="webgl-stage"
+      onPointerDown={handlePointerDown}
+      onPointerMove={handlePointerMove}
+      onPointerUp={handlePointerUp}
+      onPointerLeave={handlePointerUp}
+      style={{ touchAction: "pan-y" }}
+      className={`h-full w-full select-none ${isDragging ? "cursor-grabbing" : "cursor-grab"}`}
+    >
+      {webglReady && (
+        <CanvasErrorBoundary fallback={<WebGLFallbackScene reason="WebGL Safe Fallback" />}>
+          <Canvas
+            dpr={isMobile ? [1, 1.25] : [1, 1.5]}
+            frameloop={shouldRenderLoop ? "always" : "demand"}
+            camera={{ position: [-0.65, 0.35, 5.8], fov: 40, near: 0.1, far: 40 }}
+            gl={{ antialias: true, powerPreference: "high-performance", alpha: false }}
+          >
+            <MediServe3DRig
+              scrollRef={scrollRef}
+              isMobile={isMobile}
+              reducedMotion={reducedMotion}
+            />
+          </Canvas>
+        </CanvasErrorBoundary>
+      )}
+    </div>
+  );
+}

@@ -1,16 +1,16 @@
 # MediServe — Healthcare at Your Doorstep
 
-Production-inspired academic full-stack medicine delivery platform designed with a clinical minimalist aesthetic, strict server-side prescription gating, and an AWS + Docker + Terraform engineering roadmap.
+Production-inspired academic full-stack medicine delivery platform designed with an interactive 3D public showcase (`/`), animated authentication (`/login`, `/register`), light emerald clinical marketplace (`/shop`), strict server-side prescription gating, and an AWS + Docker + Terraform engineering roadmap.
 
-> **Current Phase:** **Milestone 0 (Frontend-First Foundation & Animated Homepage)**  
-> **Data & Payment Notice:** All product data, delivery slots, and cart interactions in this preview use synthetic mock data. No real PHI, real prescriptions, or live payments are used.
+> **Current Phase:** **Frontend-First Milestone 0 / 0.5 (3D Showcase, Auth & Demo Marketplace)**  
+> **Data & Payment Notice:** All product data, demo navigation, and cart interactions use synthetic mock data. No real PHI, production authentication, or live payments are active.
 
 ---
 
 ## Architecture & Standards
 
 - [PROJECT_PLAN.md](./PROJECT_PLAN.md) — System architecture, PostgreSQL/Prisma schema, API contracts, frontend-first milestone roadmap, and AWS/Terraform blueprint
-- [DESIGN_SYSTEM.md](./DESIGN_SYSTEM.md) — Color palette, typography (`Plus Jakarta Sans`, `Manrope`, `JetBrains Mono`), motion tokens, and component specification
+- [DESIGN_SYSTEM.md](./DESIGN_SYSTEM.md) — Three-theme color system (Midnight 3D Showcase, Split-Screen Glass Auth, Light Emerald Marketplace), typography, motion tokens, and component specification
 - [AGENTS.md](./AGENTS.md) — Security invariants, code quality conventions, and DevOps guardrails
 
 ---
@@ -41,7 +41,12 @@ npm ci
 npm run dev
 ```
 
-Visit [http://localhost:3000](http://localhost:3000) for the storefront and [http://localhost:3000/api/health](http://localhost:3000/api/health) for the health probe.
+Routes active in this phase:
+
+- `/` — Interactive Three.js / React Three Fiber 3D brand showcase & GSAP ScrollTrigger storytelling
+- `/login` & `/register` — Animated split-screen authentication UI with Zod validation & demo marketplace entry
+- `/shop` — Light emerald clinical medicine marketplace with search suggestions, categories, wishlist & Cart Drawer
+- `/api/health` — Non-sensitive health endpoint
 
 ---
 
@@ -52,6 +57,6 @@ npm run lint          # ESLint checks
 npm run format:check  # Prettier formatting check
 npm run typecheck     # TypeScript strict mode check
 npm run test          # Vitest unit tests
-npm run test:e2e      # Playwright smoke & responsive browser tests
-npm run build         # Production Next.js standalone build
+npm run test:e2e      # Playwright WebGL, scroll, auth, shop & responsive browser tests
+npm run build         # Production Next.js build
 ```

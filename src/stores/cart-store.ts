@@ -7,6 +7,7 @@ import type { CartItem, Medicine } from "@/types";
 
 interface CartState {
   items: CartItem[];
+  wishlistIds: string[];
   isDrawerOpen: boolean;
   selectedLocationId: string;
   selectedCategorySlug: string;
@@ -15,6 +16,7 @@ interface CartState {
   setDrawerOpen: (open: boolean) => void;
   setSelectedLocation: (locationId: string) => void;
   setSelectedCategory: (slug: string) => void;
+  toggleWishlist: (medicineId: string) => boolean;
   addItem: (medicine: Medicine, qty?: number) => { added: boolean; reason?: string };
   updateQuantity: (medicineId: string, quantity: number) => void;
   removeItem: (medicineId: string) => void;
@@ -27,6 +29,7 @@ export const useCartStore = create<CartState>()(
   persist(
     (set, get) => ({
       items: [],
+      wishlistIds: [],
       isDrawerOpen: false,
       selectedLocationId: defaultLocationId,
       selectedCategorySlug: "all",
@@ -36,6 +39,16 @@ export const useCartStore = create<CartState>()(
       setDrawerOpen: (open) => set({ isDrawerOpen: open }),
       setSelectedLocation: (locationId) => set({ selectedLocationId: locationId }),
       setSelectedCategory: (slug) => set({ selectedCategorySlug: slug }),
+
+      toggleWishlist: (medicineId) => {
+        const exists = get().wishlistIds.includes(medicineId);
+        set({
+          wishlistIds: exists
+            ? get().wishlistIds.filter((id) => id !== medicineId)
+            : [...get().wishlistIds, medicineId],
+        });
+        return !exists;
+      },
 
       addItem: (medicine, qty = 1) => {
         if (!medicine.inStock || medicine.availableUnits <= 0) {
@@ -97,6 +110,7 @@ export const useCartStore = create<CartState>()(
       name: "mediserve-demo-cart-v1",
       partialize: (state) => ({
         items: state.items,
+        wishlistIds: state.wishlistIds,
         selectedLocationId: state.selectedLocationId,
       }),
       onRehydrateStorage: () => (state) => {

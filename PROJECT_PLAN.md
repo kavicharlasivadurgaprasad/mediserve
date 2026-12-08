@@ -234,13 +234,15 @@ medserve/
 
 ### Phase A — Frontend Experience & Visual Approval (Mock Service Layer)
 
-#### Milestone 0: Frontend Foundation, CI & Animated Homepage (Current Scope)
+#### Milestone 0 / 0.5: 3D Public Experience, Auth Pages & Marketplace Split (Current Scope)
 
 - **Deliverables:**
-  - Git repository, `.nvmrc` (`24`), `npm` (`package-lock.json`), Next.js App Router + TypeScript strict mode + Tailwind CSS + shadcn/ui + Motion for React + Lucide React + Zustand + Zod env validation (`src/lib/env.ts`).
-  - ESLint, Prettier, Vitest, Playwright smoke/responsive tests, `.gitignore`, `.env.example`, `/api/health` (no secret leakage), `.github/workflows/ci.yml`, `README.md`.
-  - Global design system tokens, synthetic data + modular mock service layer (`src/services/`), Zustand cart/location store, custom healthcare imagery/illustrations, responsive navigation (`Navbar` + location selector + search suggestions + account + `CartDrawer`), multi-column `Footer`, and complete interactive **Homepage** (`/`).
-- **Acceptance Criteria:** `npm run lint`, `npm run format:check`, `npm run typecheck`, `npm run test`, Playwright smoke + responsive viewport checks (`1920`, `1440`, `1024`, `768`, `390`), `npm run build`, `/api/health` (`200 OK`), clean `git status`. **Pause for visual approval.**
+  - Git repository & checkpoint, `.nvmrc` (`24`), `npm` (`package-lock.json`), Next.js App Router + TypeScript strict mode + Tailwind CSS + shadcn/ui + Three.js / React Three Fiber / `@react-three/drei` + GSAP / `@gsap/react` + Motion for React + Lucide React + Zustand + Zod env validation.
+  - ESLint, Prettier, Vitest, Playwright WebGL/scroll/responsive tests, `.gitignore`, `.env.example`, `/api/health`, `.github/workflows/ci.yml`, `README.md`.
+  - **`/` (Public 3D Showcase):** Dynamic client-only React Three Fiber Canvas (`Hero3DCanvas`), procedural branded MediServe medicine bottle with CanvasTexture label, floating two-tone capsules, orbital rings, pointer parallax, drag rotation, GSAP intro timeline (`Healthcare. Reimagined.`) with Skip Intro / Login, GSAP ScrollTrigger camera & 3D storytelling choreography, WebGL fallback, reduced-motion support, and resource disposal.
+  - **`/login` & `/register`:** Split-screen animated auth pages with glass styling, staggered Motion inputs, password visibility toggles, Zod frontend validation, and explicitly labeled demo entry to `/shop`.
+  - **`/shop`:** Preserved & enhanced light emerald clinical marketplace with search suggestions, categories, product cards, animated wishlist toggle, skeleton states, Cart Drawer, and mobile navigation.
+- **Acceptance Criteria:** `npm run lint`, `npm run format:check`, `npm run typecheck`, `npm run test`, Playwright browser verification (`1440`, `1024`, `768`, `390` + WebGL Canvas, bottle rotation, drag, scroll camera motion, reduced-motion, WebGL fallback, `/login`, `/register`, `/shop`), `npm run build`, `/api/health` (`200 OK`). **Pause for visual approval.**
 
 #### Milestone 1 (Frontend): Customer Storefront & Order Flow Views
 

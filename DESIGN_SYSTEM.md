@@ -15,9 +15,27 @@
 
 ---
 
-## 2. Color System & Semantic Tokens
+## 2. Three-Theme Architecture & Color System
 
-### Brand & Surface Palette
+MediServe intentionally separates its visual atmosphere across its three core user journeys:
+
+### Theme A: Public 3D Brand Showcase (`/`) — Midnight Clinical Immersion
+
+Inspired by Apple product showcases and luxury pharmaceutical hardware:
+
+- **Canvas:** Deep midnight green (`#031410` -> `#051B16`)
+- **Surfaces:** Translucent smoked emerald glass (`rgba(6, 33, 26, 0.62)`, `backdrop-blur-xl`, `border: 1px solid rgba(110, 231, 183, 0.16)`)
+- **Lighting & Accents:** Mint bioluminescent rim highlights (`#6EE7B7`, `#A7F3D0`), dark emerald (`#064E3B`), brushed silver (`#CBD5E1`)
+- **Typography:** Soft clinical white (`#F8FAFC`) and muted sage-silver (`#94A3B8`)
+
+### Theme B: Authentication Pages (`/login`, `/register`) — Split-Screen Clinical Glass
+
+- **Left Stage:** Midnight green editorial showcase with subtle animated medical emblem/orbital accents
+- **Right Form Surface:** Elevated crisp glass/surface card with smooth staggered field focus states, password visibility toggles, and clearly labeled academic demo entry to `/shop`
+
+### Theme C: Post-Login Marketplace (`/shop` & Portals) — Light Emerald Clinical Clarity
+
+### Brand & Surface Palette (Theme C)
 
 | Token              | Hex       | Tailwind Role           | Usage                                                           |
 | :----------------- | :-------- | :---------------------- | :-------------------------------------------------------------- |
@@ -113,19 +131,18 @@ To achieve startup-grade polish without visual bloat, third-party UI kits are ma
 
 ## 7. Complete Page & Route Inventory
 
-### Public & Customer Storefront
+### Public, Auth & Customer Storefront
 
-1. **`/` — Homepage:** Animated clinical hero, quick search bar, Care Categories `BentoGrid`, Featured OTC & Essential Medicines carousel/grid, "How Prescription Verification Works" 3-step visual, Trust & Compliance footer.
-2. **`/medicines` — Medicine Catalogue:** Real-time debounced search, category chips, form-factor filter (`Tablet`, `Syrup`, `Inhaler`, etc.), `Rx` vs `OTC` toggle, price range & in-stock filter, sort selector, responsive product grid with skeleton loading, empty states, and retryable error states.
-3. **`/medicines/[slug]` — Medicine Detail:** High-res synthetic form-factor visual, generic name & strength, `Rx Required` clinical callout, live stock & nearest batch expiry indicator, dosage/side-effects/storage accordion, Add to Cart + Wishlist toggle, related alternatives.
-4. **`/how-it-works` — Clinical Safety & Delivery Guide:** Interactive walkthrough of prescription upload, pharmacist approval prior to payment, FEFO batch picking, and PIN-verified delivery.
-5. **`/login` & `/register` — Authentication:** Clean split clinical auth layout with inline Zod errors, password visibility toggle, and clear academic demo role hints (non-production).
-6. **`/cart` — Shopping Cart:** Itemized list, quantity steppers with live stock caps, Rx-required summary banner (notifying user that pharmacist approval is required prior to payment), subtotal & delivery fee breakdown, and clean empty-cart state.
-7. **`/wishlist` — Saved Medicines:** Grid of wishlisted items with one-click Move to Cart, live stock badges, and empty state.
-8. **`/prescriptions` — My Prescriptions:** Drag-and-drop PDF/JPG/PNG prescription uploader (`5 MB` limit), status tabs (`Pending`, `Approved`, `Rejected`), secure preview modal, pharmacist review notes, and explicit rejection alerts.
-9. **`/checkout` — Guided Checkout (Pre-Payment Rx Gate):** Step 1: Delivery Address selector / inline new address form; Step 2: Prescription attachment & verification gate (mandatory for `Rx` carts — allows selecting an `APPROVED`, unexpired prescription to proceed to payment, or submitting a `PENDING` prescription into `AWAITING_PRESCRIPTION_APPROVAL` while blocking payment; `REJECTED` prescriptions are explicitly blocked); Step 3: Server-revalidated Order Summary & Razorpay Test Mode checkout trigger.
-10. **`/orders` & `/orders/[id]` — Order History & Live Tracking:** Animated clinical timeline (`Rx Review` -> `Ready for Payment` -> `Confirmed` -> `Packing` -> `Out for Delivery` -> `Delivered`), itemized batch summary, "Pay Now" action once Pharmacist approves `AWAITING_PRESCRIPTION_APPROVAL` orders, 4-digit Delivery Confirmation PIN display, Cancel button (pre-packing), Invoice summary view.
-11. **`/profile` — Customer Account:** Profile info & saved delivery addresses CRUD.
+1. **`/` — Cinematic 3D Landing Page (Theme A):** Full-viewport interactive React Three Fiber WebGL scene (branded MediServe bottle, two-tone floating capsules, orbital platform, pointer parallax, drag rotation), GSAP cinematic intro (`Healthcare. Reimagined.`) with instant Login / Skip Intro controls, GSAP ScrollTrigger camera & composition storytelling across discovery, Rx verification, ordering, and delivery, plus WebGL fallback and reduced-motion mode.
+2. **`/login` & `/register` — Animated Authentication (Theme B):** Cinematic split-screen layout with glass-inspired form controls, staggered Motion inputs, password visibility toggle, inline Zod validation, and an explicitly labeled Demo Marketplace preview entry to `/shop`.
+3. **`/shop` — Post-Login Medicine Marketplace (Theme C):** Light emerald clinical storefront preserving search suggestions, therapeutic categories, interactive product cards with hover micro-interactions, animated wishlist controls, skeleton loading states, Cart Drawer, mobile navigation, and FAQ (no heavy WebGL scenes inside `/shop`).
+4. **`/medicines` & `/medicines/[slug]` — Extended Catalogue & Detail (M1-FE):** Real-time debounced search, category chips, form-factor filter (`Tablet`, `Syrup`, `Inhaler`, etc.), `Rx` vs `OTC` toggle, live stock & nearest batch expiry indicator, dosage/side-effects accordion.
+5. **`/cart` — Shopping Cart:** Itemized list, quantity steppers with live stock caps, Rx-required summary banner (notifying user that pharmacist approval is required prior to payment), subtotal & delivery fee breakdown, and clean empty-cart state.
+6. **`/wishlist` — Saved Medicines:** Grid of wishlisted items with one-click Move to Cart, live stock badges, and empty state.
+7. **`/prescriptions` — My Prescriptions:** Drag-and-drop PDF/JPG/PNG prescription uploader (`5 MB` limit), status tabs (`Pending`, `Approved`, `Rejected`), secure preview modal, pharmacist review notes, and explicit rejection alerts.
+8. **`/checkout` — Guided Checkout (Pre-Payment Rx Gate):** Step 1: Delivery Address selector / inline new address form; Step 2: Prescription attachment & verification gate (mandatory for `Rx` carts — allows selecting an `APPROVED`, unexpired prescription to proceed to payment, or submitting a `PENDING` prescription into `AWAITING_PRESCRIPTION_APPROVAL` while blocking payment; `REJECTED` prescriptions are explicitly blocked); Step 3: Server-revalidated Order Summary & Razorpay Test Mode checkout trigger.
+9. **`/orders` & `/orders/[id]` — Order History & Live Tracking:** Animated clinical timeline (`Rx Review` -> `Ready for Payment` -> `Confirmed` -> `Packing` -> `Out for Delivery` -> `Delivered`), itemized batch summary, "Pay Now" action once Pharmacist approves `AWAITING_PRESCRIPTION_APPROVAL` orders, 4-digit Delivery Confirmation PIN display, Cancel button (pre-packing), Invoice summary view.
+10. **`/profile` — Customer Account:** Profile info & saved delivery addresses CRUD.
 
 ### Pharmacist Portal (`/pharmacist`)
 
