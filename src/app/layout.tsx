@@ -74,7 +74,7 @@ const jetbrainsMono = localFont({
 export const metadata: Metadata = {
   title: "MediServe — Healthcare at Your Doorstep",
   description:
-    "Clinical medicine delivery platform featuring pharmacist-verified prescription gating, FEFO batch tracking, and doorstep care.",
+    "MediServe is a modern medicine delivery platform helping patients access everyday healthcare essentials, upload prescriptions for pharmacist review, and track doorstep delivery.",
 };
 
 export default function RootLayout({

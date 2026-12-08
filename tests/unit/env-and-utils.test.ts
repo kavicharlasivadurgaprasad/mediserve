@@ -76,7 +76,7 @@ describe("Concept D 6-scene story registry & 5-scene camera controller", () => {
 
     const k0 = evaluateCameraKeyframes(0, false);
     const k100 = evaluateCameraKeyframes(1, false);
-    expect(k0.position[2]).toBeLessThan(k100.position[2]);
+    expect(k0.position[2]).toBeGreaterThan(k100.position[2]);
     const kMob = evaluateCameraKeyframes(0.5, true);
     expect(kMob.position[0]).toBeGreaterThanOrEqual(0);
   });

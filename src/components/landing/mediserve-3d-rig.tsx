@@ -3,9 +3,9 @@
 import * as React from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
-import { HealthcareRevealProducts } from "@/components/landing/healthcare-reveal-products";
 import { evaluateCameraKeyframes, smoothstep01 } from "@/components/landing/story-config";
 import {
+  createAtmosphericSapphireGlowTexture,
   createBrushedTitaniumRoughnessMap,
   createClinicalFloorGridTexture,
   createCrystalParticleGlowTexture,
@@ -25,7 +25,7 @@ interface ParticleSeed {
   homePos: THREE.Vector3;
   streamPos: THREE.Vector3;
   crossPos: THREE.Vector3;
-  dissolvePos: THREE.Vector3;
+  gatewayPos: THREE.Vector3;
   phase: number;
   scale: number;
   colorHex: string;
@@ -98,7 +98,7 @@ function buildCrystalSeeds(
   facets: ParticleSeed[];
   glowPositions: Float32Array;
   glowColors: Float32Array;
-  glowTargets: { home: number[]; stream: number[]; cross: number[]; dissolve: number[] };
+  glowTargets: { home: number[]; stream: number[]; cross: number[]; gateway: number[] };
 } {
   const palette = ["#38BDF8", "#7DD3FC", "#2563EB", "#E0F2FE", "#F8FAFC"];
   const facets: ParticleSeed[] = [];
@@ -147,18 +147,39 @@ function buildCrystalSeeds(
       );
     }
 
-    // 4. Dissolved subtle Pearl White ambient shimmer (Scene 05)
-    const dissolvePos = new THREE.Vector3(
-      Math.cos(phi) * (1.8 + (i % 6) * 0.35),
-      0.4 + Math.sin(phi * 1.7) * 1.25,
-      -0.8 + ((i % 5) - 2) * 0.45
-    );
+    // 4. Dual Concentric 3D Sapphire Gateway Rings + soft orbital accents (Scene 05)
+    let gatewayPos: THREE.Vector3;
+    const outerLimit = Math.floor(count * 0.66);
+    const innerLimit = Math.floor(count * 0.9);
+    if (i < outerLimit) {
+      const ang = (i / Math.max(1, outerLimit)) * Math.PI * 2;
+      const r = 1.44 + (((i * 19) % 10) - 5) * 0.012;
+      gatewayPos = new THREE.Vector3(
+        Math.cos(ang) * r,
+        Math.sin(ang) * r,
+        Math.sin(ang * 2) * 0.08
+      );
+    } else if (i < innerLimit) {
+      const j = i - outerLimit;
+      const ang = (j / Math.max(1, innerLimit - outerLimit)) * Math.PI * 2;
+      const r = 1.04 + (((i * 13) % 8) - 4) * 0.01;
+      gatewayPos = new THREE.Vector3(
+        Math.cos(ang) * r,
+        Math.sin(ang) * r,
+        -0.06 + Math.cos(ang * 3) * 0.05
+      );
+    } else {
+      const k = i - innerLimit;
+      const ang = (k / Math.max(1, count - innerLimit)) * Math.PI * 2 + 0.4;
+      const r = 1.78 + (k % 3) * 0.14;
+      gatewayPos = new THREE.Vector3(Math.cos(ang) * r, Math.sin(ang) * r, -0.35);
+    }
 
     facets.push({
       homePos,
       streamPos,
       crossPos,
-      dissolvePos,
+      gatewayPos,
       phase: i * 0.41,
       scale: 0.017 + ((i * 23) % 100) / 3400, // Small varied crystal shards (0.017..0.046)
       colorHex: palette[i % palette.length]!,
@@ -171,7 +192,7 @@ function buildCrystalSeeds(
   const homeArr: number[] = [];
   const streamArr: number[] = [];
   const crossArr: number[] = [];
-  const dissolveArr: number[] = [];
+  const gatewayArr: number[] = [];
   const col = new THREE.Color();
 
   for (let i = 0; i < glowCount; i++) {
@@ -208,12 +229,32 @@ function buildCrystalSeeds(
       );
     }
 
-    // Wide gentle dissolve for Scene 05
-    dissolveArr.push(
-      Math.cos(phi) * (2.1 + (i % 5) * 0.4),
-      0.35 + Math.sin(phi * 1.4) * 1.4,
-      -1.1 + ((i % 7) - 3) * 0.35
-    );
+    // Curved reorganization into Concentric Sapphire Gateway rings (Scene 05)
+    const gOuter = Math.floor(glowCount * 0.65);
+    const gInner = Math.floor(glowCount * 0.9);
+    if (i < gOuter) {
+      const ang = (i / Math.max(1, gOuter)) * Math.PI * 2;
+      const jitter = (((i * 23) % 20) - 10) * 0.008;
+      gatewayArr.push(
+        Math.cos(ang) * (1.44 + jitter),
+        Math.sin(ang) * (1.44 + jitter),
+        Math.sin(ang * 2) * 0.09
+      );
+    } else if (i < gInner) {
+      const j = i - gOuter;
+      const ang = (j / Math.max(1, gInner - gOuter)) * Math.PI * 2;
+      const jitter = (((i * 19) % 16) - 8) * 0.007;
+      gatewayArr.push(
+        Math.cos(ang) * (1.04 + jitter),
+        Math.sin(ang) * (1.04 + jitter),
+        -0.05 + Math.cos(ang * 2) * 0.06
+      );
+    } else {
+      const k = i - gInner;
+      const ang = (k / Math.max(1, glowCount - gInner)) * Math.PI * 2 + 0.25;
+      const r = 1.75 + (k % 4) * 0.16;
+      gatewayArr.push(Math.cos(ang) * r, Math.sin(ang) * r, -0.45);
+    }
 
     col.set(palette[i % palette.length]!);
     glowColors[i * 3] = col.r;
@@ -228,7 +269,7 @@ function buildCrystalSeeds(
     facets,
     glowPositions,
     glowColors,
-    glowTargets: { home: homeArr, stream: streamArr, cross: crossArr, dissolve: dissolveArr },
+    glowTargets: { home: homeArr, stream: streamArr, cross: crossArr, gateway: gatewayArr },
   };
 }
 
@@ -256,7 +297,11 @@ export function SapphireCapsuleRig({
   const collarGlowMatRef = React.useRef<THREE.MeshStandardMaterial>(null);
   const platformRef = React.useRef<THREE.Group>(null);
   const floorGridRef = React.useRef<THREE.Mesh>(null);
-  const productsGroupRef = React.useRef<THREE.Group>(null);
+  const heroGlowRef = React.useRef<THREE.Mesh>(null);
+  const gatewayGroupRef = React.useRef<THREE.Group>(null);
+  const gatewayOuterMatRef = React.useRef<THREE.MeshPhysicalMaterial>(null);
+  const gatewayInnerMatRef = React.useRef<THREE.MeshPhysicalMaterial>(null);
+  const gatewayAuraRef = React.useRef<THREE.Mesh>(null);
 
   const particlesGroupRef = React.useRef<THREE.Group>(null);
   const facetsRef = React.useRef<THREE.InstancedMesh>(null);
@@ -286,6 +331,7 @@ export function SapphireCapsuleRig({
     shadowTexture,
     glowTexture,
     gridTexture,
+    sapphireAuraTexture,
   } = React.useMemo(() => {
     return {
       titaniumGeo: createTitaniumHalfGeometry(radialSegments),
@@ -295,6 +341,7 @@ export function SapphireCapsuleRig({
       shadowTexture: createSoftContactShadowTexture(),
       glowTexture: createCrystalParticleGlowTexture(),
       gridTexture: createClinicalFloorGridTexture(),
+      sapphireAuraTexture: createAtmosphericSapphireGlowTexture(),
     };
   }, [radialSegments]);
 
@@ -308,6 +355,7 @@ export function SapphireCapsuleRig({
       shadowTexture.dispose();
       glowTexture.dispose();
       gridTexture.dispose();
+      sapphireAuraTexture.dispose();
     };
   }, [
     envRT,
@@ -318,6 +366,7 @@ export function SapphireCapsuleRig({
     shadowTexture,
     glowTexture,
     gridTexture,
+    sapphireAuraTexture,
   ]);
 
   const particleData = React.useMemo(
@@ -340,7 +389,7 @@ export function SapphireCapsuleRig({
   const vecRef = React.useRef<THREE.Vector3 | null>(null);
   const darkCol = React.useMemo(() => new THREE.Color("#060B16"), []);
   const navyCol = React.useMemo(() => new THREE.Color("#0E1D36"), []);
-  const pearlCol = React.useMemo(() => new THREE.Color("#F8FAFC"), []);
+  const sapphireMistCol = React.useMemo(() => new THREE.Color("#D6E9F8"), []);
 
   useFrame((state, delta) => {
     const targetP = THREE.MathUtils.clamp(scrollRef.current?.progress ?? 0, 0, 1);
@@ -353,24 +402,42 @@ export function SapphireCapsuleRig({
     const p = dampedProgressRef.current;
 
     // -------------------------------------------------------------------------
-    // 1. Environment Color & Studio Lighting Progression (Midnight Navy -> Pearl White)
+    // 1. Environment Color & Studio Lighting Progression
+    // (0.00-0.78 dark sapphire preserved; 0.78-1.00 smooth transition to Ice-Sapphire Mist)
     // -------------------------------------------------------------------------
-    const revealBgT = smoothstep01(p, 0.78, 0.92);
+    const gatewayBgT = smoothstep01(p, 0.78, 0.96);
     if (p < 0.78) {
       const midNavy = smoothstep01(p, 0.15, 0.65);
       bgColorRef.current.lerpColors(darkCol, navyCol, midNavy * 0.75);
     } else {
-      bgColorRef.current.lerpColors(navyCol, pearlCol, revealBgT);
+      bgColorRef.current.lerpColors(navyCol, sapphireMistCol, gatewayBgT);
     }
     if (sceneBgRef.current) sceneBgRef.current.copy(bgColorRef.current);
     if (fogRef.current) fogRef.current.color.copy(bgColorRef.current);
 
-    // Brighten studio ambient fill cleanly when transitioning into Pearl White showcase
+    // Gentle opening silver rim lift in Scene 01 (0.00-0.15) & calm mist lift in Scene 05
+    const scene1T = 1 - smoothstep01(p, 0.05, 0.18);
     if (ambientLightRef.current) {
-      ambientLightRef.current.intensity = THREE.MathUtils.lerp(0.42, 1.05, revealBgT);
+      ambientLightRef.current.intensity = THREE.MathUtils.lerp(
+        0.42 + scene1T * 0.16,
+        0.92,
+        gatewayBgT
+      );
     }
     if (hemiLightRef.current) {
-      hemiLightRef.current.intensity = THREE.MathUtils.lerp(0.65, 1.15, revealBgT);
+      hemiLightRef.current.intensity = THREE.MathUtils.lerp(
+        0.65 + scene1T * 0.22,
+        1.05,
+        gatewayBgT
+      );
+    }
+
+    // Restrained atmospheric sapphire halo behind Scene 01 capsule
+    if (heroGlowRef.current) {
+      const glowVis = 1 - smoothstep01(p, 0.08, 0.22);
+      heroGlowRef.current.visible = glowVis > 0.01;
+      const mat = heroGlowRef.current.material as THREE.MeshBasicMaterial;
+      mat.opacity = 0.85 * glowVis;
     }
 
     // Scene 01 Light Sweep across Titanium & Sapphire Surface (0.00 -> 0.15)
@@ -380,11 +447,11 @@ export function SapphireCapsuleRig({
       sweepLightRef.current.position.y = THREE.MathUtils.lerp(-0.4, 1.8, sweepT);
       sweepLightRef.current.intensity =
         p < 0.22
-          ? 2.4 + Math.sin(sweepT * Math.PI) * 3.0
-          : THREE.MathUtils.lerp(2.4, 0.8, revealBgT);
+          ? 2.8 + Math.sin(sweepT * Math.PI) * 3.0
+          : THREE.MathUtils.lerp(2.4, 1.2, gatewayBgT);
     }
     if (spotLightRef.current) {
-      spotLightRef.current.intensity = THREE.MathUtils.lerp(3.2, 2.4, revealBgT);
+      spotLightRef.current.intensity = THREE.MathUtils.lerp(3.2 + scene1T * 0.6, 2.5, gatewayBgT);
     }
 
     // -------------------------------------------------------------------------
@@ -420,8 +487,8 @@ export function SapphireCapsuleRig({
     const exitT = smoothstep01(p, 0.58, 0.69);
     const dragFade = 1 - smoothstep01(p, 0.18, 0.42);
 
-    // Pose angle: Sleek oblique -> upright levitation tilt -> horizontal/diagonal exploded view
-    const tiltScene1 = THREE.MathUtils.lerp(-1.32, -0.32, emergenceTilt);
+    // Pose angle: Diagonal Scene 01 (-0.58 -> -0.32), then preserved middle poses
+    const tiltScene1 = THREE.MathUtils.lerp(-0.58, -0.32, emergenceTilt);
     const tiltScene2 = THREE.MathUtils.lerp(tiltScene1, -0.26, levitateT);
     const tiltScene3 = THREE.MathUtils.lerp(tiltScene2, -0.98, transformT);
 
@@ -497,8 +564,10 @@ export function SapphireCapsuleRig({
     }
 
     const streamT = smoothstep01(p, 0.36, 0.56);
-    const crossT = smoothstep01(p, 0.58, 0.74);
-    const dissolveT = smoothstep01(p, 0.78, 0.94);
+    const crossT = smoothstep01(p, 0.58, 0.72);
+    // Hold cross briefly (0.72-0.78), then sweep particles outward along curved arcs (0.78-0.94)
+    const gatewayT = smoothstep01(p, 0.78, 0.94);
+    const arcSwirl = Math.sin(gatewayT * Math.PI) * 0.65;
 
     // Update Instanced Octahedral Crystal Facets
     const facetsMesh = facetsRef.current;
@@ -508,11 +577,17 @@ export function SapphireCapsuleRig({
       const dummy = dummyRef.current;
       const vec = vecRef.current;
 
-      const facetAlphaScale = 1 - dissolveT * 0.55;
       for (let i = 0; i < particleData.facets.length; i++) {
         const s = particleData.facets[i]!;
-        if (dissolveT > 0.001) {
-          vec.lerpVectors(s.crossPos, s.dissolvePos, dissolveT);
+        if (gatewayT > 0.001) {
+          vec.lerpVectors(s.crossPos, s.gatewayPos, gatewayT);
+          // Coordinated curved spiral sweep outward from Healthcare Cross into Gateway rings
+          const cA = Math.cos(arcSwirl);
+          const sA = Math.sin(arcSwirl);
+          const rx = vec.x * cA - vec.y * sA;
+          const ry = vec.x * sA + vec.y * cA;
+          vec.x = rx;
+          vec.y = ry;
         } else if (crossT > 0.001) {
           vec.lerpVectors(s.streamPos, s.crossPos, crossT);
         } else {
@@ -521,19 +596,23 @@ export function SapphireCapsuleRig({
 
         dummy.position.copy(vec);
         dummy.rotation.set(s.phase + p * 3.0, s.phase * 0.7 + p * 2.2, 0);
-        dummy.scale.setScalar(s.scale * (0.9 + streamT * 0.25 + crossT * 0.15) * facetAlphaScale);
+        dummy.scale.setScalar(
+          s.scale * (0.9 + streamT * 0.25 + crossT * 0.15) * (1 - gatewayT * 0.18)
+        );
         dummy.updateMatrix();
         facetsMesh.setMatrixAt(i, dummy.matrix);
       }
       facetsMesh.instanceMatrix.needsUpdate = true;
     }
 
-    // Update Luminous Starlight Point Cloud (Healthcare Cross glow)
+    // Update Luminous Starlight Point Cloud (Cross glow -> Sapphire Gateway particles)
     const glowPts = glowPointsRef.current;
     if (glowPts) {
       const posAttr = glowPts.geometry.getAttribute("position") as THREE.BufferAttribute;
       const arr = posAttr.array as Float32Array;
-      const { home, stream, cross, dissolve } = particleData.glowTargets;
+      const { home, stream, cross, gateway } = particleData.glowTargets;
+      const cA = Math.cos(arcSwirl);
+      const sA = Math.sin(arcSwirl);
 
       for (let i = 0; i < glowCount; i++) {
         const i3 = i * 3;
@@ -541,10 +620,12 @@ export function SapphireCapsuleRig({
         let y: number;
         let z: number;
 
-        if (dissolveT > 0.001) {
-          x = THREE.MathUtils.lerp(cross[i3]!, dissolve[i3]!, dissolveT);
-          y = THREE.MathUtils.lerp(cross[i3 + 1]!, dissolve[i3 + 1]!, dissolveT);
-          z = THREE.MathUtils.lerp(cross[i3 + 2]!, dissolve[i3 + 2]!, dissolveT);
+        if (gatewayT > 0.001) {
+          const lx = THREE.MathUtils.lerp(cross[i3]!, gateway[i3]!, gatewayT);
+          const ly = THREE.MathUtils.lerp(cross[i3 + 1]!, gateway[i3 + 1]!, gatewayT);
+          x = lx * cA - ly * sA;
+          y = lx * sA + ly * cA;
+          z = THREE.MathUtils.lerp(cross[i3 + 2]!, gateway[i3 + 2]!, gatewayT);
         } else if (crossT > 0.001) {
           x = THREE.MathUtils.lerp(stream[i3]!, cross[i3]!, crossT);
           y = THREE.MathUtils.lerp(stream[i3 + 1]!, cross[i3 + 1]!, crossT);
@@ -562,20 +643,29 @@ export function SapphireCapsuleRig({
       posAttr.needsUpdate = true;
 
       const ptsMat = glowPts.material as THREE.PointsMaterial;
-      ptsMat.size = THREE.MathUtils.lerp(0.11, 0.16, crossT) * (1 - dissolveT * 0.45);
-      ptsMat.opacity = THREE.MathUtils.lerp(0.65, 0.95, crossT) * (1 - dissolveT * 0.72);
+      ptsMat.size = THREE.MathUtils.lerp(0.11, 0.16, crossT) * (1 - gatewayT * 0.18);
+      ptsMat.opacity = THREE.MathUtils.lerp(0.65, 0.95, crossT) * (1 - gatewayT * 0.28);
     }
 
     // -------------------------------------------------------------------------
-    // 6. Scene 05: Healthcare Reveal Studio Products (0.80 - 1.00)
+    // 6. Scene 05: Sapphire Gateway Concentric 3D Rings & Inner Aura (0.80 - 1.00)
     // -------------------------------------------------------------------------
-    const products = productsGroupRef.current;
-    if (products) {
-      const prodT = smoothstep01(p, 0.8, 0.94);
-      products.visible = prodT > 0.01;
-      products.position.y = THREE.MathUtils.lerp(-1.95, 0.04, prodT);
-      products.scale.setScalar(Math.max(0.001, THREE.MathUtils.lerp(0.65, 1.0, prodT)));
-      products.rotation.y = THREE.MathUtils.lerp(-0.32, 0.02, prodT);
+    const gwGroup = gatewayGroupRef.current;
+    if (gwGroup) {
+      const gwIn = smoothstep01(p, 0.82, 0.96);
+      gwGroup.visible = gwIn > 0.01;
+      gwGroup.scale.setScalar(THREE.MathUtils.lerp(0.72, 1.0, gwIn));
+      gwGroup.rotation.y = THREE.MathUtils.lerp(-0.28, 0.08, gwIn);
+      if (gatewayOuterMatRef.current) {
+        gatewayOuterMatRef.current.opacity = gwIn * 0.95;
+      }
+      if (gatewayInnerMatRef.current) {
+        gatewayInnerMatRef.current.opacity = gwIn * 0.88;
+      }
+      if (gatewayAuraRef.current) {
+        const auraMat = gatewayAuraRef.current.material as THREE.MeshBasicMaterial;
+        auraMat.opacity = gwIn * 0.72;
+      }
     }
   });
 
@@ -605,8 +695,19 @@ export function SapphireCapsuleRig({
         distance={9}
       />
 
+      {/* Scene 01: Restrained Atmospheric Sapphire Glow Behind Capsule */}
+      <mesh ref={heroGlowRef} position={[0.1, 0.04, -1.7]}>
+        <planeGeometry args={[5.4, 5.4]} />
+        <meshBasicMaterial
+          map={sapphireAuraTexture}
+          transparent
+          opacity={0.85}
+          depthWrite={false}
+        />
+      </mesh>
+
       {/* Independent Two-Half Precision Capsule Assembly */}
-      <group ref={capsuleGroupRef} position={[0, -0.18, 0]} rotation={[0, 0.18, -1.32]}>
+      <group ref={capsuleGroupRef} position={[0, -0.18, 0]} rotation={[0, 0.18, -0.58]}>
         {/* First Half: Machined Brushed Titanium with Dark Sapphire Reflections */}
         <group ref={titaniumHalfRef}>
           <mesh geometry={titaniumGeo}>
@@ -771,8 +872,54 @@ export function SapphireCapsuleRig({
         <meshBasicMaterial map={gridTexture} transparent opacity={0} depthWrite={false} />
       </mesh>
 
-      {/* Scene 05: Healthcare Reveal Studio Product Showcase */}
-      <HealthcareRevealProducts groupRef={productsGroupRef} isMobile={isMobile} />
+      {/* Scene 05: Cinematic Sapphire Gateway Concentric 3D Rings */}
+      <group ref={gatewayGroupRef} position={[0, 0.18, 0]} visible={false}>
+        {/* Restrained inner sapphire atmospheric portal aura */}
+        <mesh ref={gatewayAuraRef} position={[0, 0, -0.25]}>
+          <planeGeometry args={[3.9, 3.9]} />
+          <meshBasicMaterial map={sapphireAuraTexture} transparent opacity={0} depthWrite={false} />
+        </mesh>
+
+        {/* Primary 3D Sapphire Ring */}
+        <mesh>
+          <torusGeometry args={[1.44, 0.032, 20, radialSegments * 2]} />
+          <meshPhysicalMaterial
+            ref={gatewayOuterMatRef}
+            color="#1E40AF"
+            emissive="#2563EB"
+            emissiveIntensity={0.42}
+            metalness={0.78}
+            roughness={0.16}
+            clearcoat={1}
+            clearcoatRoughness={0.08}
+            transparent
+            opacity={0}
+            envMapIntensity={1.65}
+          />
+        </mesh>
+
+        {/* Secondary Concentric Titanium-Crystal Ring */}
+        <mesh position={[0, 0, -0.05]}>
+          <torusGeometry args={[1.04, 0.015, 16, radialSegments * 2]} />
+          <meshPhysicalMaterial
+            ref={gatewayInnerMatRef}
+            color="#CBD5E1"
+            emissive="#7DD3FC"
+            emissiveIntensity={0.5}
+            metalness={0.9}
+            roughness={0.18}
+            transparent
+            opacity={0}
+            envMapIntensity={1.5}
+          />
+        </mesh>
+
+        {/* Subtle floor contact shadow grounding the floating gateway */}
+        <mesh position={[0, -1.78, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+          <circleGeometry args={[1.95, radialSegments]} />
+          <meshBasicMaterial map={shadowTexture} transparent opacity={0.32} depthWrite={false} />
+        </mesh>
+      </group>
     </>
   );
 }

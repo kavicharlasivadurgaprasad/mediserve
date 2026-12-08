@@ -126,7 +126,7 @@ export default function Hero3DCanvas({
         <Canvas
           dpr={isMobile ? [1, 1.25] : [1, 1.5]}
           frameloop={shouldRenderLoop ? "always" : "demand"}
-          camera={{ position: [-0.22, 0.16, 2.85], fov: 35, near: 0.1, far: 45 }}
+          camera={{ position: [-0.95, 0.34, 6.65], fov: 38, near: 0.1, far: 45 }}
           gl={{ antialias: true, powerPreference: "high-performance", alpha: false }}
           onCreated={(state) => {
             // Cap transmission render target resolution & control tone mapping exposure

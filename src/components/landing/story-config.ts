@@ -74,11 +74,11 @@ export interface FiveSceneSpec {
 }
 
 export const SAPPHIRE_5_SCENES: FiveSceneSpec[] = [
-  { key: "emergence", index: 1, label: "Emergence", start: 0.0, end: 0.15 },
-  { key: "levitation", index: 2, label: "Levitation", start: 0.15, end: 0.35 },
-  { key: "transformation", index: 3, label: "Transformation", start: 0.35, end: 0.6 },
-  { key: "formation", index: 4, label: "Formation", start: 0.6, end: 0.8 },
-  { key: "healthcare-reveal", index: 5, label: "Healthcare Reveal", start: 0.8, end: 1.0 },
+  { key: "emergence", index: 1, label: "Home", start: 0.0, end: 0.15 },
+  { key: "levitation", index: 2, label: "About Us", start: 0.15, end: 0.35 },
+  { key: "transformation", index: 3, label: "Services", start: 0.35, end: 0.6 },
+  { key: "formation", index: 4, label: "How It Works", start: 0.6, end: 0.8 },
+  { key: "healthcare-reveal", index: 5, label: "Delivery", start: 0.8, end: 1.0 },
 ];
 
 export interface CameraKeyframePose {
@@ -130,46 +130,46 @@ export function getActiveSapphireScene(progress: number): FiveSceneSpec {
 
 /**
  * Explicit camera keyframes across all 5 scenes:
- * - 0.00: Macro close-up of brushed titanium & sapphire surface (light sweep)
- * - 0.15: Pullback revealing complete horizontal/angled capsule + "Care. Reimagined."
- * - 0.30: Elevated orbital angle around levitating capsule & circular rings
- * - 0.48: Close-up exploded view as halves separate & crystal particles flow out
- * - 0.72: Focused framing on radiant 3D Healthcare Cross (+) over sapphire floor grid
- * - 0.92..1.00: Bright Pearl White healthcare product reveal (box, bottle, packs, capsules)
+ * - 0.00: Complete diagonal capsule framed on right (~40% smaller), unobstructed headline on left
+ * - 0.15: Pullback transition into elevated levitation view
+ * - 0.30: Elevated orbital angle around levitating capsule & circular rings (preserved)
+ * - 0.48: Close-up exploded view as halves separate & crystal particles flow out (preserved)
+ * - 0.72: Focused framing on radiant 3D Healthcare Cross (+) over sapphire floor grid (preserved)
+ * - 0.86..1.00: Smooth camera approach toward 3D Sapphire Gateway concentric rings
  */
 export function evaluateCameraKeyframes(progress: number, isMobile: boolean): CameraKeyframePose {
   const p = clamp01(progress);
 
   const stops: Array<{ at: number; pose: CameraKeyframePose }> = isMobile
     ? [
-        // 0.00 Macro close-up
-        { at: 0.0, pose: { position: [0.22, 0.18, 2.85], target: [0.0, -0.05, 0], fov: 36 } },
-        // 0.15 Full pullback reveal (capsule framed above floating headline)
+        // 0.00 Complete capsule cleanly framed in upper studio viewport (~40% smaller than macro)
+        { at: 0.0, pose: { position: [0.0, 0.45, 8.65], target: [0.0, -0.85, 0], fov: 38 } },
+        // 0.15 Full pullback reveal (preserved)
         { at: 0.15, pose: { position: [0.0, 0.35, 7.6], target: [0.0, -0.55, 0], fov: 38 } },
-        // 0.30 Orbit + Levitation above display platform
+        // 0.30 Orbit + Levitation above display platform (preserved)
         { at: 0.3, pose: { position: [2.1, 1.35, 7.2], target: [0.0, -0.35, 0], fov: 38 } },
-        // 0.48 Close-up capsule separation
+        // 0.48 Close-up capsule separation (preserved)
         { at: 0.48, pose: { position: [0.2, 0.25, 6.4], target: [0.0, -0.25, 0], fov: 38 } },
-        // 0.72 Healthcare Cross focus
+        // 0.72 Healthcare Cross focus (preserved)
         { at: 0.72, pose: { position: [0.0, 0.42, 6.7], target: [0.0, -0.35, 0], fov: 38 } },
-        // 0.92 Healthcare reveal
-        { at: 0.92, pose: { position: [0.0, 0.72, 7.4], target: [0.0, -0.45, 0], fov: 38 } },
-        { at: 1.0, pose: { position: [0.0, 0.72, 7.4], target: [0.0, -0.45, 0], fov: 38 } },
+        // 0.86..1.00 Sapphire Gateway approach above bottom headline/CTAs
+        { at: 0.86, pose: { position: [0.0, 0.35, 6.95], target: [0.0, -0.45, 0], fov: 38 } },
+        { at: 1.0, pose: { position: [0.0, 0.3, 6.25], target: [0.0, -0.5, 0], fov: 37 } },
       ]
     : [
-        // 0.00 Macro close-up (soft sweep over titanium & crystal seam, framed clear of left copy)
-        { at: 0.0, pose: { position: [-0.22, 0.16, 2.85], target: [-0.42, 0.02, 0], fov: 35 } },
-        // 0.15 Pullback reveal (capsule framed on right, floating headline left)
+        // 0.00 Diagonal capsule on right side, ~40% smaller apparent scale, full capsule inside viewport
+        { at: 0.0, pose: { position: [-0.95, 0.34, 6.65], target: [-0.98, 0.04, 0], fov: 38 } },
+        // 0.15 Transition into Scene 02 levitation (preserved)
         { at: 0.15, pose: { position: [-0.65, 0.38, 5.95], target: [-0.78, 0.02, 0], fov: 38 } },
-        // 0.30 Coordinated orbit looking slightly down across concentric platform rings
+        // 0.30 Coordinated orbit looking slightly down across concentric platform rings (preserved)
         { at: 0.3, pose: { position: [2.05, 1.32, 5.45], target: [-0.45, -0.02, 0], fov: 38 } },
-        // 0.48 Close-up diagonal exploded view during separation
+        // 0.48 Close-up diagonal exploded view during separation (preserved)
         { at: 0.48, pose: { position: [-0.25, 0.28, 4.95], target: [-0.42, 0.08, 0], fov: 38 } },
-        // 0.72 Healthcare Cross formation centered cleanly with ample left/bottom negative space
+        // 0.72 Healthcare Cross formation centered cleanly with ample left/bottom negative space (preserved)
         { at: 0.72, pose: { position: [-0.45, 0.45, 5.95], target: [-0.52, 0.08, 0], fov: 38 } },
-        // 0.92 Healthcare reveal: bright studio shot with box, bottle, blister, capsules framed clear on right
-        { at: 0.92, pose: { position: [-1.05, 0.68, 6.85], target: [-1.05, 0.16, 0], fov: 38 } },
-        { at: 1.0, pose: { position: [-1.05, 0.68, 6.85], target: [-1.05, 0.16, 0], fov: 38 } },
+        // 0.86..1.00 Smooth camera approach toward dual-ring Sapphire Gateway framed cleanly on right
+        { at: 0.86, pose: { position: [-0.85, 0.34, 5.85], target: [-0.88, 0.1, 0], fov: 38 } },
+        { at: 1.0, pose: { position: [-0.96, 0.24, 5.45], target: [-0.98, 0.1, 0], fov: 38 } },
       ];
 
   for (let i = 0; i < stops.length - 1; i++) {

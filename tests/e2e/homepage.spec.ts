@@ -40,7 +40,11 @@ test("5-scene Sapphire Crystal scroll sequence captures 0-100% screenshots, play
   page.on("pageerror", (err) => pageErrors.push(err.message));
 
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("Care. Reimagined.");
+  await expect(page).toHaveTitle("MediServe — Healthcare at Your Doorstep");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Your health. Our priority.");
+  await expect(
+    page.getByText(/Access medicines and everyday healthcare essentials from the comfort/i)
+  ).toBeVisible();
 
   const canvas = page.locator('[data-testid="webgl-stage"] canvas');
   await expect(canvas).toBeVisible({ timeout: 30000 });
@@ -75,10 +79,26 @@ test("5-scene Sapphire Crystal scroll sequence captures 0-100% screenshots, play
     capturedFrames.push(frame);
   }
 
-  // Assert Scene 05 reveal copy & CTAs visible at 100%
-  await expect(page.getByRole("heading", { level: 2, name: /Better care\./i })).toBeVisible();
+  // Assert Scene 02–05 headings & CTAs across landing page
+  await expect(
+    page.getByRole("heading", { level: 2, name: /Healthcare at your fingertips\./i })
+  ).toBeAttached();
+  await expect(
+    page.getByRole("heading", { level: 2, name: /Care with confidence\./i })
+  ).toBeAttached();
+  await expect(
+    page.getByRole("heading", { level: 2, name: /Designed around your care\./i })
+  ).toBeAttached();
+  await expect(
+    page.getByRole("heading", { level: 2, name: /Better care\. Delivered\./i })
+  ).toBeVisible();
+  await expect(
+    page.getByText(/Your journey towards convenient healthcare begins with MediServe\./i)
+  ).toBeVisible();
   await expect(page.getByRole("link", { name: /^Get Started$/i }).last()).toBeVisible();
   await expect(page.getByRole("link", { name: /^Login$/i }).last()).toBeVisible();
+  const bodyText = await page.locator("body").innerText();
+  expect(bodyText).not.toMatch(/Sapphire Crystal Edition|Sapphire Gateway/i);
 
   // Assert forward progression produced distinct rendered frames
   expect(Buffer.compare(capturedFrames[0]!, capturedFrames[2]!)).not.toBe(0);
@@ -122,11 +142,13 @@ test("WebGL fallback and reduced-motion accessibility preserve navigation and re
 
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("Care. Reimagined.");
-  await expect(page.getByRole("heading", { level: 2, name: /Better care\./i })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Your health. Our priority.");
+  await expect(
+    page.getByRole("heading", { level: 2, name: /Better care\. Delivered\./i })
+  ).toBeVisible();
 });
 
-test("Navigation from 5-scene landing to /login, /register, and /shop works cleanly", async ({
+test("Navigation items (Home, About Us, Services, How It Works, Login, Get Started) and /shop work cleanly", async ({
   page,
 }) => {
   const pageErrors: string[] = [];
@@ -135,6 +157,20 @@ test("Navigation from 5-scene landing to /login, /register, and /shop works clea
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/");
 
+  for (const label of ["Home", "About Us", "Services", "How It Works"]) {
+    const link = page.getByRole("navigation").getByRole("link", { name: label, exact: true });
+    await expect(link).toBeVisible();
+  }
+  await page.getByRole("navigation").getByRole("link", { name: "About Us", exact: true }).click();
+  await expect(page).toHaveURL(/#scene-levitation$/);
+
+  await page
+    .getByRole("link", { name: /^Get Started$/i })
+    .first()
+    .click();
+  await expect(page).toHaveURL(/\/register$/);
+
+  await page.goto("/");
   await page
     .getByRole("link", { name: /^Login$/i })
     .first()

@@ -320,96 +320,29 @@ export function createSoftContactShadowTexture(): THREE.CanvasTexture {
 }
 
 /**
- * Clean synthetic label texture for the 3D clinical medicine bottle in Scene 05.
+ * Restrained radial sapphire-blue atmospheric glow backdrop for Scene 01 capsule aura
+ * and Scene 05 Sapphire Gateway inner illumination (never harsh neon or flat white).
  */
-export function createMedicineLabelTexture(): THREE.CanvasTexture {
+export function createAtmosphericSapphireGlowTexture(): THREE.CanvasTexture {
+  const size = 256;
   const canvas = document.createElement("canvas");
-  canvas.width = 512;
-  canvas.height = 256;
+  canvas.width = size;
+  canvas.height = size;
   const ctx = canvas.getContext("2d");
 
   if (ctx) {
-    ctx.fillStyle = "#F8FAFC";
-    ctx.fillRect(0, 0, 512, 256);
-
-    ctx.fillStyle = "#2563EB";
-    ctx.fillRect(0, 0, 512, 42);
-
-    ctx.fillStyle = "#FFFFFF";
-    ctx.font = "700 20px sans-serif";
-    ctx.fillText("MediServe Clinical", 28, 28);
-
-    ctx.fillStyle = "#0F172A";
-    ctx.font = "700 26px sans-serif";
-    ctx.fillText("CardioShield 10mg", 28, 102);
-
-    ctx.fillStyle = "#475569";
-    ctx.font = "500 16px sans-serif";
-    ctx.fillText("Pharmacist Verified · 30 Tablets", 28, 138);
-
-    ctx.fillStyle = "#E2E8F0";
-    ctx.fillRect(28, 168, 456, 2);
-
-    ctx.fillStyle = "#0284C7";
-    ctx.font = "600 14px monospace";
-    ctx.fillText("SYNTHETIC DEMO · SEALED BATCH", 28, 206);
+    ctx.clearRect(0, 0, size, size);
+    const g = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+    g.addColorStop(0, "rgba(125, 211, 252, 0.42)");
+    g.addColorStop(0.28, "rgba(37, 99, 235, 0.28)");
+    g.addColorStop(0.62, "rgba(30, 64, 175, 0.11)");
+    g.addColorStop(1, "rgba(8, 13, 25, 0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, size, size);
   }
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
-  tex.needsUpdate = true;
-  return tex;
-}
-
-/**
- * Clean branded face texture for the MediServe delivery parcel box in Scene 05.
- */
-export function createDeliveryBoxLogoTexture(): THREE.CanvasTexture {
-  const canvas = document.createElement("canvas");
-  canvas.width = 512;
-  canvas.height = 512;
-  const ctx = canvas.getContext("2d");
-
-  if (ctx) {
-    ctx.fillStyle = "#F8FAFC";
-    ctx.fillRect(0, 0, 512, 512);
-
-    // Subtle architectural sapphire border
-    ctx.strokeStyle = "#CBD5E1";
-    ctx.lineWidth = 6;
-    ctx.strokeRect(18, 18, 476, 476);
-
-    // Top sapphire strip
-    ctx.fillStyle = "#2563EB";
-    ctx.fillRect(18, 18, 476, 68);
-
-    ctx.fillStyle = "#F8FAFC";
-    ctx.font = "600 18px monospace";
-    ctx.fillText("PHARMACIST VERIFIED CARE", 42, 58);
-
-    // Centered Blue Cross Badge
-    ctx.fillStyle = "#2563EB";
-    ctx.beginPath();
-    ctx.roundRect(108, 198, 72, 72, 18);
-    ctx.fill();
-
-    ctx.fillStyle = "#FFFFFF";
-    ctx.fillRect(138, 214, 12, 40);
-    ctx.fillRect(124, 228, 40, 12);
-
-    ctx.fillStyle = "#0F172A";
-    ctx.font = "700 44px sans-serif";
-    ctx.fillText("MediServe", 198, 248);
-
-    ctx.fillStyle = "#64748B";
-    ctx.font = "500 18px sans-serif";
-    ctx.fillText("Healthcare at Your Doorstep", 108, 314);
-  }
-
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
   tex.needsUpdate = true;
   return tex;
 }

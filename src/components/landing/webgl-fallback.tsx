@@ -20,7 +20,7 @@ export function WebGLFallbackScene({ reason }: { reason?: string }) {
             viewBox="0 0 96 96"
             className="h-24 w-24 -rotate-12"
             role="img"
-            aria-label="MediServe Sapphire Crystal and Titanium capsule emblem"
+            aria-label="MediServe medicine capsule emblem"
           >
             <defs>
               <linearGradient id="sapphireCrystal" x1="0" y1="0" x2="1" y2="1">
@@ -59,7 +59,7 @@ export function WebGLFallbackScene({ reason }: { reason?: string }) {
 
         <div className="mt-5 inline-flex items-center gap-2 rounded-full border border-[#7DD3FC]/30 bg-[#14243D]/80 px-3.5 py-1 text-xs font-medium text-[#E2E8F0]">
           <ShieldCheck className="h-3.5 w-3.5 text-[#7DD3FC]" />
-          <span>{reason ?? "Sapphire Crystal Safe View"}</span>
+          <span>{reason ?? "MediServe — Healthcare at Your Doorstep"}</span>
         </div>
       </div>
     </div>
