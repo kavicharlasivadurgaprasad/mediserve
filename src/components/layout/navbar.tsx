@@ -82,6 +82,7 @@ export function Navbar({
   const [accountOpen, setAccountOpen] = React.useState(false);
   const [searchQuery, setSearchQuery] = React.useState("");
   const [suggestions, setSuggestions] = React.useState<Medicine[]>([]);
+  const [searchError, setSearchError] = React.useState<string | null>(null);
   const [searchFocused, setSearchFocused] = React.useState(false);
 
   const searchContainerRef = React.useRef<HTMLDivElement>(null);
@@ -95,14 +96,30 @@ export function Navbar({
   const wishlistCount = hasHydrated ? wishlistIds.length : 0;
 
   React.useEffect(() => {
-    let active = true;
-    const run = async () => {
-      const results = await medicineService.searchSuggestions(searchQuery, 5);
-      if (active) setSuggestions(results);
-    };
-    void run();
+    const trimmed = searchQuery.trim();
+    if (!trimmed) {
+      return;
+    }
+
+    const controller = new AbortController();
+    const timer = window.setTimeout(async () => {
+      try {
+        const results = await medicineService.searchSuggestions(trimmed, 5, controller.signal);
+        if (!controller.signal.aborted) {
+          setSuggestions(results);
+          setSearchError(null);
+        }
+      } catch (err) {
+        if (!controller.signal.aborted) {
+          setSuggestions([]);
+          setSearchError(err instanceof Error ? err.message : "Unable to search catalogue.");
+        }
+      }
+    }, 150);
+
     return () => {
-      active = false;
+      controller.abort();
+      window.clearTimeout(timer);
     };
   }, [searchQuery]);
 
@@ -127,11 +144,17 @@ export function Navbar({
   }, []);
 
   const handleSelectSuggestion = (medicine: Medicine) => {
+    if (!medicine.inStock || medicine.availableUnits <= 0) {
+      toast.error(`${medicine.name} is currently out of stock`);
+      return;
+    }
     const result = addItem(medicine, 1);
     if (result.added) {
       toast.success(`Added ${medicine.name} to cart`, {
         description: `${medicine.strength} · ${formatPaiseToINR(medicine.pricePaise)}`,
       });
+    } else {
+      toast.error("Cannot add item", { description: result.reason });
     }
     setSearchFocused(false);
     setSearchQuery("");
@@ -277,9 +300,11 @@ export function Navbar({
                 transition={{ duration: 0.16 }}
                 className="absolute top-12 right-0 left-0 rounded-2xl border border-[#DCE6F2] bg-white p-2 shadow-[0_20px_50px_-12px_rgba(20,36,61,0.2)]"
               >
-                {suggestions.length === 0 ? (
+                {searchError ? (
+                  <p className="px-3 py-4 text-center text-xs text-rose-600">{searchError}</p>
+                ) : suggestions.length === 0 ? (
                   <p className="px-3 py-4 text-center text-xs text-slate-500">
-                    No matching sample medicines found for &ldquo;{searchQuery}&rdquo;.
+                    No matching medicines found for &ldquo;{searchQuery}&rdquo;.
                   </p>
                 ) : (
                   <ul role="listbox" aria-label="Medicine search suggestions" className="space-y-1">
@@ -287,8 +312,9 @@ export function Navbar({
                       <li key={med.id}>
                         <button
                           type="button"
+                          disabled={!med.inStock || med.availableUnits <= 0}
                           onClick={() => handleSelectSuggestion(med)}
-                          className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-[#EEF4F8]"
+                          className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-[#EEF4F8] disabled:cursor-not-allowed disabled:opacity-65 disabled:hover:bg-transparent"
                         >
                           <div className="min-w-0">
                             <div className="flex items-center gap-2">
@@ -306,8 +332,16 @@ export function Navbar({
                               {med.genericName} · {med.strength}
                             </p>
                           </div>
-                          <span className="shrink-0 text-xs font-semibold text-[#2563EB] tabular-nums">
-                            + {formatPaiseToINR(med.pricePaise)}
+                          <span
+                            className={`shrink-0 text-xs font-semibold tabular-nums ${
+                              med.inStock && med.availableUnits > 0
+                                ? "text-[#2563EB]"
+                                : "text-slate-500"
+                            }`}
+                          >
+                            {med.inStock && med.availableUnits > 0
+                              ? `+ ${formatPaiseToINR(med.pricePaise)}`
+                              : "Out of Stock"}
                           </span>
                         </button>
                       </li>

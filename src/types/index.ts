@@ -1,7 +1,23 @@
 export type MedicineForm =
-  "TABLET" | "CAPSULE" | "SYRUP" | "INHALER" | "DROPS" | "OINTMENT" | "DEVICE" | "SUPPLEMENT";
+  | "TABLET"
+  | "CAPSULE"
+  | "SYRUP"
+  | "INHALER"
+  | "DROPS"
+  | "OINTMENT"
+  | "INJECTION"
+  | "DEVICE"
+  | "SUPPLEMENT";
 
 export type CollectionTag = "featured" | "popular" | "wellness" | "essentials";
+
+export type CatalogueSortOption = "relevance" | "price-asc" | "price-desc" | "name-asc";
+
+export interface MedicineImageItem {
+  url: string;
+  altText: string;
+  isPrimary: boolean;
+}
 
 export interface Medicine {
   id: string;
@@ -21,7 +37,18 @@ export interface Medicine {
   availableUnits: number;
   nearestExpiryLabel: string;
   shortDescription: string;
+  storageInstructions?: string;
+  imageUrl?: string;
+  images?: MedicineImageItem[];
   collectionTags: CollectionTag[];
+}
+
+export interface PaginatedMedicinesResponse {
+  items: Medicine[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
 }
 
 export interface Category {

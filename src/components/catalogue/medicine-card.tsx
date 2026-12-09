@@ -105,6 +105,8 @@ export function MedicineCard({ medicine, className }: MedicineCardProps) {
           <MedicinePackVisual
             form={medicine.form}
             requiresPrescription={medicine.requiresPrescription}
+            imageUrl={medicine.imageUrl}
+            altText={medicine.images?.[0]?.altText ?? medicine.name}
           />
         </Link>
 
@@ -193,7 +195,7 @@ export function MedicineCard({ medicine, className }: MedicineCardProps) {
                   variant="outline"
                   onClick={handleAdd}
                   disabled={!medicine.inStock || medicine.availableUnits <= 0}
-                  className="h-11 w-full justify-center border-[#DCE6F2] font-semibold hover:border-[#2563EB] hover:bg-[#2563EB] hover:text-white"
+                  className="h-11 w-full justify-center border-[#DCE6F2] font-semibold hover:border-[#2563EB] hover:bg-[#2563EB] hover:text-white disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-500 disabled:opacity-100 disabled:hover:border-slate-200 disabled:hover:bg-slate-100 disabled:hover:text-slate-500"
                 >
                   <ShoppingBag className="h-4 w-4" />
                   <span>{medicine.inStock ? "Add to Cart" : "Out of Stock"}</span>

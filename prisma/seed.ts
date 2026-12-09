@@ -2,9 +2,8 @@ import path from "node:path";
 import fs from "node:fs";
 import bcrypt from "bcryptjs";
 import { PrismaPg } from "@prisma/adapter-pg";
-import { PrismaClient, MedicineForm, UserRole } from "@prisma/client";
-import { SYNTHETIC_CATEGORIES } from "../src/data/categories";
-import { SYNTHETIC_MEDICINES } from "../src/data/medicines";
+import { PrismaClient, UserRole } from "@prisma/client";
+import { SEED_CATEGORIES, SEED_MEDICINES } from "./seed-catalogue";
 
 const envPath = path.resolve(process.cwd(), ".env");
 if (fs.existsSync(envPath) && typeof process.loadEnvFile === "function") {
@@ -12,49 +11,45 @@ if (fs.existsSync(envPath) && typeof process.loadEnvFile === "function") {
 }
 
 const adapter = new PrismaPg({
-  connectionString: process.env.DATABASE_URL,
+  connectionString:
+    process.env.DATABASE_URL ??
+    "postgresql://mediserve:mediserve_dev@127.0.0.1:5433/mediserve?schema=public",
 });
 const prisma = new PrismaClient({ adapter });
-
-function parseExpiryLabel(label: string): Date {
-  const match = /Exp\s+(\d{2})\/(\d{4})/i.exec(label);
-  if (match) {
-    const month = Number(match[1]);
-    const year = Number(match[2]);
-    return new Date(Date.UTC(year, month, 0, 23, 59, 59));
-  }
-  return new Date(Date.UTC(2028, 11, 31, 23, 59, 59));
-}
 
 async function main() {
   const demoPassword = process.env.SEED_DEMO_PASSWORD ?? "MediServe@2026";
   const passwordHash = await bcrypt.hash(demoPassword, 12);
 
-  // 1. Seed Categories (idempotent upsert)
+  // 1. Seed 8 canonical healthcare categories (idempotent upsert, preserves existing accounts)
   const categoryIdBySlug = new Map<string, string>();
-  for (let i = 0; i < SYNTHETIC_CATEGORIES.length; i += 1) {
-    const cat = SYNTHETIC_CATEGORIES[i]!;
+  for (const cat of SEED_CATEGORIES) {
     const saved = await prisma.category.upsert({
       where: { slug: cat.slug },
       update: {
         name: cat.name,
-        description: cat.tagline,
-        iconName: cat.iconKey,
-        sortOrder: i + 1,
+        description: cat.description,
+        iconName: cat.iconName,
+        sortOrder: cat.sortOrder,
+        isActive: true,
       },
       create: {
         name: cat.name,
         slug: cat.slug,
-        description: cat.tagline,
-        iconName: cat.iconKey,
-        sortOrder: i + 1,
+        description: cat.description,
+        iconName: cat.iconName,
+        sortOrder: cat.sortOrder,
+        isActive: true,
       },
     });
     categoryIdBySlug.set(cat.slug, saved.id);
   }
 
-  // 2. Seed Synthetic Medicines + Initial Inventory Batches
-  for (const med of SYNTHETIC_MEDICINES) {
+  // 2. Seed synthetic medicines, multiple/expired/reserved inventory batches, and MedicineImage records
+  let batchCount = 0;
+  let imageCount = 0;
+
+  for (const med of SEED_MEDICINES) {
     const categoryId = categoryIdBySlug.get(med.categorySlug);
     if (!categoryId) {
       throw new Error(`Missing seeded category for slug: ${med.categorySlug}`);
@@ -67,16 +62,18 @@ async function main() {
         name: med.name,
         genericName: med.genericName,
         manufacturer: med.manufacturer,
-        form: med.form as MedicineForm,
+        form: med.form,
         strength: med.strength,
         packSize: med.packSize,
         pricePaise: med.pricePaise,
         mrpPaise: med.mrpPaise,
         requiresPrescription: med.requiresPrescription,
-        dosageSummary: med.shortDescription,
-        sideEffects: "Synthetic reference entry — follow licensed clinician guidance.",
-        storageInstructions: "Store below 25°C in a dry, cool pharmacy cabinet.",
-        imageUrl: `/api/placeholder/${med.slug}`,
+        description: med.description,
+        dosageSummary: med.description,
+        sideEffects: "Synthetic catalogue record — consult a licensed clinician.",
+        storageInstructions: med.storageInstructions,
+        imageUrl: med.imageUrl,
+        collectionTags: med.collectionTags,
         isActive: true,
       },
       create: {
@@ -85,43 +82,83 @@ async function main() {
         slug: med.slug,
         genericName: med.genericName,
         manufacturer: med.manufacturer,
-        form: med.form as MedicineForm,
+        form: med.form,
         strength: med.strength,
         packSize: med.packSize,
         pricePaise: med.pricePaise,
         mrpPaise: med.mrpPaise,
         requiresPrescription: med.requiresPrescription,
-        dosageSummary: med.shortDescription,
-        sideEffects: "Synthetic reference entry — follow licensed clinician guidance.",
-        storageInstructions: "Store below 25°C in a dry, cool pharmacy cabinet.",
-        imageUrl: `/api/placeholder/${med.slug}`,
+        description: med.description,
+        dosageSummary: med.description,
+        sideEffects: "Synthetic catalogue record — consult a licensed clinician.",
+        storageInstructions: med.storageInstructions,
+        imageUrl: med.imageUrl,
+        collectionTags: med.collectionTags,
         isActive: true,
       },
     });
 
-    const batchNumber = `SYN-${med.id.toUpperCase()}-B1`;
-    await prisma.inventoryBatch.upsert({
-      where: {
-        medicineId_batchNumber: {
-          medicineId: savedMed.id,
-          batchNumber,
+    // Upsert inventory batches
+    const activeBatchNumbers = med.batches.map((b) => b.batchNumber);
+    for (const batch of med.batches) {
+      await prisma.inventoryBatch.upsert({
+        where: {
+          medicineId_batchNumber: {
+            medicineId: savedMed.id,
+            batchNumber: batch.batchNumber,
+          },
         },
-      },
-      update: {
-        quantityAvailable: med.availableUnits,
-        expiryDate: parseExpiryLabel(med.nearestExpiryLabel),
-      },
-      create: {
+        update: {
+          quantityAvailable: batch.quantityAvailable,
+          quantityReserved: batch.quantityReserved,
+          expiryDate: new Date(`${batch.expiryDate}T23:59:59.000Z`),
+        },
+        create: {
+          medicineId: savedMed.id,
+          batchNumber: batch.batchNumber,
+          quantityAvailable: batch.quantityAvailable,
+          quantityReserved: batch.quantityReserved,
+          expiryDate: new Date(`${batch.expiryDate}T23:59:59.000Z`),
+        },
+      });
+      batchCount += 1;
+    }
+
+    // Remove obsolete batch numbers for this seeded medicine only if no reservations/orders reference them
+    await prisma.inventoryBatch.deleteMany({
+      where: {
         medicineId: savedMed.id,
-        batchNumber,
-        quantityAvailable: med.availableUnits,
-        quantityReserved: 0,
-        expiryDate: parseExpiryLabel(med.nearestExpiryLabel),
+        batchNumber: { notIn: activeBatchNumbers },
+        reservations: { none: {} },
+        orderItems: { none: {} },
       },
     });
+
+    // Refresh MedicineImage records safely for this product
+    await prisma.medicineImage.deleteMany({
+      where: { medicineId: savedMed.id },
+    });
+    await prisma.medicineImage.create({
+      data: {
+        medicineId: savedMed.id,
+        url: med.imageUrl,
+        altText: med.imageAlt,
+        isPrimary: true,
+        sortOrder: 0,
+      },
+    });
+    imageCount += 1;
   }
 
-  // 3. Seed Synthetic Role Accounts (idempotent upsert, no PHI/PII)
+  // Safely clean up any leftover empty legacy categories not in the 8 canonical categories
+  await prisma.category.deleteMany({
+    where: {
+      slug: { notIn: SEED_CATEGORIES.map((c) => c.slug) },
+      medicines: { none: {} },
+    },
+  });
+
+  // 3. Upsert synthetic baseline role accounts (never deletes or overwrites registered customers!)
   const syntheticUsers: Array<{
     name: string;
     email: string;
@@ -202,8 +239,9 @@ async function main() {
     }
   }
 
+  const totalCustomers = await prisma.user.count();
   console.log(
-    `Seeded ${SYNTHETIC_CATEGORIES.length} categories, ${SYNTHETIC_MEDICINES.length} medicines, and ${syntheticUsers.length} synthetic role accounts.`
+    `Seeded ${SEED_CATEGORIES.length} categories, ${SEED_MEDICINES.length} medicines (${batchCount} batches, ${imageCount} images). Preserved ${totalCustomers} total user accounts.`
   );
 }
 

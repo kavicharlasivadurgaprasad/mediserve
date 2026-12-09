@@ -1,14 +1,14 @@
 import { CustomerShell } from "@/components/customer/customer-shell";
 import { WishlistPageView } from "@/components/customer/wishlist-page-view";
 import { requirePageAuth } from "@/lib/rbac";
-import { medicineService } from "@/services/medicine.service";
+import { catalogueServerService } from "@/services/catalogue.server";
 
 export const dynamic = "force-dynamic";
 
 export default async function WishlistPage() {
-  const [actor, allMedicines] = await Promise.all([
+  const [actor, medicinesResult] = await Promise.all([
     requirePageAuth("/wishlist"),
-    medicineService.listMedicines(),
+    catalogueServerService.queryMedicines({ page: 1, pageSize: 50 }),
   ]);
 
   return (
@@ -20,7 +20,7 @@ export default async function WishlistPage() {
       customerEmail={actor.email}
       customerRole={actor.role}
     >
-      <WishlistPageView allMedicines={allMedicines} />
+      <WishlistPageView allMedicines={medicinesResult.items} />
     </CustomerShell>
   );
 }

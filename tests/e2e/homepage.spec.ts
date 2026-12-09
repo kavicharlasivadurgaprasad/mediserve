@@ -257,10 +257,50 @@ test("Real customer registration, route protection, personalized /shop, session 
   await page.screenshot({ path: `${SCRATCH_DIR}/shop-cart-drawer-1440.png` });
   await page.getByRole("button", { name: /Close panel/i }).click();
 
-  // 4. Verify authenticated customer routes render with real customer profile
+  // 4. Verify database-backed /medicines filters, sorting, pagination, out-of-stock blocking & product details
+  await page.goto("/medicines");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(
+    /Medicine & Wellness Catalogue/i
+  );
+  await expect(page.getByText(/Showing 1–12 of 35 synthetic medicines/i)).toBeVisible();
+  await page.waitForTimeout(350);
+  await page.screenshot({ path: `${SCRATCH_DIR}/medicines-catalogue-1440.png` });
+
+  // Pagination: navigate to page 2
+  await page.getByRole("button", { name: /^Page 2$/i }).click();
+  await expect(page.getByText(/Showing 13–24 of 35 synthetic medicines/i)).toBeVisible();
+
+  // Category filter, Rx filter, price filter, in-stock toggle & sort
+  await page.getByLabel("Filter by category").selectOption("health-devices");
+  await expect(page.getByText(/PulseCheck Arm Monitor/i)).toBeVisible();
+  await page.getByLabel("Sort medicines").selectOption("price-asc");
+  await expect(page.locator("article h3").first()).toContainText(/ThermoPulse Rigid Tip/i);
+  await page.getByRole("button", { name: /^Reset$/i }).click();
+  await page.getByRole("button", { name: /Under ₹150/i }).click();
+  await expect(page.getByText(/synthet/i).first()).toBeVisible();
+  await page.getByRole("button", { name: /In Stock Only/i }).click();
+  await page.getByRole("button", { name: /^Reset$/i }).click();
+
+  // Expired-only / out-of-stock item cannot be added to cart
+  await page.getByLabel("Search medicines", { exact: true }).fill("SeptiSpray");
+  await expect(page.getByText(/SeptiSpray Wound Cleanser/i)).toBeVisible();
+  const oosBtn = page.getByRole("button", { name: /Out of Stock/i }).first();
+  await expect(oosBtn).toBeDisabled();
+
+  // Verify product detail page (/medicines/[slug]) with custom SVG packaging & storage notes
+  await page.goto("/medicines/calciwell-d3-60k-softgels");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(/CalciWell D3 60K/i);
+  await expect(page.getByText(/48 units/i)).toBeVisible();
+  await expect(page.getByText(/Storage Guidance/i)).toBeVisible();
+  await page.waitForTimeout(350);
+  await page.screenshot({ path: `${SCRATCH_DIR}/medicine-detail-1440.png` });
+
+  // Out-of-stock product detail page also blocks Add to Cart
+  await page.goto("/medicines/septispray-povidone-iodine-mist");
+  await expect(page.getByRole("button", { name: /Out of Stock/i }).first()).toBeDisabled();
+
+  // 5. Verify remaining authenticated customer routes render with real customer profile
   const customerRoutes: Array<[string, RegExp]> = [
-    ["/medicines", /Medicine & Wellness Catalogue/i],
-    ["/medicines/calciwell-d3-60k-softgels", /CalciWell D3 60K/i],
     ["/cart", /Your Care Cart/i],
     ["/wishlist", /Saved Medicines & Essentials/i],
     ["/prescriptions", /Prescription Upload & Review/i],
@@ -303,7 +343,9 @@ test("Real customer registration, route protection, personalized /shop, session 
   await page.getByLabel("Email address").fill(uniqueEmail);
   await page.getByLabel(/^Password$/i).fill("WrongPassword#99");
   await page.getByRole("button", { name: /^Sign in$/i }).click();
-  await expect(page.getByText(/Invalid email or password/i).first()).toBeVisible();
+  await expect(
+    page.getByRole("alert").filter({ hasText: /Invalid email or password/i })
+  ).toBeVisible({ timeout: 15000 });
 
   await page.getByLabel(/^Password$/i).fill(password);
   await page.getByRole("button", { name: /^Sign in$/i }).click();

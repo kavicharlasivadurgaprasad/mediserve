@@ -52,26 +52,49 @@ export function HeroSection({ customerName }: { customerName?: string | null }) 
 
   const [query, setQuery] = React.useState("");
   const [results, setResults] = React.useState<Medicine[]>([]);
+  const [searchError, setSearchError] = React.useState<string | null>(null);
   const [openResults, setOpenResults] = React.useState(false);
 
   React.useEffect(() => {
-    let active = true;
-    const run = async () => {
-      const matched = await medicineService.searchSuggestions(query, 4);
-      if (active) setResults(matched);
-    };
-    void run();
+    const trimmed = query.trim();
+    if (!trimmed) {
+      return;
+    }
+
+    const controller = new AbortController();
+    const timer = window.setTimeout(async () => {
+      try {
+        const matched = await medicineService.searchSuggestions(trimmed, 4, controller.signal);
+        if (!controller.signal.aborted) {
+          setResults(matched);
+          setSearchError(null);
+        }
+      } catch (err) {
+        if (!controller.signal.aborted) {
+          setResults([]);
+          setSearchError(err instanceof Error ? err.message : "Unable to search catalogue.");
+        }
+      }
+    }, 150);
+
     return () => {
-      active = false;
+      controller.abort();
+      window.clearTimeout(timer);
     };
   }, [query]);
 
   const handleQuickAdd = (med: Medicine) => {
+    if (!med.inStock || med.availableUnits <= 0) {
+      toast.error(`${med.name} is currently out of stock`);
+      return;
+    }
     const res = addItem(med, 1);
     if (res.added) {
       toast.success(`Added ${med.name} to cart`, {
         description: `${med.strength} · ${formatPaiseToINR(med.pricePaise)}`,
       });
+    } else {
+      toast.error("Cannot add item", { description: res.reason });
     }
     setOpenResults(false);
   };
@@ -157,9 +180,11 @@ export function HeroSection({ customerName }: { customerName?: string | null }) 
                     transition={{ duration: 0.16 }}
                     className="absolute top-[62px] right-0 left-0 z-30 rounded-2xl border border-[#DCE6F2] bg-white p-2 shadow-[0_20px_50px_-12px_rgba(20,36,61,0.2)]"
                   >
-                    {results.length === 0 ? (
+                    {searchError ? (
+                      <p className="px-3 py-4 text-center text-xs text-rose-600">{searchError}</p>
+                    ) : results.length === 0 ? (
                       <p className="px-3 py-4 text-center text-xs text-slate-500">
-                        No matching sample medicines found. Try &ldquo;Paracetamol&rdquo; or
+                        No matching medicines found. Try &ldquo;Paracetamol&rdquo; or
                         &ldquo;Vitamin&rdquo;.
                       </p>
                     ) : (
@@ -168,8 +193,9 @@ export function HeroSection({ customerName }: { customerName?: string | null }) 
                           <li key={med.id}>
                             <button
                               type="button"
+                              disabled={!med.inStock || med.availableUnits <= 0}
                               onClick={() => handleQuickAdd(med)}
-                              className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-[#EEF4F8]"
+                              className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-[#EEF4F8] disabled:cursor-not-allowed disabled:opacity-65 disabled:hover:bg-transparent"
                             >
                               <div className="min-w-0">
                                 <div className="flex items-center gap-2">
@@ -184,8 +210,16 @@ export function HeroSection({ customerName }: { customerName?: string | null }) 
                                   {med.genericName} · {med.packSize}
                                 </p>
                               </div>
-                              <span className="shrink-0 text-xs font-semibold text-[#2563EB] tabular-nums">
-                                Add · {formatPaiseToINR(med.pricePaise)}
+                              <span
+                                className={`shrink-0 text-xs font-semibold tabular-nums ${
+                                  med.inStock && med.availableUnits > 0
+                                    ? "text-[#2563EB]"
+                                    : "text-slate-500"
+                                }`}
+                              >
+                                {med.inStock && med.availableUnits > 0
+                                  ? `Add · ${formatPaiseToINR(med.pricePaise)}`
+                                  : "Out of Stock"}
                               </span>
                             </button>
                           </li>

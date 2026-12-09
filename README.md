@@ -1,62 +1,101 @@
 # MediServe — Healthcare at Your Doorstep
 
-Production-inspired academic full-stack medicine delivery platform designed with an interactive 3D public showcase (`/`), animated authentication (`/login`, `/register`), light emerald clinical marketplace (`/shop`), strict server-side prescription gating, and an AWS + Docker + Terraform engineering roadmap.
+Academic Full-Stack, DevOps & Cloud Engineering medicine delivery platform built with Next.js App Router, TypeScript (`strict`), Tailwind CSS, Three.js / React Three Fiber, Motion, Prisma ORM, Auth.js, and PostgreSQL 16.
 
-> **Current Phase:** **Frontend-First Milestone 0 / 0.5 (3D Showcase, Auth & Demo Marketplace)**  
-> **Data & Payment Notice:** All product data, demo navigation, and cart interactions use synthetic mock data. No real PHI, production authentication, or live payments are active.
-
----
-
-## Architecture & Standards
-
-- [PROJECT_PLAN.md](./PROJECT_PLAN.md) — System architecture, PostgreSQL/Prisma schema, API contracts, frontend-first milestone roadmap, and AWS/Terraform blueprint
-- [DESIGN_SYSTEM.md](./DESIGN_SYSTEM.md) — Three-theme color system (Midnight 3D Showcase, Split-Screen Glass Auth, Light Emerald Marketplace), typography, motion tokens, and component specification
-- [AGENTS.md](./AGENTS.md) — Security invariants, code quality conventions, and DevOps guardrails
+> **Synthetic Data Notice:** All medicines, prices (in INR paise), batch numbers, expiry dates, and healthcare stories in this repository are **synthetic** development fixtures. Do not enter real patient health information (PHI) or real payment credentials.
 
 ---
 
-## Prerequisites
+## Verified Local Runtime & Toolchain
 
-- **Node.js 24 LTS** (`24.x` — pinned in [.nvmrc](./.nvmrc))
-- **npm 10+** (maintains `package-lock.json`)
+- **Node.js:** `24.23.0` LTS (`.nvmrc` pinned to `24`)
+- **Package Manager:** `npm` (`11.21.3`) with committed `package-lock.json`
+- **Database:** PostgreSQL 16 (`postgres:16-alpine` via Docker Compose on host port `5433`)
+- **Framework:** Next.js `16.5.1` + Prisma ORM `7.10.1` (`@prisma/adapter-pg`)
+
+---
+
+## Implemented Scope
+
+- **Public 3D Experience (`/`):** Interactive WebGL Sapphire Studio capsule sequence (GSAP ScrollTrigger + Three.js / React Three Fiber) with reduced-motion fallback.
+- **Customer Authentication (`/login`, `/register`):** Real PostgreSQL user registration (`CUSTOMER` role enforced server-side, bcryptjs password hashing) and Auth.js credential sessions protecting `/shop`, `/wishlist`, `/prescriptions`, `/orders`, `/checkout`, and `/profile`.
+- **Database-Backed Medicine Catalogue (`/shop`, `/medicines`, `/medicines/[slug]`):**
+  - `Category`, `Medicine`, `MedicineImage`, and `InventoryBatch` PostgreSQL models with non-negative `CHECK` constraints and FEFO (`expiryDate ASC`) indexing.
+  - Idempotent seed (`8` categories, `35` synthetic medicines, multi-batch items, expired batches excluded from sellable stock, reserved out-of-stock test items, and local custom SVG packaging in `public/images/medicines/`).
+  - Parameterized server queries and Zod-validated endpoints: `GET /api/categories`, `GET /api/medicines`, `GET /api/medicines/[slug]`.
+  - Search, category filtering, OTC/Rx filtering, INR price band filtering, `In Stock Only` filtering, sorting, pagination, and out-of-stock Add-to-Cart enforcement.
+
+---
+
+## Local Development Setup
+
+### 1. Start PostgreSQL in Docker Compose
+
+Run PostgreSQL 16 inside Docker (Next.js runs on the host machine to conserve memory):
 
 ```bash
-nvm use 24
-node -v   # v24.x
-npm -v    # 10+ / 11+
+docker compose up -d postgres
+docker compose ps
 ```
 
----
+Ensure `.env` exists locally (copied from `.env.example`, never committed) with:
 
-## Local Development
+```env
+DATABASE_URL="postgresql://mediserve:mediserve_dev@127.0.0.1:5433/mediserve?schema=public"
+```
+
+### 2. Install Dependencies, Apply Migrations & Seed Catalogue
 
 ```bash
-# 1. Copy environment template
-cp .env.example .env.local
+npm install
+npx prisma validate
+npx prisma migrate deploy
+npx prisma db seed
+```
 
-# 2. Install dependencies
-npm ci
+Verify migration status anytime with `npx prisma migrate status`. Never run `npx prisma migrate reset` against an active database with customer records — `npx prisma db seed` upserts catalogue categories/medicines idempotently while preserving all `User` accounts.
 
-# 3. Start development server
+### 3. Inspect Data with Prisma Studio
+
+```bash
+npx prisma studio
+```
+
+Opens at `http://localhost:5555`.
+
+### 4. Start the Application
+
+```bash
 npm run dev
 ```
 
-Routes active in this phase:
-
-- `/` — Interactive Three.js / React Three Fiber 3D brand showcase & GSAP ScrollTrigger storytelling
-- `/login` & `/register` — Animated split-screen authentication UI with Zod validation & demo marketplace entry
-- `/shop` — Light emerald clinical medicine marketplace with search suggestions, categories, wishlist & Cart Drawer
-- `/api/health` — Non-sensitive health endpoint
+Open `http://127.0.0.1:3000`.
 
 ---
 
-## Verification & Quality Scripts
+## Verification & Testing Commands
 
 ```bash
-npm run lint          # ESLint checks
-npm run format:check  # Prettier formatting check
-npm run typecheck     # TypeScript strict mode check
-npm run test          # Vitest unit tests
-npm run test:e2e      # Playwright WebGL, scroll, auth, shop & responsive browser tests
-npm run build         # Production Next.js build
+# Code formatting, lint & strict TypeScript checks
+npm run format:check
+npm run lint
+npm run typecheck
+
+# Unit tests (environment validation, currency, inventory FEFO logic, validators, cart rules)
+npm run test
+
+# PostgreSQL integration tests (requires running Docker postgres container on port 5433)
+npm run test:integration
+
+# Production build & Playwright end-to-end tests
+NEXT_DIST_DIR=.next-e2e npm run build
+PORT=3110 NEXT_DIST_DIR=.next-e2e npm run test:e2e
 ```
+
+---
+
+## Reference Documentation
+
+- Architecture, Prisma Schema & Milestones: [PROJECT_PLAN.md](./PROJECT_PLAN.md)
+- Visual Tokens & Component Guidelines: [DESIGN_SYSTEM.md](./DESIGN_SYSTEM.md)
+- Security & Engineering Guardrails: [AGENTS.md](./AGENTS.md)

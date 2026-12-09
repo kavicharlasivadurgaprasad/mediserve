@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 220" fill="none">
+  <rect width="320" height="220" rx="24" fill="#EEF4F8"/>
+  <ellipse cx="160" cy="186" rx="84" ry="11" fill="#14243D" fill-opacity="0.09"/>
+  <rect x="78" y="42" width="164" height="126" rx="22" fill="#FFFFFF" stroke="#93C5FD" stroke-width="2.5"/>
+  <rect x="86" y="50" width="148" height="110" rx="16" fill="#F8FAFC" stroke="#DCE6F2" stroke-width="1.5"/>
+  <g fill="#2563EB" fill-opacity="0.14" stroke="#2563EB" stroke-width="2">
+    <circle cx="118" cy="84" r="14"/><circle cx="160" cy="84" r="14"/><circle cx="202" cy="84" r="14"/>
+    <circle cx="118" cy="126" r="14"/><circle cx="160" cy="126" r="14"/><circle cx="202" cy="126" r="14"/>
+  </g>
+  <g fill="#FFFFFF" stroke="#7DD3FC" stroke-width="1.5">
+    <circle cx="118" cy="84" r="8"/><circle cx="160" cy="84" r="8"/><circle cx="202" cy="84" r="8"/>
+    <circle cx="118" cy="126" r="8"/><circle cx="160" cy="126" r="8"/><circle cx="202" cy="126" r="8"/>
+  </g>
+  <path d="M114 84h8M156 84h8M198 84h8M114 126h8M156 126h8M198 126h8" stroke="#2563EB" stroke-width="1.5" stroke-linecap="round"/>
+</svg>

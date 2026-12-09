@@ -4,6 +4,7 @@ import { CatalogueShowcase } from "@/components/home/catalogue-showcase";
 import { ClinicalSections } from "@/components/home/clinical-sections";
 import { HeroSection } from "@/components/home/hero-section";
 import { requirePageAuth } from "@/lib/rbac";
+import { catalogueServerService } from "@/services/catalogue.server";
 import { medicineService } from "@/services/medicine.service";
 
 export const dynamic = "force-dynamic";
@@ -11,9 +12,9 @@ export const dynamic = "force-dynamic";
 export default async function ShopMarketplacePage() {
   const actor = await requirePageAuth("/shop");
 
-  const [categories, medicines] = await Promise.all([
-    medicineService.listCategories(),
-    medicineService.listMedicines(),
+  const [categories, medicinesResult] = await Promise.all([
+    catalogueServerService.listCategories(),
+    catalogueServerService.queryMedicines({ page: 1, pageSize: 50 }),
   ]);
   const faqs = medicineService.getFaqs();
   const demoStories = medicineService.getDemoStories();
@@ -23,7 +24,10 @@ export default async function ShopMarketplacePage() {
       <Navbar customerName={actor.name} customerEmail={actor.email} customerRole={actor.role} />
       <main id="main-content" className="flex-1">
         <HeroSection customerName={actor.name} />
-        <CatalogueShowcase initialCategories={categories} initialMedicines={medicines} />
+        <CatalogueShowcase
+          initialCategories={categories}
+          initialMedicines={medicinesResult.items}
+        />
         <ClinicalSections faqs={faqs} demoStories={demoStories} />
       </main>
       <Footer />

@@ -1,10 +1,15 @@
 // @vitest-environment node
 import bcrypt from "bcryptjs";
 import { UserRole } from "@prisma/client";
+import { NextRequest } from "next/server";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { POST as registerPost } from "@/app/api/auth/register/route";
+import { GET as categoriesGet } from "@/app/api/categories/route";
+import { GET as medicineBySlugGet } from "@/app/api/medicines/[slug]/route";
+import { GET as medicinesGet } from "@/app/api/medicines/route";
 import { prisma } from "@/lib/db";
 import { resetRateLimitStore } from "@/lib/rate-limit";
+import { catalogueServerService } from "@/services/catalogue.server";
 
 describe("PostgreSQL schema constraints, immutability, and customer registration", () => {
   const testEmails: string[] = [];
@@ -31,8 +36,8 @@ describe("PostgreSQL schema constraints, immutability, and customer registration
       prisma.user.count(),
     ]);
 
-    expect(categoriesCount).toBeGreaterThanOrEqual(8);
-    expect(medicinesCount).toBeGreaterThanOrEqual(12);
+    expect(categoriesCount).toBe(8);
+    expect(medicinesCount).toBe(35);
     expect(usersCount).toBeGreaterThanOrEqual(4);
   });
 
@@ -155,5 +160,111 @@ describe("PostgreSQL schema constraints, immutability, and customer registration
       })
     );
     expect(blocked.status).toBe(429);
+  });
+
+  it("queries database-backed categories, multi-batch FEFO availability, filters, sorting, and pagination", async () => {
+    const categories = await catalogueServerService.listCategories();
+    expect(categories).toHaveLength(8);
+    expect(categories.reduce((sum, c) => sum + c.medicineCount, 0)).toBe(35);
+
+    const page1 = await catalogueServerService.queryMedicines({ page: 1, pageSize: 12 });
+    const page2 = await catalogueServerService.queryMedicines({ page: 2, pageSize: 12 });
+    expect(page1.total).toBe(35);
+    expect(page1.totalPages).toBe(3);
+    expect(page1.items).toHaveLength(12);
+    expect(page2.items).toHaveLength(12);
+    expect(page1.items[0]?.id).not.toBe(page2.items[0]?.id);
+
+    // Multi-batch with expired batch excluded (30 expired + 18 + 30 = 48 sellable units)
+    const calciwell = await catalogueServerService.getMedicineBySlug("calciwell-d3-60k-softgels");
+    expect(calciwell).not.toBeNull();
+    expect(calciwell!.inStock).toBe(true);
+    expect(calciwell!.availableUnits).toBe(48);
+
+    // Expired-only batch excluded from sellable stock
+    const septispray = await catalogueServerService.getMedicineBySlug(
+      "septispray-povidone-iodine-mist"
+    );
+    expect(septispray).not.toBeNull();
+    expect(septispray!.inStock).toBe(false);
+    expect(septispray!.availableUnits).toBe(0);
+
+    // Fully reserved stock excluded when inStockOnly=true
+    const reservedItem = await catalogueServerService.getMedicineBySlug("cardioease-amlodipine-5");
+    expect(reservedItem).not.toBeNull();
+    expect(reservedItem!.inStock).toBe(false);
+    expect(reservedItem!.availableUnits).toBe(0);
+
+    const inStockResults = await catalogueServerService.queryMedicines({
+      inStockOnly: true,
+      pageSize: 50,
+    });
+    expect(inStockResults.items.every((m) => m.inStock && m.availableUnits > 0)).toBe(true);
+    expect(inStockResults.items.some((m) => m.slug === "septispray-povidone-iodine-mist")).toBe(
+      false
+    );
+    expect(inStockResults.items.some((m) => m.slug === "cardioease-amlodipine-5")).toBe(false);
+
+    // Search + category + Rx + price filter + sort
+    const searchRes = await catalogueServerService.queryMedicines({
+      search: "Paracetamol",
+      rx: "otc",
+    });
+    expect(searchRes.items.some((m) => m.slug === "thermocare-paracetamol-650")).toBe(true);
+
+    const priceSorted = await catalogueServerService.queryMedicines({
+      category: "health-devices",
+      sort: "price-desc",
+      minPricePaise: 10000,
+      maxPricePaise: 300000,
+    });
+    expect(priceSorted.items.length).toBeGreaterThan(1);
+    for (let i = 1; i < priceSorted.items.length; i += 1) {
+      expect(priceSorted.items[i - 1]!.pricePaise).toBeGreaterThanOrEqual(
+        priceSorted.items[i]!.pricePaise
+      );
+    }
+
+    const unknown = await catalogueServerService.getMedicineBySlug("nonexistent-medicine-slug");
+    expect(unknown).toBeNull();
+  });
+
+  it("serves safe catalogue API payloads and validates bad inputs cleanly", async () => {
+    const catRes = await categoriesGet();
+    expect(catRes.status).toBe(200);
+    expect(catRes.headers.get("cache-control")).toBe("no-store");
+    const catBody = (await catRes.json()) as { categories: Array<{ slug: string }> };
+    expect(catBody.categories).toHaveLength(8);
+
+    const medRes = await medicinesGet(
+      new NextRequest("http://127.0.0.1:3000/api/medicines?rx=rx&sort=price-asc&pageSize=5")
+    );
+    expect(medRes.status).toBe(200);
+    const medText = await medRes.text();
+    expect(medText).not.toContain("SYN-D3-EXP0");
+    expect(medText).not.toContain("mediserve_dev");
+    const medBody = JSON.parse(medText) as {
+      items: Array<{ requiresPrescription: boolean }>;
+      total: number;
+    };
+    expect(medBody.items.length).toBe(5);
+    expect(medBody.items.every((m) => m.requiresPrescription)).toBe(true);
+
+    const badFilterRes = await medicinesGet(
+      new NextRequest("http://127.0.0.1:3000/api/medicines?minPricePaise=50000&maxPricePaise=1000")
+    );
+    expect(badFilterRes.status).toBe(400);
+
+    const detailRes = await medicineBySlugGet(
+      new Request("http://127.0.0.1:3000/api/medicines/calciwell-d3-60k-softgels"),
+      { params: Promise.resolve({ slug: "calciwell-d3-60k-softgels" }) }
+    );
+    expect(detailRes.status).toBe(200);
+
+    const missingRes = await medicineBySlugGet(
+      new Request("http://127.0.0.1:3000/api/medicines/missing-product"),
+      { params: Promise.resolve({ slug: "missing-product" }) }
+    );
+    expect(missingRes.status).toBe(404);
   });
 });

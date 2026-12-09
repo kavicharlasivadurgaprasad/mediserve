@@ -5,13 +5,46 @@ import {
   getActiveSapphireScene,
   SAPPHIRE_5_SCENES,
 } from "@/components/landing/story-config";
-import { SYNTHETIC_MEDICINES } from "@/data/medicines";
+import { computeAvailableInventory } from "@/lib/domain/inventory";
 import { parseEnv } from "@/lib/env";
 import { checkRateLimit, resetRateLimitStore } from "@/lib/rate-limit";
 import { calculateDiscountPercent, formatPaiseToINR } from "@/lib/utils";
 import { loginSchema, registerFormSchema, registerRequestSchema } from "@/lib/validators/auth";
-import { medicineService } from "@/services/medicine.service";
+import { medicineQuerySchema, medicineSlugSchema } from "@/lib/validators/catalogue";
 import { useCartStore } from "@/stores/cart-store";
+import type { Medicine } from "@/types";
+
+const SAMPLE_MEDICINE: Medicine = {
+  id: "med-test-1",
+  slug: "calciwell-d3-60k-softgels",
+  name: "CalciWell D3 60K",
+  genericName: "Cholecalciferol Softgel",
+  manufacturer: "Novacare Labs (Synthetic)",
+  categorySlug: "vitamins-supplements",
+  categoryName: "Vitamins & Supplements",
+  form: "CAPSULE",
+  strength: "60,000 IU",
+  packSize: "4 Softgels",
+  pricePaise: 14500,
+  mrpPaise: 17500,
+  requiresPrescription: false,
+  inStock: true,
+  availableUnits: 10,
+  nearestExpiryLabel: "Nov 2027",
+  shortDescription: "Synthetic Vitamin D3 softgel pack for test catalogue verification.",
+  imageUrl: "/images/medicines/capsule-softgel.svg",
+  collectionTags: ["featured"],
+};
+
+const OUT_OF_STOCK_MEDICINE: Medicine = {
+  ...SAMPLE_MEDICINE,
+  id: "med-test-oos",
+  slug: "septispray-povidone-iodine-mist",
+  name: "SeptiSpray Povidone-Iodine Mist",
+  inStock: false,
+  availableUnits: 0,
+  nearestExpiryLabel: "Out of stock",
+};
 
 describe("Environment validation (Zod)", () => {
   it("parses defaults safely for frontend-preview mode", () => {
@@ -103,19 +136,95 @@ describe("Currency & discount helpers (integer paise)", () => {
   });
 });
 
-describe("Mock medicine service", () => {
-  it("filters by prescription requirement and search query", async () => {
-    const rxOnly = await medicineService.listMedicines({ requiresPrescription: true });
-    expect(rxOnly.length).toBeGreaterThan(0);
-    expect(rxOnly.every((m) => m.requiresPrescription)).toBe(true);
+describe("FEFO inventory rules & catalogue Zod validators", () => {
+  it("excludes expired batches, subtracts reserved stock, and uses FEFO earliest expiry", () => {
+    const now = new Date("2026-12-10T00:00:00Z");
+    const summary = computeAvailableInventory(
+      [
+        {
+          quantityAvailable: 30,
+          quantityReserved: 0,
+          expiryDate: new Date("2025-11-01T00:00:00Z"),
+        },
+        {
+          quantityAvailable: 20,
+          quantityReserved: 5,
+          expiryDate: new Date("2028-02-15T00:00:00Z"),
+        },
+        {
+          quantityAvailable: 18,
+          quantityReserved: 3,
+          expiryDate: new Date("2027-07-10T00:00:00Z"),
+        },
+      ],
+      now
+    );
 
-    const suggestions = await medicineService.searchSuggestions("paracetamol");
-    expect(suggestions.some((m) => m.slug.includes("paracetamol"))).toBe(true);
+    expect(summary).toEqual({
+      availableUnits: 30,
+      inStock: true,
+      nearestExpiryLabel: "Jul 2027",
+    });
+  });
 
-    const single = await medicineService.getMedicineBySlug("calciwell-d3-60k-softgels");
-    expect(single?.name).toBe("CalciWell D3 60K");
-    const missing = await medicineService.getMedicineBySlug("does-not-exist");
-    expect(missing).toBeNull();
+  it("marks expired-only or fully reserved batches as out of stock", () => {
+    const now = new Date("2026-12-10T00:00:00Z");
+    const expiredOnly = computeAvailableInventory(
+      [
+        {
+          quantityAvailable: 40,
+          quantityReserved: 0,
+          expiryDate: new Date("2026-01-01T00:00:00Z"),
+        },
+      ],
+      now
+    );
+    expect(expiredOnly).toEqual({
+      availableUnits: 0,
+      inStock: false,
+      nearestExpiryLabel: "Out of stock",
+    });
+
+    const fullyReserved = computeAvailableInventory(
+      [
+        {
+          quantityAvailable: 12,
+          quantityReserved: 12,
+          expiryDate: new Date("2028-01-01T00:00:00Z"),
+        },
+      ],
+      now
+    );
+    expect(fullyReserved).toEqual({
+      availableUnits: 0,
+      inStock: false,
+      nearestExpiryLabel: "Out of stock",
+    });
+  });
+
+  it("validates query parameters and rejects unsafe slugs or inverted price ranges", () => {
+    const valid = medicineQuerySchema.parse({
+      search: "  paracetamol ",
+      rx: "otc",
+      inStockOnly: "true",
+      minPricePaise: "5000",
+      maxPricePaise: "25000",
+      sort: "price-asc",
+      page: "2",
+      pageSize: "12",
+    });
+    expect(valid.search).toBe("paracetamol");
+    expect(valid.inStockOnly).toBe(true);
+    expect(valid.page).toBe(2);
+
+    const invertedPrices = medicineQuerySchema.safeParse({
+      minPricePaise: 50000,
+      maxPricePaise: 10000,
+    });
+    expect(invertedPrices.success).toBe(false);
+
+    expect(medicineSlugSchema.safeParse("calciwell-d3-60k-softgels").success).toBe(true);
+    expect(medicineSlugSchema.safeParse("../secret").success).toBe(false);
   });
 });
 
@@ -155,22 +264,26 @@ describe("Cart & Wishlist store (Zustand)", () => {
     useCartStore.setState({ items: [], wishlistIds: [], isDrawerOpen: false });
   });
 
-  it("adds items and caps quantity at available batch units", () => {
-    const sample = SYNTHETIC_MEDICINES[0]!;
-    const added = useCartStore.getState().addItem(sample, 2);
+  it("adds items, caps quantity at available batch units, and blocks out-of-stock items", () => {
+    const added = useCartStore.getState().addItem(SAMPLE_MEDICINE, 2);
     expect(added.added).toBe(true);
     expect(useCartStore.getState().items[0]?.quantity).toBe(2);
 
-    const exceeded = useCartStore.getState().addItem(sample, sample.availableUnits + 10);
+    const exceeded = useCartStore
+      .getState()
+      .addItem(SAMPLE_MEDICINE, SAMPLE_MEDICINE.availableUnits + 10);
     expect(exceeded.added).toBe(false);
     expect(exceeded.reason).toContain("available");
+
+    const blocked = useCartStore.getState().addItem(OUT_OF_STOCK_MEDICINE, 1);
+    expect(blocked.added).toBe(false);
+    expect(blocked.reason).toBe("Out of stock");
   });
 
   it("toggles wishlist medicine IDs cleanly", () => {
-    const id = SYNTHETIC_MEDICINES[0]!.id;
-    expect(useCartStore.getState().toggleWishlist(id)).toBe(true);
-    expect(useCartStore.getState().wishlistIds).toContain(id);
-    expect(useCartStore.getState().toggleWishlist(id)).toBe(false);
-    expect(useCartStore.getState().wishlistIds).not.toContain(id);
+    expect(useCartStore.getState().toggleWishlist(SAMPLE_MEDICINE.id)).toBe(true);
+    expect(useCartStore.getState().wishlistIds).toContain(SAMPLE_MEDICINE.id);
+    expect(useCartStore.getState().toggleWishlist(SAMPLE_MEDICINE.id)).toBe(false);
+    expect(useCartStore.getState().wishlistIds).not.toContain(SAMPLE_MEDICINE.id);
   });
 });

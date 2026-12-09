@@ -42,10 +42,13 @@ export function MedicineDetailView({
 
       <div className="grid grid-cols-1 gap-8 rounded-3xl border border-[#DCE6F2] bg-white p-6 shadow-xs sm:p-8 lg:grid-cols-12">
         <div className="lg:col-span-5">
-          <div className="rounded-2xl border border-[#DCE6F2] bg-[#EEF4F8]/50 p-6">
+          <div className="rounded-2xl border border-[#DCE6F2] bg-[#EEF4F8]/50 p-4 sm:p-6">
             <MedicinePackVisual
               form={medicine.form}
               requiresPrescription={medicine.requiresPrescription}
+              imageUrl={medicine.imageUrl}
+              altText={medicine.images?.[0]?.altText ?? medicine.name}
+              size="detail"
             />
           </div>
         </div>
@@ -62,6 +65,11 @@ export function MedicineDetailView({
                 <Badge variant="otc">OTC Safe</Badge>
               )}
               <Badge variant="sapphire">{medicine.categoryName}</Badge>
+              {medicine.inStock && medicine.availableUnits > 0 ? (
+                <Badge variant="otc">In Stock</Badge>
+              ) : (
+                <Badge variant="rx">Out of Stock</Badge>
+              )}
               <span className="font-mono text-xs text-slate-500">
                 {medicine.nearestExpiryLabel}
               </span>
@@ -87,11 +95,21 @@ export function MedicineDetailView({
                 <p className="mt-0.5 font-semibold text-[#0F172A]">{medicine.form}</p>
               </div>
               <div>
-                <p className="text-slate-500">Sample Stock</p>
+                <p className="text-slate-500">Available Stock (Synthetic)</p>
                 <p className="mt-0.5 font-semibold text-[#0F172A] tabular-nums">
-                  {medicine.availableUnits} units
+                  {medicine.inStock && medicine.availableUnits > 0
+                    ? `${medicine.availableUnits} units`
+                    : "Out of stock"}
                 </p>
               </div>
+              {medicine.storageInstructions && (
+                <div className="col-span-2 border-t border-slate-200/70 pt-3 sm:col-span-3">
+                  <p className="text-slate-500">Storage Guidance</p>
+                  <p className="mt-0.5 font-medium text-[#0F172A]">
+                    {medicine.storageInstructions}
+                  </p>
+                </div>
+              )}
             </div>
 
             {medicine.requiresPrescription && (
@@ -162,13 +180,18 @@ export function MedicineDetailView({
               ) : (
                 <Button
                   type="button"
+                  disabled={!medicine.inStock || medicine.availableUnits <= 0}
                   onClick={() => {
                     const res = addItem(medicine, 1);
-                    if (res.added) toast.success(`Added ${medicine.name} to cart`);
+                    if (res.added) {
+                      toast.success(`Added ${medicine.name} to cart`);
+                    } else {
+                      toast.error("Cannot add item", { description: res.reason });
+                    }
                   }}
                 >
                   <ShoppingBag className="h-4 w-4" />
-                  Add to Cart
+                  {medicine.inStock && medicine.availableUnits > 0 ? "Add to Cart" : "Out of Stock"}
                 </Button>
               )}
             </div>

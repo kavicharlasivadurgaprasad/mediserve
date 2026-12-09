@@ -1,84 +1,160 @@
-import { SYNTHETIC_CATEGORIES } from "@/data/categories";
 import { DELIVERY_LOCATIONS, DEMO_PATIENT_STORIES, MEDISERVE_FAQS } from "@/data/homepage";
-import { SYNTHETIC_MEDICINES } from "@/data/medicines";
 import type {
+  CatalogueSortOption,
   Category,
   CollectionTag,
   DeliveryLocation,
   DemoStory,
   FaqItem,
   Medicine,
+  PaginatedMedicinesResponse,
 } from "@/types";
 
 export interface MedicineFilterQuery {
-  search?: string;
   categorySlug?: string;
-  collection?: CollectionTag;
+  rxFilter?: "all" | "otc" | "rx";
   requiresPrescription?: boolean;
+  collection?: CollectionTag | "all";
+  search?: string;
+  inStockOnly?: boolean;
+  minPricePaise?: number;
+  maxPricePaise?: number;
+  sort?: CatalogueSortOption;
+  page?: number;
+  pageSize?: number;
 }
 
-/**
- * Modular Frontend Service Layer.
- * Designed so UI components consume async service contracts now and can later
- * switch cleanly to `/api/*` endpoints without component rewrites.
- */
+function buildMedicineSearchParams(filter?: MedicineFilterQuery): URLSearchParams {
+  const params = new URLSearchParams();
+  if (!filter) return params;
+
+  if (filter.search?.trim()) params.set("search", filter.search.trim());
+  if (filter.categorySlug && filter.categorySlug !== "all") {
+    params.set("category", filter.categorySlug);
+  }
+  if (filter.rxFilter && filter.rxFilter !== "all") {
+    params.set("rx", filter.rxFilter);
+  } else if (filter.requiresPrescription !== undefined) {
+    params.set("rx", filter.requiresPrescription ? "rx" : "otc");
+  }
+  if (filter.collection && filter.collection !== "all") {
+    params.set("collection", filter.collection);
+  }
+  if (filter.inStockOnly) params.set("inStockOnly", "true");
+  if (filter.minPricePaise !== undefined) {
+    params.set("minPricePaise", String(filter.minPricePaise));
+  }
+  if (filter.maxPricePaise !== undefined) {
+    params.set("maxPricePaise", String(filter.maxPricePaise));
+  }
+  if (filter.sort && filter.sort !== "relevance") params.set("sort", filter.sort);
+  if (filter.page !== undefined) params.set("page", String(filter.page));
+  if (filter.pageSize !== undefined) params.set("pageSize", String(filter.pageSize));
+
+  return params;
+}
+
+async function parseErrorMessage(res: Response, fallback: string): Promise<string> {
+  try {
+    const payload = (await res.json()) as { error?: { message?: string } };
+    if (payload?.error?.message) return payload.error.message;
+  } catch {
+    // Ignore invalid JSON
+  }
+  return fallback;
+}
+
 export const medicineService = {
-  async listMedicines(query: MedicineFilterQuery = {}): Promise<Medicine[]> {
-    let items = [...SYNTHETIC_MEDICINES];
+  async listMedicinesPaginated(
+    filter?: MedicineFilterQuery,
+    signal?: AbortSignal
+  ): Promise<PaginatedMedicinesResponse> {
+    const query = buildMedicineSearchParams(filter).toString();
+    const url = query ? `/api/medicines?${query}` : "/api/medicines";
+    const res = await fetch(url, {
+      method: "GET",
+      cache: "no-store",
+      signal,
+    });
 
-    if (query.categorySlug && query.categorySlug !== "all") {
-      items = items.filter((m) => m.categorySlug === query.categorySlug);
+    if (!res.ok) {
+      throw new Error(await parseErrorMessage(res, "Unable to load medicine catalogue."));
     }
 
-    if (query.collection) {
-      items = items.filter((m) => m.collectionTags.includes(query.collection!));
-    }
-
-    if (typeof query.requiresPrescription === "boolean") {
-      items = items.filter((m) => m.requiresPrescription === query.requiresPrescription);
-    }
-
-    if (query.search && query.search.trim().length > 0) {
-      const q = query.search.trim().toLowerCase();
-      items = items.filter(
-        (m) =>
-          m.name.toLowerCase().includes(q) ||
-          m.genericName.toLowerCase().includes(q) ||
-          m.categoryName.toLowerCase().includes(q)
-      );
-    }
-
-    return items;
+    return (await res.json()) as PaginatedMedicinesResponse;
   },
 
-  async searchSuggestions(term: string, limit = 5): Promise<Medicine[]> {
-    const trimmed = term.trim().toLowerCase();
+  async listMedicines(filter?: MedicineFilterQuery, signal?: AbortSignal): Promise<Medicine[]> {
+    const result = await this.listMedicinesPaginated(
+      {
+        ...filter,
+        pageSize: filter?.pageSize ?? 50,
+      },
+      signal
+    );
+    return result.items;
+  },
+
+  async searchSuggestions(query: string, limit = 6, signal?: AbortSignal): Promise<Medicine[]> {
+    const trimmed = query.trim();
     if (!trimmed) return [];
-    return SYNTHETIC_MEDICINES.filter(
-      (m) =>
-        m.name.toLowerCase().includes(trimmed) ||
-        m.genericName.toLowerCase().includes(trimmed) ||
-        m.categoryName.toLowerCase().includes(trimmed)
-    ).slice(0, limit);
+
+    const result = await this.listMedicinesPaginated(
+      {
+        search: trimmed,
+        page: 1,
+        pageSize: Math.min(Math.max(1, limit), 12),
+      },
+      signal
+    );
+    return result.items;
   },
 
-  async listCategories(): Promise<Category[]> {
-    return [...SYNTHETIC_CATEGORIES];
+  async listCategories(signal?: AbortSignal): Promise<Category[]> {
+    const res = await fetch("/api/categories", {
+      method: "GET",
+      cache: "no-store",
+      signal,
+    });
+
+    if (!res.ok) {
+      throw new Error(await parseErrorMessage(res, "Unable to load healthcare categories."));
+    }
+
+    const payload = (await res.json()) as { categories: Category[] };
+    return payload.categories;
   },
 
-  async getMedicineBySlug(slug: string): Promise<Medicine | null> {
-    return SYNTHETIC_MEDICINES.find((m) => m.slug === slug) ?? null;
+  async getMedicineBySlug(
+    slug: string,
+    signal?: AbortSignal
+  ): Promise<{ medicine: Medicine; related: Medicine[] } | null> {
+    const res = await fetch(`/api/medicines/${encodeURIComponent(slug)}`, {
+      method: "GET",
+      cache: "no-store",
+      signal,
+    });
+
+    if (res.status === 404) {
+      return null;
+    }
+
+    if (!res.ok) {
+      throw new Error(await parseErrorMessage(res, "Unable to load medicine details."));
+    }
+
+    return (await res.json()) as { medicine: Medicine; related: Medicine[] };
   },
 
   getLocations(): DeliveryLocation[] {
-    return [...DELIVERY_LOCATIONS];
+    return DELIVERY_LOCATIONS;
   },
 
   getFaqs(): FaqItem[] {
-    return [...MEDISERVE_FAQS];
+    return MEDISERVE_FAQS;
   },
 
   getDemoStories(): DemoStory[] {
-    return [...DEMO_PATIENT_STORIES];
+    return DEMO_PATIENT_STORIES;
   },
 };
