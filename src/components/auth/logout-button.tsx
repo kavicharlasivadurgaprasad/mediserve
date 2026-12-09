@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useRouter } from "next/navigation";
 import { signOut } from "next-auth/react";
 import { Loader2, LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -12,11 +13,18 @@ export function LogoutButton({
   variant?: "default" | "outline" | "ghost";
   className?: string;
 }) {
+  const router = useRouter();
   const [signingOut, setSigningOut] = React.useState(false);
 
   const handleSignOut = async () => {
     setSigningOut(true);
-    await signOut({ callbackUrl: "/login" });
+    try {
+      await signOut({ redirect: false });
+      router.replace("/login");
+      router.refresh();
+    } finally {
+      setSigningOut(false);
+    }
   };
 
   return (

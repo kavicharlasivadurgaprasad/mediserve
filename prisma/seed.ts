@@ -1,9 +1,20 @@
+import path from "node:path";
+import fs from "node:fs";
 import bcrypt from "bcryptjs";
+import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient, MedicineForm, UserRole } from "@prisma/client";
 import { SYNTHETIC_CATEGORIES } from "../src/data/categories";
 import { SYNTHETIC_MEDICINES } from "../src/data/medicines";
 
-const prisma = new PrismaClient();
+const envPath = path.resolve(process.cwd(), ".env");
+if (fs.existsSync(envPath) && typeof process.loadEnvFile === "function") {
+  process.loadEnvFile(envPath);
+}
+
+const adapter = new PrismaPg({
+  connectionString: process.env.DATABASE_URL,
+});
+const prisma = new PrismaClient({ adapter });
 
 function parseExpiryLabel(label: string): Date {
   const match = /Exp\s+(\d{2})\/(\d{4})/i.exec(label);

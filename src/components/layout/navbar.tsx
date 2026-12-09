@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { signOut } from "next-auth/react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {
@@ -53,8 +53,22 @@ export function Navbar({
   customerRole?: string | null;
 }) {
   const pathname = usePathname();
+  const router = useRouter();
   const prefersReduced = useReducedMotion();
   const [signingOut, setSigningOut] = React.useState(false);
+
+  const handleSignOut = async () => {
+    setSigningOut(true);
+    try {
+      await signOut({ redirect: false });
+      setAccountOpen(false);
+      setMobileOpen(false);
+      router.replace("/login");
+      router.refresh();
+    } finally {
+      setSigningOut(false);
+    }
+  };
   const items = useCartStore((s) => s.items);
   const wishlistIds = useCartStore((s) => s.wishlistIds);
   const hasHydrated = useCartStore((s) => s.hasHydrated);
@@ -460,10 +474,7 @@ export function Navbar({
                         <button
                           type="button"
                           disabled={signingOut}
-                          onClick={async () => {
-                            setSigningOut(true);
-                            await signOut({ callbackUrl: "/login" });
-                          }}
+                          onClick={handleSignOut}
                           className="flex h-9 w-full cursor-pointer items-center justify-center gap-2 rounded-lg border border-[#DCE6F2] text-xs font-semibold text-slate-700 transition-colors hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700 disabled:opacity-60"
                         >
                           {signingOut ? (
@@ -602,10 +613,7 @@ export function Navbar({
                 <button
                   type="button"
                   disabled={signingOut}
-                  onClick={async () => {
-                    setSigningOut(true);
-                    await signOut({ callbackUrl: "/login" });
-                  }}
+                  onClick={handleSignOut}
                   className="flex h-11 cursor-pointer items-center gap-2 rounded-xl px-3.5 text-left text-sm font-semibold text-rose-600 hover:bg-rose-50 disabled:opacity-60"
                 >
                   <LogOut className="h-4 w-4" />
