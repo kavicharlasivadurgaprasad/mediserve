@@ -2,30 +2,111 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { ArrowRight, Minus, Plus, ShieldAlert, ShoppingBag, Trash2 } from "lucide-react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import {
+  AlertTriangle,
+  ArrowRight,
+  Info,
+  Minus,
+  Plus,
+  ShieldAlert,
+  ShoppingBag,
+  Trash2,
+} from "lucide-react";
+import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { formatPaiseToINR } from "@/lib/utils";
 import { useCartStore } from "@/stores/cart-store";
+import type { CartSnapshot } from "@/types";
 
-const FREE_DELIVERY_THRESHOLD_PAISE = 49900;
-const DELIVERY_FEE_PAISE = 4900;
-
-export function CartPageView() {
+export function CartPageView({ initialCart }: { initialCart: CartSnapshot }) {
+  const prefersReduced = useReducedMotion();
+  const applyCartSnapshot = useCartStore((s) => s.applyCartSnapshot);
+  const cartId = useCartStore((s) => s.cartId);
   const items = useCartStore((s) => s.items);
+  const cartTotals = useCartStore((s) => s.cartTotals);
+  const hasPriceChanges = useCartStore((s) => s.hasPriceChanges);
+  const isLoadingCart = useCartStore((s) => s.isLoadingCart);
+  const cartError = useCartStore((s) => s.cartError);
+  const pendingIds = useCartStore((s) => s.pendingIds);
   const updateQuantity = useCartStore((s) => s.updateQuantity);
   const removeItem = useCartStore((s) => s.removeItem);
   const clearCart = useCartStore((s) => s.clearCart);
+  const refreshCart = useCartStore((s) => s.refreshCart);
 
-  const subtotalPaise = items.reduce((sum, i) => sum + i.medicine.pricePaise * i.quantity, 0);
-  const hasRx = items.some((i) => i.medicine.requiresPrescription);
-  const deliveryFee =
-    items.length === 0 || subtotalPaise >= FREE_DELIVERY_THRESHOLD_PAISE ? 0 : DELIVERY_FEE_PAISE;
-  const total = subtotalPaise + deliveryFee;
+  const [confirmClear, setConfirmClear] = React.useState(false);
 
-  if (items.length === 0) {
+  React.useEffect(() => {
+    applyCartSnapshot(initialCart);
+  }, [initialCart, applyCartSnapshot]);
+
+  const propSynced = cartId === initialCart.cartId;
+  const activeItems = propSynced ? items : initialCart.items;
+  const activeTotals = propSynced ? cartTotals : initialCart;
+  const activePriceChanges = propSynced ? hasPriceChanges : initialCart.hasPriceChanges;
+
+  const handleQty = async (medicineId: string, nextQty: number) => {
+    const res = await updateQuantity(medicineId, nextQty);
+    if (!res.ok && res.reason) {
+      toast.error("Cannot update quantity", { description: res.reason });
+    }
+  };
+
+  const handleRemove = async (medicineId: string, name: string) => {
+    const res = await removeItem(medicineId);
+    if (res.ok) {
+      toast(`Removed ${name} from cart`);
+    } else if (res.reason) {
+      toast.error("Failed to remove item", { description: res.reason });
+    }
+  };
+
+  const handleClear = async () => {
+    const res = await clearCart();
+    setConfirmClear(false);
+    if (res.ok) {
+      toast("Your care cart was cleared");
+    } else if (res.reason) {
+      toast.error("Failed to clear cart", { description: res.reason });
+    }
+  };
+
+  if (cartError) {
     return (
-      <div className="flex flex-col items-center justify-center rounded-3xl border border-dashed border-[#DCE6F2] bg-white px-6 py-16 text-center">
+      <div role="alert" className="rounded-3xl border border-rose-200 bg-rose-50 p-10 text-center">
+        <AlertTriangle className="mx-auto h-8 w-8 text-rose-600" />
+        <h2 className="font-display mt-3 text-lg font-bold text-[#0F172A]">
+          Unable to load your cart
+        </h2>
+        <p className="mt-1 text-sm text-slate-600">{cartError}</p>
+        <Button type="button" variant="outline" className="mt-4" onClick={() => void refreshCart()}>
+          Try Again
+        </Button>
+      </div>
+    );
+  }
+
+  if (propSynced && isLoadingCart && activeItems.length === 0) {
+    return (
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-12" aria-busy="true">
+        <div className="space-y-4 lg:col-span-8">
+          <Skeleton className="h-32 w-full rounded-2xl bg-white" />
+          <Skeleton className="h-32 w-full rounded-2xl bg-white" />
+        </div>
+        <Skeleton className="h-72 w-full rounded-3xl bg-white lg:col-span-4" />
+      </div>
+    );
+  }
+
+  if (activeItems.length === 0) {
+    return (
+      <motion.div
+        initial={prefersReduced ? false : { opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="flex flex-col items-center justify-center rounded-3xl border border-dashed border-[#DCE6F2] bg-white px-6 py-16 text-center"
+      >
         <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#DFF4FF] text-[#2563EB]">
           <ShoppingBag className="h-7 w-7" />
         </div>
@@ -33,19 +114,20 @@ export function CartPageView() {
           Your care cart is currently empty
         </h2>
         <p className="mt-2 max-w-md text-sm text-slate-500">
-          Browse healthcare essentials or search for prescription formulations to add items.
+          Browse healthcare essentials or search for prescription formulations to save items across
+          your sessions.
         </p>
-        <Button asChild className="mt-6">
-          <Link href="/medicines">Explore Medicines</Link>
+        <Button asChild className="mt-6 h-11 px-6">
+          <Link href="/medicines">Continue Shopping</Link>
         </Button>
-      </div>
+      </motion.div>
     );
   }
 
   return (
     <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
       <div className="space-y-4 lg:col-span-8">
-        {hasRx && (
+        {activeTotals.hasRxItems && (
           <div className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50/90 p-4 text-xs text-amber-950">
             <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
             <p>
@@ -55,98 +137,232 @@ export function CartPageView() {
           </div>
         )}
 
-        {items.map(({ medicine, quantity }) => (
+        {activeTotals.hasUnavailableItems && (
           <div
-            key={medicine.id}
-            className="flex flex-col justify-between gap-4 rounded-2xl border border-[#DCE6F2] bg-white p-5 sm:flex-row sm:items-center"
+            role="alert"
+            className="flex items-start gap-3 rounded-2xl border border-rose-200 bg-rose-50/90 p-4 text-xs text-rose-900"
           >
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <Link
-                  href={`/medicines/${medicine.slug}`}
-                  className="font-display text-base font-semibold text-[#0F172A] hover:text-[#2563EB]"
-                >
-                  {medicine.name}
-                </Link>
-                {medicine.requiresPrescription && <Badge variant="rx">Rx Required</Badge>}
-              </div>
-              <p className="mt-1 text-xs text-slate-500">
-                {medicine.genericName} · {medicine.strength} · {medicine.packSize}
-              </p>
-            </div>
-
-            <div className="flex items-center justify-between gap-5 sm:justify-end">
-              <div className="inline-flex items-center gap-1 rounded-xl border border-[#DCE6F2] bg-[#EEF4F8] p-1">
-                <button
-                  type="button"
-                  aria-label={`Decrease ${medicine.name}`}
-                  onClick={() => updateQuantity(medicine.id, quantity - 1)}
-                  className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg bg-white text-[#0F172A]"
-                >
-                  <Minus className="h-3.5 w-3.5" />
-                </button>
-                <span className="w-8 text-center text-xs font-semibold tabular-nums">
-                  {quantity}
-                </span>
-                <button
-                  type="button"
-                  aria-label={`Increase ${medicine.name}`}
-                  onClick={() => updateQuantity(medicine.id, quantity + 1)}
-                  disabled={quantity >= medicine.availableUnits}
-                  className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg bg-white text-[#0F172A] disabled:opacity-40"
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                </button>
-              </div>
-
-              <span className="font-display min-w-[70px] text-right text-base font-bold text-[#0F172A] tabular-nums">
-                {formatPaiseToINR(medicine.pricePaise * quantity)}
-              </span>
-
-              <button
-                type="button"
-                aria-label={`Remove ${medicine.name}`}
-                onClick={() => removeItem(medicine.id)}
-                className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl text-slate-400 hover:bg-red-50 hover:text-red-600"
-              >
-                <Trash2 className="h-4 w-4" />
-              </button>
-            </div>
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+            <p>
+              Some items in your cart are currently out of stock or exceed valid non-expired batch
+              quantities. Please update quantities or remove unavailable items before checkout.
+            </p>
           </div>
-        ))}
+        )}
+
+        {activePriceChanges && (
+          <div className="flex items-start gap-3 rounded-2xl border border-[#7DD3FC] bg-[#DFF4FF]/60 p-4 text-xs text-[#14243D]">
+            <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#2563EB]" />
+            <p>
+              One or more item prices changed since they were added. Your order summary below
+              reflects current PostgreSQL catalogue pricing.
+            </p>
+          </div>
+        )}
+
+        <AnimatePresence initial={false}>
+          {activeItems.map((entry) => {
+            const { medicine, quantity } = entry;
+            const busy = Boolean(pendingIds[medicine.id]);
+            const thumbUrl = medicine.imageUrl ?? "/images/medicines/tablet-blister.svg";
+
+            return (
+              <motion.article
+                key={medicine.id}
+                layout={!prefersReduced}
+                initial={prefersReduced ? false : { opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={prefersReduced ? undefined : { opacity: 0, x: 24 }}
+                transition={{ duration: 0.2 }}
+                className="flex flex-col justify-between gap-4 rounded-2xl border border-[#DCE6F2] bg-white p-5 shadow-xs sm:flex-row sm:items-center"
+              >
+                <div className="flex items-start gap-4">
+                  <Link
+                    href={`/medicines/${medicine.slug}`}
+                    className="flex h-20 w-20 shrink-0 items-center justify-center rounded-xl border border-[#DCE6F2] bg-gradient-to-b from-[#F8FAFC] to-[#EEF4F8] p-2"
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={thumbUrl}
+                      alt={medicine.name}
+                      className="h-16 w-auto object-contain"
+                    />
+                  </Link>
+
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Link
+                        href={`/medicines/${medicine.slug}`}
+                        className="font-display text-base font-semibold text-[#0F172A] hover:text-[#2563EB]"
+                      >
+                        {medicine.name}
+                      </Link>
+                      {medicine.requiresPrescription ? (
+                        <Badge variant="rx">Rx Required</Badge>
+                      ) : (
+                        <Badge variant="otc">OTC Safe</Badge>
+                      )}
+                      {entry.isUnavailable && (
+                        <Badge variant="rx" className="border-rose-200 bg-rose-50 text-rose-700">
+                          Out of Stock
+                        </Badge>
+                      )}
+                      {entry.exceedsAvailableStock && (
+                        <Badge variant="rx" className="border-amber-200 bg-amber-50 text-amber-800">
+                          Only {medicine.availableUnits} available
+                        </Badge>
+                      )}
+                    </div>
+
+                    <p className="mt-1 text-xs text-slate-500">
+                      {medicine.genericName} · {medicine.strength} · {medicine.packSize}
+                    </p>
+                    <p className="mt-1 text-xs font-medium text-slate-700 tabular-nums">
+                      Unit price: {formatPaiseToINR(entry.currentUnitPricePaise)}
+                    </p>
+                    {entry.priceChanged && (
+                      <p className="mt-1 text-xs font-semibold text-amber-700 tabular-nums">
+                        Price updated from {formatPaiseToINR(entry.unitPricePaiseAtAdd)} to{" "}
+                        {formatPaiseToINR(entry.currentUnitPricePaise)}
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between gap-4 sm:justify-end">
+                  <div className="inline-flex items-center gap-1 rounded-xl border border-[#DCE6F2] bg-[#EEF4F8] p-1">
+                    <button
+                      type="button"
+                      disabled={busy}
+                      aria-label={`Decrease ${medicine.name}`}
+                      onClick={() => void handleQty(medicine.id, quantity - 1)}
+                      className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg bg-white text-[#0F172A] transition-colors hover:bg-[#DFF4FF] disabled:opacity-40"
+                    >
+                      <Minus className="h-3.5 w-3.5" />
+                    </button>
+                    <span className="w-8 text-center text-xs font-semibold text-[#0F172A] tabular-nums">
+                      {quantity}
+                    </span>
+                    <button
+                      type="button"
+                      aria-label={`Increase ${medicine.name}`}
+                      onClick={() => void handleQty(medicine.id, quantity + 1)}
+                      disabled={busy || entry.isUnavailable || quantity >= medicine.availableUnits}
+                      className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg bg-white text-[#0F172A] transition-colors hover:bg-[#DFF4FF] disabled:opacity-40"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+
+                  <span className="font-display min-w-[74px] text-right text-base font-bold text-[#0F172A] tabular-nums">
+                    {formatPaiseToINR(entry.lineTotalPaise)}
+                  </span>
+
+                  <button
+                    type="button"
+                    disabled={busy}
+                    aria-label={`Remove ${medicine.name}`}
+                    onClick={() => void handleRemove(medicine.id, medicine.name)}
+                    className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl text-slate-400 transition-colors hover:bg-red-50 hover:text-red-600 disabled:opacity-40"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
+              </motion.article>
+            );
+          })}
+        </AnimatePresence>
+
+        <div className="pt-2">
+          <Link
+            href="/medicines"
+            className="inline-flex items-center gap-2 text-xs font-semibold text-[#2563EB] hover:underline"
+          >
+            Continue Shopping in Catalogue
+            <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
+        </div>
       </div>
 
       <aside className="h-fit rounded-3xl border border-[#DCE6F2] bg-white p-6 shadow-xs lg:col-span-4">
         <h2 className="font-display text-lg font-bold text-[#0F172A]">Order Summary</h2>
-        <dl className="mt-4 space-y-2.5 text-sm">
+        <p className="mt-1 text-xs text-slate-500">
+          Authoritative pricing computed on the server from PostgreSQL.
+        </p>
+
+        <dl className="mt-5 space-y-2.5 text-sm">
           <div className="flex justify-between text-slate-600">
-            <dt>Items Subtotal</dt>
+            <dt>Items ({activeTotals.itemCount})</dt>
             <dd className="font-semibold text-[#0F172A] tabular-nums">
-              {formatPaiseToINR(subtotalPaise)}
+              {formatPaiseToINR(activeTotals.subtotalPaise)}
             </dd>
           </div>
           <div className="flex justify-between text-slate-600">
             <dt>Estimated Delivery</dt>
             <dd className="font-semibold text-[#2563EB] tabular-nums">
-              {deliveryFee === 0 ? "Free" : formatPaiseToINR(deliveryFee)}
+              {activeTotals.deliveryFeePaise === 0
+                ? "Free"
+                : formatPaiseToINR(activeTotals.deliveryFeePaise)}
             </dd>
           </div>
           <div className="flex justify-between border-t border-slate-100 pt-3 text-base font-bold text-[#0F172A]">
             <dt>Estimated Total</dt>
-            <dd className="font-display tabular-nums">{formatPaiseToINR(total)}</dd>
+            <dd className="font-display tabular-nums">
+              {formatPaiseToINR(activeTotals.totalPaise)}
+            </dd>
           </div>
         </dl>
 
         <div className="mt-6 space-y-2.5">
-          <Button asChild className="w-full" size="lg">
-            <Link href="/checkout">
-              Continue to Checkout Review
-              <ArrowRight className="h-4 w-4" />
-            </Link>
-          </Button>
-          <Button type="button" variant="ghost" className="w-full" onClick={clearCart}>
-            Clear Cart
-          </Button>
+          {activeTotals.hasUnavailableItems ? (
+            <Button type="button" disabled size="lg" className="w-full">
+              Resolve Unavailable Items First
+            </Button>
+          ) : (
+            <Button asChild className="w-full" size="lg">
+              <Link href="/checkout">
+                Continue to Checkout Review
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+            </Button>
+          )}
+
+          {confirmClear ? (
+            <div className="rounded-2xl border border-rose-200 bg-rose-50/75 p-3 text-center">
+              <p className="text-xs font-semibold text-rose-950">
+                Clear all items from your saved cart?
+              </p>
+              <div className="mt-2.5 flex gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => void handleClear()}
+                  className="flex-1 border-rose-200 bg-white text-rose-700 hover:bg-rose-100"
+                >
+                  Confirm Clear
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => setConfirmClear(false)}
+                  className="flex-1"
+                >
+                  Cancel
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <Button
+              type="button"
+              variant="ghost"
+              className="w-full text-slate-500"
+              onClick={() => setConfirmClear(true)}
+            >
+              Clear Cart
+            </Button>
+          )}
         </div>
       </aside>
     </div>

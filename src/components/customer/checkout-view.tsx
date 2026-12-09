@@ -2,24 +2,35 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Info, ShieldAlert, ShieldCheck } from "lucide-react";
+import { Info, MapPin, ShieldAlert, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { DELIVERY_LOCATIONS } from "@/data/homepage";
 import { formatPaiseToINR } from "@/lib/utils";
 import { useCartStore } from "@/stores/cart-store";
+import type { CartSnapshot, CustomerAddress } from "@/types";
 
-export function CheckoutView() {
+export function CheckoutView({
+  initialCart,
+  defaultAddress,
+}: {
+  initialCart: CartSnapshot;
+  defaultAddress: CustomerAddress | null;
+}) {
+  const applyCartSnapshot = useCartStore((s) => s.applyCartSnapshot);
   const items = useCartStore((s) => s.items);
-  const selectedLocationId = useCartStore((s) => s.selectedLocationId);
-  const activeLocation =
-    DELIVERY_LOCATIONS.find((l) => l.id === selectedLocationId) ?? DELIVERY_LOCATIONS[0]!;
+  const cartTotals = useCartStore((s) => s.cartTotals);
 
-  const subtotal = items.reduce((sum, i) => sum + i.medicine.pricePaise * i.quantity, 0);
-  const hasRx = items.some((i) => i.medicine.requiresPrescription);
-  const deliveryFee = items.length === 0 || subtotal >= 49900 ? 0 : 4900;
-  const total = subtotal + deliveryFee;
+  React.useEffect(() => {
+    applyCartSnapshot(initialCart);
+  }, [initialCart, applyCartSnapshot]);
+
+  const activeItems =
+    items.length > 0 || initialCart.items.length === 0 ? items : initialCart.items;
+  const subtotal = items.length > 0 ? cartTotals.subtotalPaise : initialCart.subtotalPaise;
+  const deliveryFee = items.length > 0 ? cartTotals.deliveryFeePaise : initialCart.deliveryFeePaise;
+  const total = items.length > 0 ? cartTotals.totalPaise : initialCart.totalPaise;
+  const hasRx = items.length > 0 ? cartTotals.hasRxItems : initialCart.hasRxItems;
 
   return (
     <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
@@ -45,7 +56,7 @@ export function CheckoutView() {
             </p>
             <p className="mt-1 text-xs leading-relaxed">
               {hasRx
-                ? "Your cart includes prescription-required medicine(s). Once backend checkout is enabled, payment unlocks strictly after a licensed pharmacist approves your uploaded prescription."
+                ? "Your cart includes prescription-required medicine(s). Payment unlocks strictly after a licensed pharmacist approves your uploaded prescription."
                 : "No prescription-only medicines detected in your cart."}
             </p>
             {hasRx && (
@@ -56,7 +67,7 @@ export function CheckoutView() {
           </div>
         </div>
 
-        {/* Selected Delivery City Summary */}
+        {/* Saved Default Delivery Address Summary */}
         <div className="rounded-3xl border border-[#DCE6F2] bg-white p-6">
           <div className="flex items-center justify-between">
             <h2 className="font-display text-base font-bold text-[#0F172A]">
@@ -69,20 +80,44 @@ export function CheckoutView() {
               Manage Addresses
             </Link>
           </div>
-          <p className="mt-2 text-sm font-medium text-[#0F172A]">
-            {activeLocation.city} ({activeLocation.pincode}) · {activeLocation.hubLabel}
-          </p>
-          <p className="mt-1 text-xs text-slate-500">
-            Account-linked street addresses activate after backend authentication is connected.
-          </p>
+          {defaultAddress ? (
+            <div className="mt-3 flex items-start gap-3">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#EEF4F8] text-[#2563EB]">
+                <MapPin className="h-4 w-4" />
+              </div>
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="text-sm font-semibold text-[#0F172A]">
+                    {defaultAddress.recipientName}
+                  </span>
+                  <Badge variant="sapphire">{defaultAddress.label}</Badge>
+                </div>
+                <p className="mt-1 text-xs text-slate-600">
+                  {defaultAddress.line1}
+                  {defaultAddress.line2 ? `, ${defaultAddress.line2}` : ""}, {defaultAddress.city},{" "}
+                  {defaultAddress.state} – {defaultAddress.postalCode}
+                </p>
+                <p className="mt-0.5 text-xs text-slate-500 tabular-nums">{defaultAddress.phone}</p>
+              </div>
+            </div>
+          ) : (
+            <p className="mt-2 text-xs text-slate-500">
+              No saved delivery address selected yet.{" "}
+              <Link href="/profile/addresses" className="font-semibold text-[#2563EB] underline">
+                Add a delivery address
+              </Link>{" "}
+              before placing an order.
+            </p>
+          )}
         </div>
 
-        {/* Preview Availability Banner */}
+        {/* Upcoming Checkout Notice */}
         <div className="flex items-start gap-3 rounded-2xl border border-[#DCE6F2] bg-white p-5 text-xs text-slate-600">
           <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#2563EB]" />
           <p className="leading-relaxed">
-            <strong>Frontend Preview Mode:</strong> Server inventory confirmation and Razorpay Test
-            Mode payments are pending backend integration. No order is charged here.
+            <strong>Upcoming Checkout Milestone:</strong> Transactional FEFO inventory reservation,
+            prescription review gating, and Razorpay Test Mode payment processing arrive in the next
+            backend milestones. No order is charged here.
           </p>
         </div>
       </div>
@@ -90,7 +125,7 @@ export function CheckoutView() {
       <aside className="h-fit rounded-3xl border border-[#DCE6F2] bg-white p-6 shadow-xs lg:col-span-5">
         <h2 className="font-display text-lg font-bold text-[#0F172A]">Checkout Summary</h2>
 
-        {items.length === 0 ? (
+        {activeItems.length === 0 ? (
           <div className="mt-4 text-sm text-slate-500">
             No items in cart yet.{" "}
             <Link href="/medicines" className="font-semibold text-[#2563EB] hover:underline">
@@ -100,20 +135,20 @@ export function CheckoutView() {
         ) : (
           <>
             <ul className="mt-4 space-y-2.5 border-b border-slate-100 pb-4 text-xs">
-              {items.map(({ medicine, quantity }) => (
-                <li key={medicine.id} className="flex items-center justify-between gap-2">
+              {activeItems.map((entry) => (
+                <li key={entry.medicineId} className="flex items-center justify-between gap-2">
                   <div className="min-w-0">
                     <span className="font-medium text-[#0F172A]">
-                      {medicine.name} × {quantity}
+                      {entry.medicine.name} × {entry.quantity}
                     </span>
-                    {medicine.requiresPrescription && (
+                    {entry.medicine.requiresPrescription && (
                       <Badge variant="rx" className="ml-2 px-1.5 py-0 text-[10px]">
                         Rx
                       </Badge>
                     )}
                   </div>
                   <span className="font-semibold text-[#0F172A] tabular-nums">
-                    {formatPaiseToINR(medicine.pricePaise * quantity)}
+                    {formatPaiseToINR(entry.lineTotalPaise)}
                   </span>
                 </li>
               ))}
@@ -141,14 +176,14 @@ export function CheckoutView() {
               size="lg"
               className="mt-6 w-full"
               onClick={() =>
-                toast.info("Checkout Connects with Backend API", {
+                toast.info("Checkout Flow Arrives Next", {
                   description: hasRx
                     ? "Server will require an approved prescription before opening Razorpay Test Mode."
-                    : "Server will confirm pricing and initiate Razorpay Test Mode once backend milestones ship.",
+                    : "Server will reserve FEFO stock and initiate Razorpay Test Mode in the upcoming milestone.",
                 })
               }
             >
-              {hasRx ? "Verify Prescription Status (Preview)" : "Continue to Payment (Preview)"}
+              {hasRx ? "Verify Prescription Status (Upcoming)" : "Continue to Payment (Upcoming)"}
             </Button>
           </>
         )}

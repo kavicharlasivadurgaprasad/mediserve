@@ -60,6 +60,7 @@ export function Navbar({
   const handleSignOut = async () => {
     setSigningOut(true);
     try {
+      useCartStore.getState().resetCustomerState();
       await signOut({ redirect: false });
       setAccountOpen(false);
       setMobileOpen(false);
@@ -71,6 +72,7 @@ export function Navbar({
   const items = useCartStore((s) => s.items);
   const wishlistIds = useCartStore((s) => s.wishlistIds);
   const hasHydrated = useCartStore((s) => s.hasHydrated);
+  const syncCustomerStore = useCartStore((s) => s.syncCustomerStore);
   const setDrawerOpen = useCartStore((s) => s.setDrawerOpen);
   const selectedLocationId = useCartStore((s) => s.selectedLocationId);
   const setSelectedLocation = useCartStore((s) => s.setSelectedLocation);
@@ -94,6 +96,10 @@ export function Navbar({
     DELIVERY_LOCATIONS.find((l) => l.id === selectedLocationId) ?? DELIVERY_LOCATIONS[0]!;
   const cartCount = hasHydrated ? items.reduce((sum, item) => sum + item.quantity, 0) : 0;
   const wishlistCount = hasHydrated ? wishlistIds.length : 0;
+
+  React.useEffect(() => {
+    void syncCustomerStore(customerEmail ?? null);
+  }, [customerEmail, syncCustomerStore]);
 
   React.useEffect(() => {
     const trimmed = searchQuery.trim();
@@ -143,12 +149,12 @@ export function Navbar({
     return () => document.removeEventListener("mousedown", handleOutsideClick);
   }, []);
 
-  const handleSelectSuggestion = (medicine: Medicine) => {
+  const handleSelectSuggestion = async (medicine: Medicine) => {
     if (!medicine.inStock || medicine.availableUnits <= 0) {
       toast.error(`${medicine.name} is currently out of stock`);
       return;
     }
-    const result = addItem(medicine, 1);
+    const result = await addItem(medicine, 1);
     if (result.added) {
       toast.success(`Added ${medicine.name} to cart`, {
         description: `${medicine.strength} · ${formatPaiseToINR(medicine.pricePaise)}`,

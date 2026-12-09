@@ -22,10 +22,12 @@ export function MedicineDetailView({
   const items = useCartStore((s) => s.items);
   const wishlistIds = useCartStore((s) => s.wishlistIds);
   const hasHydrated = useCartStore((s) => s.hasHydrated);
+  const pendingIds = useCartStore((s) => s.pendingIds);
   const addItem = useCartStore((s) => s.addItem);
   const updateQuantity = useCartStore((s) => s.updateQuantity);
   const toggleWishlist = useCartStore((s) => s.toggleWishlist);
 
+  const isPending = Boolean(pendingIds[medicine.id]);
   const cartEntry = hasHydrated ? items.find((i) => i.medicine.id === medicine.id) : undefined;
   const isWishlisted = hasHydrated ? wishlistIds.includes(medicine.id) : false;
   const discount = calculateDiscountPercent(medicine.mrpPaise, medicine.pricePaise);
@@ -144,9 +146,13 @@ export function MedicineDetailView({
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => {
-                  const saved = toggleWishlist(medicine.id);
-                  toast(saved ? "Saved to wishlist" : "Removed from wishlist");
+                onClick={async () => {
+                  const res = await toggleWishlist(medicine.id, medicine);
+                  if (res.ok) {
+                    toast(res.saved ? "Saved to wishlist" : "Removed from wishlist");
+                  } else {
+                    toast.error("Wishlist update failed", { description: res.reason });
+                  }
                 }}
               >
                 <Heart className={`h-4 w-4 ${isWishlisted ? "fill-rose-500 text-rose-500" : ""}`} />
@@ -158,8 +164,14 @@ export function MedicineDetailView({
                   <button
                     type="button"
                     aria-label="Decrease quantity"
-                    onClick={() => updateQuantity(medicine.id, cartEntry.quantity - 1)}
-                    className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg bg-white text-[#0F172A]"
+                    disabled={isPending}
+                    onClick={async () => {
+                      const res = await updateQuantity(medicine.id, cartEntry.quantity - 1);
+                      if (!res.ok && res.reason) {
+                        toast.error("Cannot update quantity", { description: res.reason });
+                      }
+                    }}
+                    className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg bg-white text-[#0F172A] disabled:opacity-40"
                   >
                     <Minus className="h-4 w-4" />
                   </button>
@@ -170,8 +182,13 @@ export function MedicineDetailView({
                   <button
                     type="button"
                     aria-label="Increase quantity"
-                    onClick={() => updateQuantity(medicine.id, cartEntry.quantity + 1)}
-                    disabled={cartEntry.quantity >= medicine.availableUnits}
+                    onClick={async () => {
+                      const res = await updateQuantity(medicine.id, cartEntry.quantity + 1);
+                      if (!res.ok && res.reason) {
+                        toast.error("Cannot update quantity", { description: res.reason });
+                      }
+                    }}
+                    disabled={isPending || cartEntry.quantity >= medicine.availableUnits}
                     className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg bg-white text-[#0F172A] disabled:opacity-40"
                   >
                     <Plus className="h-4 w-4" />
@@ -181,8 +198,8 @@ export function MedicineDetailView({
                 <Button
                   type="button"
                   disabled={!medicine.inStock || medicine.availableUnits <= 0}
-                  onClick={() => {
-                    const res = addItem(medicine, 1);
+                  onClick={async () => {
+                    const res = await addItem(medicine, 1);
                     if (res.added) {
                       toast.success(`Added ${medicine.name} to cart`);
                     } else {

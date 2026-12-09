@@ -3,17 +3,19 @@ import { ArrowLeft } from "lucide-react";
 import { AddressesView } from "@/components/customer/addresses-view";
 import { CustomerShell } from "@/components/customer/customer-shell";
 import { requirePageAuth } from "@/lib/rbac";
+import { accountServerService } from "@/services/account.server";
 
 export const dynamic = "force-dynamic";
 
 export default async function AddressesPage() {
   const actor = await requirePageAuth("/profile/addresses");
+  const initialAddresses = await accountServerService.listAddresses(actor.userId);
 
   return (
     <CustomerShell
       breadcrumb="Delivery Addresses"
-      title="Delivery Hubs & Addresses"
-      subtitle="Choose your preferred city hub for storefront delivery estimates."
+      title="Delivery Addresses"
+      subtitle="Add, edit, delete, and manage your default doorstep delivery address."
       customerName={actor.name}
       customerEmail={actor.email}
       customerRole={actor.role}
@@ -26,7 +28,7 @@ export default async function AddressesPage() {
           <ArrowLeft className="h-3.5 w-3.5" />
           Back to Profile
         </Link>
-        <AddressesView />
+        <AddressesView initialAddresses={initialAddresses} defaultRecipientName={actor.name} />
       </div>
     </CustomerShell>
   );

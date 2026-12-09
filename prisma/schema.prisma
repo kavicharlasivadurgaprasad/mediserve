@@ -101,9 +101,11 @@ model Address {
   phone         String
   line1         String
   line2         String?
+  landmark      String?
   city          String
   state         String
   postalCode    String
+  country       String   @default("India")
   isDefault     Boolean  @default(false)
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
@@ -111,6 +113,7 @@ model Address {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
+  @@index([userId, isDefault])
 }
 
 model Category {
@@ -225,6 +228,7 @@ model WishlistItem {
   medicine Medicine @relation(fields: [medicineId], references: [id], onDelete: Cascade)
 
   @@unique([userId, medicineId])
+  @@index([userId, createdAt])
 }
 
 model Cart {
@@ -238,17 +242,20 @@ model Cart {
 }
 
 model CartItem {
-  id         String   @id @default(cuid())
-  cartId     String
-  medicineId String
-  quantity   Int
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
+  id                  String   @id @default(cuid())
+  cartId              String
+  medicineId          String
+  quantity            Int
+  unitPricePaiseAtAdd Int      @default(0)
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
 
   cart     Cart     @relation(fields: [cartId], references: [id], onDelete: Cascade)
   medicine Medicine @relation(fields: [medicineId], references: [id], onDelete: Cascade)
 
   @@unique([cartId, medicineId])
+  @@index([cartId])
+  @@index([medicineId])
 }
 
 model Prescription {

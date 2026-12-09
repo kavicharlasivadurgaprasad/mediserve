@@ -2,14 +2,25 @@
 import bcrypt from "bcryptjs";
 import { UserRole } from "@prisma/client";
 import { NextRequest } from "next/server";
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { POST as registerPost } from "@/app/api/auth/register/route";
+
+vi.mock("@/lib/auth", () => ({
+  auth: vi.fn().mockResolvedValue(null),
+}));
+import { GET as addressesGet } from "@/app/api/addresses/route";
+import { GET as cartGet, POST as cartPost } from "@/app/api/cart/route";
 import { GET as categoriesGet } from "@/app/api/categories/route";
 import { GET as medicineBySlugGet } from "@/app/api/medicines/[slug]/route";
 import { GET as medicinesGet } from "@/app/api/medicines/route";
+import { GET as profileGet } from "@/app/api/profile/route";
+import { GET as wishlistGet } from "@/app/api/wishlist/route";
 import { prisma } from "@/lib/db";
 import { resetRateLimitStore } from "@/lib/rate-limit";
+import { accountServerService } from "@/services/account.server";
+import { cartServerService } from "@/services/cart.server";
 import { catalogueServerService } from "@/services/catalogue.server";
+import { wishlistServerService } from "@/services/wishlist.server";
 
 describe("PostgreSQL schema constraints, immutability, and customer registration", () => {
   const testEmails: string[] = [];
@@ -266,5 +277,206 @@ describe("PostgreSQL schema constraints, immutability, and customer registration
       { params: Promise.resolve({ slug: "missing-product" }) }
     );
     expect(missingRes.status).toBe(404);
+  });
+
+  it("persists cart, wishlist, profile, and single-default addresses with zero inventory deduction and strict cross-customer isolation", async () => {
+    const stamp = Date.now();
+    const emailA = `vitest.cust.a.${stamp}@mediserve.test`;
+    const emailB = `vitest.cust.b.${stamp}@mediserve.test`;
+    testEmails.push(emailA, emailB);
+
+    const [resA, resB] = await Promise.all([
+      registerPost(
+        new Request("http://127.0.0.1:3000/api/auth/register", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-forwarded-for": "10.10.1.1" },
+          body: JSON.stringify({
+            name: "Customer Alpha",
+            email: emailA,
+            password: "Password#2026",
+          }),
+        })
+      ),
+      registerPost(
+        new Request("http://127.0.0.1:3000/api/auth/register", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-forwarded-for": "10.10.1.2" },
+          body: JSON.stringify({ name: "Customer Beta", email: emailB, password: "Password#2026" }),
+        })
+      ),
+    ]);
+    expect(resA.status).toBe(201);
+    expect(resB.status).toBe(201);
+
+    const userA = ((await resA.json()) as { user: { id: string } }).user;
+    const userB = ((await resB.json()) as { user: { id: string } }).user;
+
+    const calciwell = await catalogueServerService.getMedicineBySlug("calciwell-d3-60k-softgels");
+    const aeroClear = await catalogueServerService.getMedicineBySlug(
+      "aeroclear-budesonide-inhaler"
+    );
+    const septiSpray = await catalogueServerService.getMedicineBySlug(
+      "septispray-povidone-iodine-mist"
+    );
+    expect(calciwell).not.toBeNull();
+    expect(aeroClear).not.toBeNull();
+    expect(septiSpray).not.toBeNull();
+
+    // Capture inventory batches BEFORE cart mutations
+    const batchesBefore = await prisma.inventoryBatch.findMany({
+      where: { medicineId: calciwell!.id },
+      orderBy: { id: "asc" },
+      select: { id: true, quantityAvailable: true, quantityReserved: true },
+    });
+
+    // Concurrent cart adds serialize safely without overwriting counts
+    await Promise.all([
+      cartServerService.addItem(userA.id, calciwell!.id, 1),
+      cartServerService.addItem(userA.id, calciwell!.id, 2),
+    ]);
+    let cartA = await cartServerService.addItem(userA.id, aeroClear!.id, 1);
+    expect(cartA.itemCount).toBe(4);
+    expect(cartA.hasRxItems).toBe(true);
+    expect(cartA.subtotalPaise).toBe(calciwell!.pricePaise * 3 + aeroClear!.pricePaise);
+
+    // Inventory MUST NOT be reserved or deducted during cart operations
+    const batchesAfter = await prisma.inventoryBatch.findMany({
+      where: { medicineId: calciwell!.id },
+      orderBy: { id: "asc" },
+      select: { id: true, quantityAvailable: true, quantityReserved: true },
+    });
+    expect(batchesAfter).toEqual(batchesBefore);
+
+    // Price-change detection (simulate snapshot change in DB safely without touching Medicine price)
+    const firstItem = cartA.items.find((i) => i.medicineId === calciwell!.id)!;
+    await prisma.cartItem.update({
+      where: { id: firstItem.id },
+      data: { unitPricePaiseAtAdd: calciwell!.pricePaise - 1000 },
+    });
+    const cartAfterPriceChange = await cartServerService.getCart(userA.id);
+    expect(cartAfterPriceChange.hasPriceChanges).toBe(true);
+    expect(cartAfterPriceChange.subtotalPaise).toBe(
+      calciwell!.pricePaise * 3 + aeroClear!.pricePaise
+    );
+
+    // Invalid quantities and expired medicine rejected
+    await expect(cartServerService.setItemQuantity(userA.id, calciwell!.id, 21)).rejects.toThrow();
+    await expect(cartServerService.addItem(userA.id, septiSpray!.id, 1)).rejects.toThrow(
+      /out of stock|expired/i
+    );
+
+    // Customer B cart is isolated and cannot delete Customer A items
+    const cartB = await cartServerService.getCart(userB.id);
+    expect(cartB.itemCount).toBe(0);
+    await expect(cartServerService.removeItem(userB.id, calciwell!.id)).rejects.toThrow(
+      /not in your cart/i
+    );
+
+    // Update qty & remove item
+    cartA = await cartServerService.setItemQuantity(userA.id, calciwell!.id, 2);
+    expect(cartA.itemCount).toBe(3);
+    cartA = await cartServerService.removeItem(userA.id, aeroClear!.id);
+    expect(cartA.itemCount).toBe(2);
+
+    // Wishlist duplicate prevention & atomic moveToCart
+    await wishlistServerService.addItem(userA.id, aeroClear!.id);
+    const wishAfterDup = await wishlistServerService.addItem(userA.id, aeroClear!.id);
+    expect(wishAfterDup).toHaveLength(1);
+
+    const moved = await wishlistServerService.moveToCart(userA.id, aeroClear!.id);
+    expect(moved.wishlist).toHaveLength(0);
+    expect(moved.cart.items.some((i) => i.medicineId === aeroClear!.id)).toBe(true);
+
+    // Expired item cannot move from wishlist to cart
+    await wishlistServerService.addItem(userA.id, septiSpray!.id);
+    await expect(wishlistServerService.moveToCart(userA.id, septiSpray!.id)).rejects.toThrow(
+      /out of stock|expired/i
+    );
+
+    // Profile update + AuditLog
+    const updatedProfile = await accountServerService.updateProfile(userA.id, {
+      name: "Customer Alpha Updated",
+      phone: "+919876543210",
+    });
+    expect(updatedProfile.name).toBe("Customer Alpha Updated");
+    expect(updatedProfile.phone).toBe("+919876543210");
+    expect(updatedProfile.role).toBe(UserRole.CUSTOMER);
+
+    // Delivery addresses: single-default enforcement + partial unique index + cross-customer 403 IDOR block
+    const addrHome = await accountServerService.createAddress(userA.id, {
+      label: "Home",
+      recipientName: "Customer Alpha",
+      phone: "+919876543210",
+      line1: "12-45 Jubilee Ridge Road",
+      line2: null,
+      landmark: "Near Care Metro",
+      city: "Hyderabad",
+      state: "Telangana",
+      postalCode: "500032",
+      country: "India",
+      isDefault: true,
+    });
+    const addrWork = await accountServerService.createAddress(userA.id, {
+      label: "Work",
+      recipientName: "Customer Alpha",
+      phone: "+919876543210",
+      line1: "Cyber Towers Floor 6",
+      line2: "HITEC City",
+      landmark: null,
+      city: "Hyderabad",
+      state: "Telangana",
+      postalCode: "500081",
+      country: "India",
+      isDefault: false,
+    });
+    expect(addrHome.isDefault).toBe(true);
+    expect(addrWork.isDefault).toBe(false);
+
+    await accountServerService.setDefaultAddress(userA.id, addrWork.id);
+    const listAfterDefault = await accountServerService.listAddresses(userA.id);
+    expect(listAfterDefault.filter((a) => a.isDefault).map((a) => a.id)).toEqual([addrWork.id]);
+
+    // PostgreSQL partial unique index strictly blocks creating two defaults for one user
+    await expect(
+      prisma.address.update({ where: { id: addrHome.id }, data: { isDefault: true } })
+    ).rejects.toThrow();
+
+    // Cross-customer IDOR attempts strictly rejected with 403 FORBIDDEN
+    await expect(accountServerService.getAddressById(userB.id, addrWork.id)).rejects.toThrow(
+      /Access denied/i
+    );
+    await expect(accountServerService.setDefaultAddress(userB.id, addrWork.id)).rejects.toThrow(
+      /Access denied/i
+    );
+    await expect(accountServerService.deleteAddress(userB.id, addrWork.id)).rejects.toThrow(
+      /Access denied/i
+    );
+
+    // Deleting default promotes remaining address automatically
+    await accountServerService.deleteAddress(userA.id, addrWork.id);
+    const remaining = await accountServerService.listAddresses(userA.id);
+    expect(remaining).toHaveLength(1);
+    expect(remaining[0]?.id).toBe(addrHome.id);
+    expect(remaining[0]?.isDefault).toBe(true);
+  });
+
+  it("blocks unauthenticated customer API calls (401) and cross-origin CSRF POSTs (403)", async () => {
+    expect((await cartGet()).status).toBe(401);
+    expect((await wishlistGet()).status).toBe(401);
+    expect((await profileGet()).status).toBe(401);
+    expect((await addressesGet()).status).toBe(401);
+
+    const csrfRes = await cartPost(
+      new Request("http://127.0.0.1:3000/api/cart", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Host: "127.0.0.1:3000",
+          Origin: "https://evil-attacker.example",
+        },
+        body: JSON.stringify({ medicineId: "med_12345678", quantity: 1 }),
+      })
+    );
+    expect(csrfRes.status).toBe(403);
   });
 });

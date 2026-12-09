@@ -154,7 +154,7 @@ test("WebGL fallback and reduced-motion accessibility preserve navigation and re
 test("Real customer registration, route protection, personalized /shop, session persistence, logout, and login work end-to-end", async ({
   browser,
 }) => {
-  test.setTimeout(180_000);
+  test.setTimeout(300_000);
   const context = await browser.newContext({
     viewport: { width: 1440, height: 900 },
     recordVideo: { dir: `${SCRATCH_DIR}/videos`, size: { width: 800, height: 500 } },
@@ -299,15 +299,122 @@ test("Real customer registration, route protection, personalized /shop, session 
   await page.goto("/medicines/septispray-povidone-iodine-mist");
   await expect(page.getByRole("button", { name: /Out of Stock/i }).first()).toBeDisabled();
 
-  // 5. Verify remaining authenticated customer routes render with real customer profile
+  // 5. Verify persistent cart, wishlist, profile & delivery addresses across sessions and two accounts
+  // Update quantity in /cart and verify subtotal + refresh persistence
+  await page.goto("/cart");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(/Your Care Cart/i);
+  await page
+    .getByRole("button", { name: /^Increase /i })
+    .first()
+    .click();
+  await expect(page.getByText(/Items \(2\)/i)).toBeVisible({ timeout: 10000 });
+  await page.reload();
+  await expect(page.getByText(/Items \(2\)/i)).toBeVisible({ timeout: 10000 });
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: `${SCRATCH_DIR}/cart-desktop-1440.png` });
+
+  // Remove item and verify empty cart state, then re-add from /wishlist via Move to Cart
+  await page
+    .getByRole("button", { name: /^Remove /i })
+    .first()
+    .click();
+  await expect(page.getByText(/Your care cart is currently empty/i)).toBeVisible({
+    timeout: 10000,
+  });
+
+  await page.goto("/wishlist");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(
+    /Saved Medicines & Essentials/i
+  );
+  await expect(page.getByText(/CalciWell D3 60K/i)).toBeVisible();
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: `${SCRATCH_DIR}/wishlist-desktop-1440.png` });
+  await page
+    .getByRole("button", { name: /Move to Cart/i })
+    .first()
+    .click();
+  await expect(page.getByText(/No saved medicines yet/i)).toBeVisible({ timeout: 10000 });
+
+  // Save another medicine to wishlist so wishlist persistence across sessions can also be checked
+  await page.goto("/medicines/aeroclear-budesonide-inhaler");
+  await page.getByRole("button", { name: /^Save$/i }).click();
+  await expect(page.getByText(/Saved to wishlist/i)).toBeVisible({ timeout: 10000 });
+
+  // Update customer profile display name & Indian mobile number
+  const updatedCustomerName = `${customerName} Updated`;
+  await page.goto("/profile");
+  await expect(page.getByRole("heading", { level: 2, name: customerName })).toBeVisible();
+  await expect(page.getByText(uniqueEmail)).toBeVisible();
+  await page.getByLabel("Display Name").fill(updatedCustomerName);
+  await page.getByLabel(/Indian Mobile Number/i).fill("9876543210");
+  await page.getByRole("button", { name: /Save Profile/i }).click();
+  await expect(page.getByRole("heading", { level: 2, name: updatedCustomerName })).toBeVisible({
+    timeout: 10000,
+  });
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: `${SCRATCH_DIR}/profile-desktop-1440.png` });
+
+  // Create, set default, edit, and delete delivery addresses
+  await page.goto("/profile/addresses");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(/Delivery Addresses/i);
+  await page.getByRole("button", { name: /Add Delivery Address/i }).click();
+  await page.getByLabel("Contact Mobile Number").fill("9876543210");
+  await page.getByLabel("Address Line 1").fill("Flat 302, Sapphire Heights");
+  await page.getByLabel("City", { exact: true }).fill("Hyderabad");
+  await page.getByLabel("State").fill("Telangana");
+  await page.getByLabel("PIN Code").fill("500032");
+  await page.getByRole("button", { name: /Save Address/i }).click();
+  await expect(page.getByText(/Flat 302, Sapphire Heights/i)).toBeVisible({ timeout: 10000 });
+
+  // Add second address & promote to Default
+  await page.getByRole("button", { name: /Add Delivery Address/i }).click();
+  await page.getByRole("button", { name: /^Work$/i }).click();
+  await page.getByLabel("Contact Mobile Number").fill("9876543211");
+  await page.getByLabel("Address Line 1").fill("Tower B, Mindspace Tech Park");
+  await page.getByLabel("City", { exact: true }).fill("Hyderabad");
+  await page.getByLabel("State").fill("Telangana");
+  await page.getByLabel("PIN Code").fill("500081");
+  await page.getByRole("button", { name: /Save Address/i }).click();
+  await expect(page.getByText(/Tower B, Mindspace Tech Park/i)).toBeVisible({ timeout: 10000 });
+
+  await page
+    .getByRole("button", { name: /Set as Default/i })
+    .first()
+    .click();
+  await expect(page.getByText(/Default Address/i)).toBeVisible({ timeout: 10000 });
+
+  // Edit first address and delete the second address
+  await page
+    .getByRole("button", { name: /^Edit$/i })
+    .first()
+    .click();
+  await page.getByLabel(/Landmark/i).fill("Opposite Clinical Care Hub");
+  await page.getByRole("button", { name: /Update Address/i }).click();
+  await expect(page.getByText(/Opposite Clinical Care Hub/i)).toBeVisible({ timeout: 10000 });
+
+  await page
+    .getByRole("button", { name: /^Delete /i })
+    .last()
+    .click();
+  await page.getByRole("button", { name: /Confirm Delete/i }).click();
+  await expect(page.getByText(/Saved Delivery Addresses \(1\)/i)).toBeVisible({ timeout: 10000 });
+
+  const addressesListRes = await page.request.get("/api/addresses");
+  expect(addressesListRes.status()).toBe(200);
+  const addressesPayload = (await addressesListRes.json()) as {
+    addresses: Array<{ id: string; label: string }>;
+  };
+  expect(addressesPayload.addresses.length).toBe(1);
+  const retainedAddressId = addressesPayload.addresses[0]!.id;
+
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: `${SCRATCH_DIR}/addresses-desktop-1440.png` });
+
+  // Verify remaining authenticated routes cleanly
   const customerRoutes: Array<[string, RegExp]> = [
-    ["/cart", /Your Care Cart/i],
-    ["/wishlist", /Saved Medicines & Essentials/i],
     ["/prescriptions", /Prescription Upload & Review/i],
     ["/orders", /Orders & Delivery Tracking/i],
     ["/orders/sample-tracking", /Order Tracking Preview/i],
-    ["/profile", /Your MediServe Profile/i],
-    ["/profile/addresses", /Delivery Hubs & Addresses/i],
     ["/checkout", /Checkout & Prescription Gate/i],
   ];
   for (const [route, headingRegex] of customerRoutes) {
@@ -316,11 +423,8 @@ test("Real customer registration, route protection, personalized /shop, session 
       timeout: 20000,
     });
   }
-  await page.goto("/profile");
-  await expect(page.getByRole("heading", { level: 2, name: customerName })).toBeVisible();
-  await expect(page.getByText(uniqueEmail)).toBeVisible();
 
-  // Mobile responsive /shop check while authenticated
+  // Mobile responsive /shop and /cart checks while authenticated
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/shop");
   await page.waitForTimeout(450);
@@ -330,7 +434,21 @@ test("Real customer registration, route protection, personalized /shop, session 
   expect(shopMobileOverflow).toBe(false);
   await page.screenshot({ path: `${SCRATCH_DIR}/shop-mobile-390.png` });
 
-  // 5. Logout clears session and restores /shop protection
+  await page.goto("/cart");
+  await page.waitForTimeout(350);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)).toBe(
+    false
+  );
+  await page.screenshot({ path: `${SCRATCH_DIR}/cart-mobile-390.png` });
+
+  await page.goto("/profile/addresses");
+  await page.waitForTimeout(350);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)).toBe(
+    false
+  );
+  await page.screenshot({ path: `${SCRATCH_DIR}/addresses-mobile-390.png` });
+
+  // 6. Logout clears session and restores /shop protection
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/profile");
   await page.getByRole("button", { name: /^Sign Out$/i }).click();
@@ -339,7 +457,7 @@ test("Real customer registration, route protection, personalized /shop, session 
   await page.goto("/shop");
   await expect(page).toHaveURL(/\/login\?callbackUrl=%2Fshop$/);
 
-  // 6. Real /login error handling + successful re-authentication
+  // 7. Real /login error handling + re-authentication restores persisted cart & wishlist
   await page.getByLabel("Email address").fill(uniqueEmail);
   await page.getByLabel(/^Password$/i).fill("WrongPassword#99");
   await page.getByRole("button", { name: /^Sign in$/i }).click();
@@ -350,7 +468,52 @@ test("Real customer registration, route protection, personalized /shop, session 
   await page.getByLabel(/^Password$/i).fill(password);
   await page.getByRole("button", { name: /^Sign in$/i }).click();
   await expect(page).toHaveURL(/\/shop$/, { timeout: 20000 });
-  await expect(page.getByText(`Welcome back, ${customerName}`)).toBeVisible();
+  await expect(page.getByText(`Welcome back, ${updatedCustomerName}`)).toBeVisible();
+
+  await page.goto("/cart");
+  await expect(page.getByText(/CalciWell D3 60K/i)).toBeVisible({ timeout: 10000 });
+  await page.goto("/wishlist");
+  await expect(page.getByText(/AeroClear 200 MDI/i)).toBeVisible({ timeout: 10000 });
+
+  // 8. Second independent browser session for SAME customer shows exact same persisted cart & wishlist
+  const context2 = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const page2 = await context2.newPage();
+  await page2.goto("/login");
+  await page2.getByLabel("Email address").fill(uniqueEmail);
+  await page2.getByLabel(/^Password$/i).fill(password);
+  await page2.getByRole("button", { name: /^Sign in$/i }).click();
+  await expect(page2).toHaveURL(/\/shop$/, { timeout: 20000 });
+  await page2.goto("/cart");
+  await expect(page2.getByText(/CalciWell D3 60K/i)).toBeVisible({ timeout: 10000 });
+  await page2.close();
+  await context2.close();
+
+  // 9. Second distinct synthetic customer cannot see Customer A's cart/wishlist or access Customer A's address
+  const context3 = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const page3 = await context3.newPage();
+  const emailB = `rohan.kulkarni.${Date.now()}@mediserve.test`;
+  await page3.goto("/register");
+  await page3.getByLabel("Full Name").fill("Rohan Kulkarni");
+  await page3.getByLabel("Email address").fill(emailB);
+  await page3.getByLabel(/^Password$/i).fill(password);
+  await page3.getByLabel("Confirm Password").fill(password);
+  await page3.getByRole("button", { name: /Create Account/i }).click();
+  await expect(page3).toHaveURL(/\/shop$/, { timeout: 20000 });
+
+  await page3.goto("/cart");
+  await expect(page3.getByText(/Your care cart is currently empty/i)).toBeVisible();
+  const idorAddressRes = await page3.request.get(`/api/addresses/${retainedAddressId}`);
+  expect(idorAddressRes.status()).toBe(403);
+  await page3.close();
+  await context3.close();
+
+  // Unauthenticated API checks against live Next.js server return 401
+  const guestContext = await browser.newContext();
+  expect((await guestContext.request.get("/api/cart")).status()).toBe(401);
+  expect((await guestContext.request.get("/api/wishlist")).status()).toBe(401);
+  expect((await guestContext.request.get("/api/profile")).status()).toBe(401);
+  expect((await guestContext.request.get("/api/addresses")).status()).toBe(401);
+  await guestContext.close();
 
   await page.close();
   await context.close();

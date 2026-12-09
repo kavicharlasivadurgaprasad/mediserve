@@ -1,48 +1,38 @@
 import Link from "next/link";
-import { ArrowRight, FileUp, Heart, MapPin, Package, ShieldCheck, UserCircle2 } from "lucide-react";
-import { LogoutButton } from "@/components/auth/logout-button";
+import { ArrowRight, FileUp, Heart, MapPin, Package, ShieldCheck, ShoppingBag } from "lucide-react";
 import { CustomerShell } from "@/components/customer/customer-shell";
-import { Badge } from "@/components/ui/badge";
+import { ProfileEditor } from "@/components/customer/profile-editor";
 import { requirePageAuth } from "@/lib/rbac";
+import { accountServerService } from "@/services/account.server";
+import { cartServerService } from "@/services/cart.server";
+import { wishlistServerService } from "@/services/wishlist.server";
 
 export const dynamic = "force-dynamic";
 
 export default async function ProfilePage() {
   const actor = await requirePageAuth("/profile");
 
+  const [profile, addresses, cartCounts, wishlistItems] = await Promise.all([
+    accountServerService.getProfile(actor.userId),
+    accountServerService.listAddresses(actor.userId),
+    cartServerService.getCartCount(actor.userId),
+    wishlistServerService.listWishlist(actor.userId),
+  ]);
+
+  const defaultAddr = addresses.find((a) => a.isDefault) ?? addresses[0] ?? null;
+
   return (
     <CustomerShell
       breadcrumb="Profile"
       title="Your MediServe Profile"
-      subtitle="Manage your account details, saved delivery addresses, prescriptions, and order history."
-      customerName={actor.name}
-      customerEmail={actor.email}
+      subtitle="Manage your account details, saved delivery addresses, cart, wishlist, and prescriptions."
+      customerName={profile.name}
+      customerEmail={profile.email}
       customerRole={actor.role}
     >
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <div className="rounded-3xl border border-[#DCE6F2] bg-white p-6 shadow-xs sm:p-8 lg:col-span-5">
-          <div className="flex items-center gap-4">
-            <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#DFF4FF] text-[#2563EB]">
-              <UserCircle2 className="h-8 w-8" />
-            </div>
-            <div className="min-w-0">
-              <Badge variant="sapphire">
-                {actor.role === "CUSTOMER" ? "Verified Patient Account" : actor.role}
-              </Badge>
-              <h2 className="font-display mt-1.5 truncate text-lg font-bold text-[#0F172A]">
-                {actor.name}
-              </h2>
-              <p className="truncate text-xs text-slate-500">{actor.email}</p>
-            </div>
-          </div>
-
-          <p className="mt-4 text-sm leading-relaxed text-slate-600">
-            Your session is authenticated with encrypted credentials and backed by PostgreSQL.
-          </p>
-
-          <div className="mt-6 flex flex-wrap gap-3">
-            <LogoutButton />
-          </div>
+        <div className="lg:col-span-5">
+          <ProfileEditor initialProfile={profile} />
         </div>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:col-span-7">
@@ -51,25 +41,39 @@ export default async function ProfilePage() {
               href: "/profile/addresses",
               icon: MapPin,
               title: "Delivery Addresses",
-              desc: "Choose delivery hub coverage or review address structure.",
+              desc: defaultAddr
+                ? `${addresses.length} saved · Default: ${defaultAddr.label} (${defaultAddr.city} ${defaultAddr.postalCode})`
+                : "Add and manage Indian doorstep delivery addresses.",
             },
             {
-              href: "/prescriptions",
-              icon: FileUp,
-              title: "Prescriptions",
-              desc: "Manage prescription submissions and pharmacist review status.",
-            },
-            {
-              href: "/orders",
-              icon: Package,
-              title: "Order History",
-              desc: "View order milestones and tracking status.",
+              href: "/cart",
+              icon: ShoppingBag,
+              title: "Care Cart",
+              desc:
+                cartCounts.itemCount > 0
+                  ? `${cartCounts.itemCount} unit(s) saved across ${cartCounts.distinctItemCount} medicine(s).`
+                  : "Review saved medicines and estimated order totals.",
             },
             {
               href: "/wishlist",
               icon: Heart,
               title: "Saved Wishlist",
-              desc: "Quick access to medicines saved locally in your browser.",
+              desc:
+                wishlistItems.length > 0
+                  ? `${wishlistItems.length} medicine(s) saved for quick refills.`
+                  : "Quick access to medicines saved to your account.",
+            },
+            {
+              href: "/prescriptions",
+              icon: FileUp,
+              title: "Prescriptions",
+              desc: "View prescription verification requirements before checkout.",
+            },
+            {
+              href: "/orders",
+              icon: Package,
+              title: "Order History",
+              desc: "View order milestones and tracking updates once checkout launches.",
             },
           ].map((card) => {
             const Icon = card.icon;
@@ -94,11 +98,12 @@ export default async function ProfilePage() {
               </Link>
             );
           })}
+
           <div className="flex items-center gap-3 rounded-2xl border border-[#7DD3FC]/55 bg-[#DFF4FF]/55 p-4 text-xs text-[#14243D] sm:col-span-2">
             <ShieldCheck className="h-4 w-4 shrink-0 text-[#2563EB]" />
             <span>
-              Signed-in customer session active. Prescription processing and Razorpay checkout
-              arrive in the next backend milestones.
+              Your cart, wishlist, profile, and delivery addresses persist securely in PostgreSQL
+              with strict per-customer access control.
             </span>
           </div>
         </div>

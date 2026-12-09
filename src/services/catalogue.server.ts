@@ -32,7 +32,7 @@ const ALLOWED_COLLECTION_TAGS = new Set<CollectionTag>([
   "essentials",
 ]);
 
-const MEDICINE_PUBLIC_SELECT = {
+export const MEDICINE_PUBLIC_SELECT = {
   id: true,
   slug: true,
   name: true,
@@ -48,10 +48,12 @@ const MEDICINE_PUBLIC_SELECT = {
   storageInstructions: true,
   imageUrl: true,
   collectionTags: true,
+  isActive: true,
   category: {
     select: {
       slug: true,
       name: true,
+      isActive: true,
     },
   },
   images: {
@@ -75,7 +77,9 @@ const MEDICINE_PUBLIC_SELECT = {
   },
 } satisfies Prisma.MedicineSelect;
 
-type PublicMedicineRow = Prisma.MedicineGetPayload<{ select: typeof MEDICINE_PUBLIC_SELECT }>;
+export type PublicMedicineRow = Prisma.MedicineGetPayload<{
+  select: typeof MEDICINE_PUBLIC_SELECT;
+}>;
 
 function resolveCategoryIconKey(iconName: string | null): Category["iconKey"] {
   if (iconName && ALLOWED_ICON_KEYS.has(iconName as Category["iconKey"])) {
@@ -84,8 +88,11 @@ function resolveCategoryIconKey(iconName: string | null): Category["iconKey"] {
   return "activity";
 }
 
-function mapMedicineRow(row: PublicMedicineRow, now: Date): Medicine {
-  const inventory = computeAvailableInventory(row.batches, now);
+export function mapMedicineRow(row: PublicMedicineRow, now: Date): Medicine {
+  const isAvailableRecord = row.isActive && row.category.isActive;
+  const inventory = isAvailableRecord
+    ? computeAvailableInventory(row.batches, now)
+    : { availableUnits: 0, inStock: false, nearestExpiryLabel: "Unavailable" };
   const collectionTags = row.collectionTags.filter((tag): tag is CollectionTag =>
     ALLOWED_COLLECTION_TAGS.has(tag as CollectionTag)
   );

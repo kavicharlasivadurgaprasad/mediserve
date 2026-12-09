@@ -23,18 +23,20 @@ export function MedicineCard({ medicine, className }: MedicineCardProps) {
   const items = useCartStore((s) => s.items);
   const wishlistIds = useCartStore((s) => s.wishlistIds);
   const hasHydrated = useCartStore((s) => s.hasHydrated);
+  const pendingIds = useCartStore((s) => s.pendingIds);
   const addItem = useCartStore((s) => s.addItem);
   const updateQuantity = useCartStore((s) => s.updateQuantity);
   const toggleWishlist = useCartStore((s) => s.toggleWishlist);
 
+  const isPending = Boolean(pendingIds[medicine.id]);
   const cartEntry = hasHydrated
     ? items.find((item) => item.medicine.id === medicine.id)
     : undefined;
   const isWishlisted = hasHydrated ? wishlistIds.includes(medicine.id) : false;
   const discount = calculateDiscountPercent(medicine.mrpPaise, medicine.pricePaise);
 
-  const handleAdd = () => {
-    const result = addItem(medicine, 1);
+  const handleAdd = async () => {
+    const result = await addItem(medicine, 1);
     if (result.added) {
       toast.success(`Added ${medicine.name} to cart`, {
         description: medicine.requiresPrescription
@@ -46,9 +48,24 @@ export function MedicineCard({ medicine, className }: MedicineCardProps) {
     }
   };
 
-  const handleWishlist = () => {
-    const saved = toggleWishlist(medicine.id);
-    toast(saved ? `Saved ${medicine.name} to wishlist` : `Removed ${medicine.name} from wishlist`);
+  const handleWishlist = async () => {
+    const result = await toggleWishlist(medicine.id, medicine);
+    if (result.ok) {
+      toast(
+        result.saved
+          ? `Saved ${medicine.name} to wishlist`
+          : `Removed ${medicine.name} from wishlist`
+      );
+    } else {
+      toast.error("Wishlist update failed", { description: result.reason });
+    }
+  };
+
+  const handleStepperChange = async (nextQty: number) => {
+    const result = await updateQuantity(medicine.id, nextQty);
+    if (!result.ok && result.reason) {
+      toast.error("Cannot update quantity", { description: result.reason });
+    }
   };
 
   return (
@@ -163,8 +180,9 @@ export function MedicineCard({ medicine, className }: MedicineCardProps) {
                 <button
                   type="button"
                   aria-label={`Decrease quantity of ${medicine.name}`}
-                  onClick={() => updateQuantity(medicine.id, cartEntry.quantity - 1)}
-                  className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg bg-white text-[#0F172A] shadow-xs transition-colors hover:bg-[#DFF4FF] hover:text-[#2563EB] focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:outline-none"
+                  onClick={() => void handleStepperChange(cartEntry.quantity - 1)}
+                  disabled={isPending}
+                  className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg bg-white text-[#0F172A] shadow-xs transition-colors hover:bg-[#DFF4FF] hover:text-[#2563EB] focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:outline-none disabled:opacity-50"
                 >
                   <Minus className="h-4 w-4" />
                 </button>
@@ -175,8 +193,8 @@ export function MedicineCard({ medicine, className }: MedicineCardProps) {
                 <button
                   type="button"
                   aria-label={`Increase quantity of ${medicine.name}`}
-                  onClick={() => updateQuantity(medicine.id, cartEntry.quantity + 1)}
-                  disabled={cartEntry.quantity >= medicine.availableUnits}
+                  onClick={() => void handleStepperChange(cartEntry.quantity + 1)}
+                  disabled={isPending || cartEntry.quantity >= medicine.availableUnits}
                   className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg bg-white text-[#0F172A] shadow-xs transition-colors hover:bg-[#DFF4FF] hover:text-[#2563EB] focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:outline-none disabled:opacity-40"
                 >
                   <Plus className="h-4 w-4" />
@@ -193,8 +211,8 @@ export function MedicineCard({ medicine, className }: MedicineCardProps) {
                 <Button
                   type="button"
                   variant="outline"
-                  onClick={handleAdd}
-                  disabled={!medicine.inStock || medicine.availableUnits <= 0}
+                  onClick={() => void handleAdd()}
+                  disabled={isPending || !medicine.inStock || medicine.availableUnits <= 0}
                   className="h-11 w-full justify-center border-[#DCE6F2] font-semibold hover:border-[#2563EB] hover:bg-[#2563EB] hover:text-white disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-500 disabled:opacity-100 disabled:hover:border-slate-200 disabled:hover:bg-slate-100 disabled:hover:text-slate-500"
                 >
                   <ShoppingBag className="h-4 w-4" />

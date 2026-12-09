@@ -94,3 +94,66 @@ export interface DemoStory {
   careScenario: string;
   quote: string;
 }
+
+export interface CartItemView {
+  id: string;
+  medicineId: string;
+  quantity: number;
+  unitPricePaiseAtAdd: number;
+  currentUnitPricePaise: number;
+  lineTotalPaise: number;
+  priceChanged: boolean;
+  priceDeltaPaise: number;
+  isUnavailable: boolean;
+  exceedsAvailableStock: boolean;
+  medicine: Medicine;
+}
+
+export interface CartSnapshot {
+  cartId: string;
+  items: CartItemView[];
+  itemCount: number;
+  distinctItemCount: number;
+  subtotalPaise: number;
+  deliveryFeePaise: number;
+  totalPaise: number;
+  freeDeliveryProgressPercent: number;
+  amountToFreeDeliveryPaise: number;
+  hasRxItems: boolean;
+  hasUnavailableItems: boolean;
+  hasPriceChanges: boolean;
+}
+
+export interface WishlistItemView {
+  id: string;
+  medicineId: string;
+  addedAt: string;
+  isUnavailable: boolean;
+  medicine: Medicine;
+}
+
+export interface CustomerProfile {
+  id: string;
+  name: string;
+  email: string;
+  phone: string | null;
+  role: string;
+  createdAt: string;
+}
+
+export interface CustomerAddress {
+  id: string;
+  label: string;
+  recipientName: string;
+  phone: string;
+  line1: string;
+  line2: string | null;
+  landmark: string | null;
+  city: string;
+  state: string;
+  postalCode: string;
+  country: string;
+  isDefault: boolean;
+  createdAt: string;
+  updatedAt: string;
+}

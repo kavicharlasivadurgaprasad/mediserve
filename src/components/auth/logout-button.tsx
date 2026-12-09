@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { signOut } from "next-auth/react";
 import { Loader2, LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useCartStore } from "@/stores/cart-store";
 
 export function LogoutButton({
   variant = "outline",
@@ -19,6 +20,7 @@ export function LogoutButton({
   const handleSignOut = async () => {
     setSigningOut(true);
     try {
+      useCartStore.getState().resetCustomerState();
       await signOut({ redirect: false });
       router.replace("/login");
     } catch {

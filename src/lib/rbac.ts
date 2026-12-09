@@ -95,6 +95,24 @@ export async function requirePageAuth(
   return actor;
 }
 
+export function assertSameOriginRequest(req: Request): void {
+  const origin = req.headers.get("origin");
+  if (!origin) return;
+
+  const host = req.headers.get("x-forwarded-host") ?? req.headers.get("host");
+  if (!host) return;
+
+  try {
+    const parsedOrigin = new URL(origin);
+    if (parsedOrigin.host !== host) {
+      throw new AuthorizationError("CSRF_ORIGIN_MISMATCH", "Cross-origin request blocked.", 403);
+    }
+  } catch (error) {
+    if (error instanceof AuthorizationError) throw error;
+    throw new AuthorizationError("CSRF_ORIGIN_MISMATCH", "Invalid request origin.", 403);
+  }
+}
+
 export function handleAuthError(error: unknown) {
   if (error instanceof AuthorizationError) {
     return jsonError(error.code, error.message, error.status);

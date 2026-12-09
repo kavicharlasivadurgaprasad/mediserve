@@ -83,12 +83,12 @@ export function HeroSection({ customerName }: { customerName?: string | null }) 
     };
   }, [query]);
 
-  const handleQuickAdd = (med: Medicine) => {
+  const handleQuickAdd = async (med: Medicine) => {
     if (!med.inStock || med.availableUnits <= 0) {
       toast.error(`${med.name} is currently out of stock`);
       return;
     }
-    const res = addItem(med, 1);
+    const res = await addItem(med, 1);
     if (res.added) {
       toast.success(`Added ${med.name} to cart`, {
         description: `${med.strength} · ${formatPaiseToINR(med.pricePaise)}`,

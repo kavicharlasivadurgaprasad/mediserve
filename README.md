@@ -24,6 +24,10 @@ Academic Full-Stack, DevOps & Cloud Engineering medicine delivery platform built
   - Idempotent seed (`8` categories, `35` synthetic medicines, multi-batch items, expired batches excluded from sellable stock, reserved out-of-stock test items, and local custom SVG packaging in `public/images/medicines/`).
   - Parameterized server queries and Zod-validated endpoints: `GET /api/categories`, `GET /api/medicines`, `GET /api/medicines/[slug]`.
   - Search, category filtering, OTC/Rx filtering, INR price band filtering, `In Stock Only` filtering, sorting, pagination, and out-of-stock Add-to-Cart enforcement.
+- **Persistent Cart, Wishlist, Profile & Delivery Addresses (`/cart`, `/wishlist`, `/profile`, `/profile/addresses`):**
+  - Authenticated PostgreSQL `Cart` & `CartItem` persistence (`unitPricePaiseAtAdd`, server-calculated integer-paise totals, price-change notifications, FEFO non-expired stock checks, zero inventory deduction until checkout).
+  - Persistent `WishlistItem` toggle, duplicate protection, unavailable item handling, and atomic move-to-cart (`/api/wishlist/**`).
+  - Customer profile updates (`PATCH /api/profile` with Indian mobile validation) and transaction-safe single-default `Address` CRUD (`/api/addresses/**` with partial unique index and 6-digit Indian PIN code validation).
 
 ---
 

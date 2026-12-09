@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   CONCEPT_D_STORY_REGISTRY,
   evaluateCameraKeyframes,
@@ -6,13 +6,21 @@ import {
   SAPPHIRE_5_SCENES,
 } from "@/components/landing/story-config";
 import { computeAvailableInventory } from "@/lib/domain/inventory";
+import { computeCartTotals } from "@/lib/domain/pricing";
 import { parseEnv } from "@/lib/env";
 import { checkRateLimit, resetRateLimitStore } from "@/lib/rate-limit";
 import { calculateDiscountPercent, formatPaiseToINR } from "@/lib/utils";
 import { loginSchema, registerFormSchema, registerRequestSchema } from "@/lib/validators/auth";
 import { medicineQuerySchema, medicineSlugSchema } from "@/lib/validators/catalogue";
+import {
+  addressInputSchema,
+  cartAddItemSchema,
+  cartUpdateItemSchema,
+  normalizeIndianPhone,
+  profileUpdateSchema,
+} from "@/lib/validators/customer";
 import { useCartStore } from "@/stores/cart-store";
-import type { Medicine } from "@/types";
+import type { CartSnapshot, Medicine } from "@/types";
 
 const SAMPLE_MEDICINE: Medicine = {
   id: "med-test-1",
@@ -259,31 +267,198 @@ describe("Concept D 6-scene story registry & 5-scene camera controller", () => {
   });
 });
 
-describe("Cart & Wishlist store (Zustand)", () => {
-  beforeEach(() => {
-    useCartStore.setState({ items: [], wishlistIds: [], isDrawerOpen: false });
+describe("Pricing engine & customer Zod validators", () => {
+  it("computes integer-paise subtotal, delivery threshold, Rx and stock flags", () => {
+    const underThreshold = computeCartTotals([
+      {
+        unitPricePaise: 14500,
+        quantity: 2,
+        availableUnits: 10,
+        inStock: true,
+        requiresPrescription: false,
+      },
+    ]);
+    expect(underThreshold.subtotalPaise).toBe(29000);
+    expect(underThreshold.deliveryFeePaise).toBe(4900);
+    expect(underThreshold.totalPaise).toBe(33900);
+    expect(underThreshold.hasRxItems).toBe(false);
+    expect(underThreshold.hasUnavailableItems).toBe(false);
+
+    const overThresholdRx = computeCartTotals([
+      {
+        unitPricePaise: 30000,
+        quantity: 2,
+        availableUnits: 1,
+        inStock: true,
+        requiresPrescription: true,
+      },
+    ]);
+    expect(overThresholdRx.subtotalPaise).toBe(60000);
+    expect(overThresholdRx.deliveryFeePaise).toBe(0);
+    expect(overThresholdRx.totalPaise).toBe(60000);
+    expect(overThresholdRx.hasRxItems).toBe(true);
+    expect(overThresholdRx.hasUnavailableItems).toBe(true);
   });
 
-  it("adds items, caps quantity at available batch units, and blocks out-of-stock items", () => {
-    const added = useCartStore.getState().addItem(SAMPLE_MEDICINE, 2);
+  it("validates Indian mobile numbers, PIN codes, cart limits, and strict payloads", () => {
+    expect(normalizeIndianPhone("9876543210")).toBe("+919876543210");
+    expect(normalizeIndianPhone("+91 98765-43210")).toBe("+919876543210");
+    expect(normalizeIndianPhone("1234567890")).toBeNull();
+
+    expect(profileUpdateSchema.parse({ name: "  Aarav Mehta ", phone: "9876543210" })).toEqual({
+      name: "Aarav Mehta",
+      phone: "+919876543210",
+    });
+
+    // Strict schema rejects client-supplied role
+    expect(
+      profileUpdateSchema.safeParse({ name: "Aarav", phone: null, role: "ADMIN" }).success
+    ).toBe(false);
+
+    const validAddr = addressInputSchema.parse({
+      label: "Home",
+      recipientName: "Aarav Mehta",
+      phone: "9876543210",
+      line1: "Flat 402, Lotus Residency",
+      city: "Hyderabad",
+      state: "Telangana",
+      postalCode: "500032",
+      isDefault: true,
+    });
+    expect(validAddr.country).toBe("India");
+    expect(validAddr.phone).toBe("+919876543210");
+
+    expect(
+      addressInputSchema.safeParse({
+        label: "Home",
+        recipientName: "Aarav",
+        phone: "9876543210",
+        line1: "Flat 402, Lotus",
+        city: "Hyderabad",
+        state: "Telangana",
+        postalCode: "050032",
+      }).success
+    ).toBe(false);
+
+    expect(cartAddItemSchema.safeParse({ medicineId: "med_12345678", quantity: 0 }).success).toBe(
+      false
+    );
+    expect(cartUpdateItemSchema.safeParse({ quantity: 25 }).success).toBe(false);
+  });
+});
+
+describe("Cart & Wishlist store (Zustand optimistic sync & rollback)", () => {
+  beforeEach(() => {
+    useCartStore.getState().resetCustomerState();
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("optimistically adds items, hydrates authoritative server totals, and rolls back on failure", async () => {
+    const serverSnapshot: CartSnapshot = {
+      cartId: "cart-test-1",
+      items: [
+        {
+          id: "ci-1",
+          medicineId: SAMPLE_MEDICINE.id,
+          quantity: 2,
+          unitPricePaiseAtAdd: SAMPLE_MEDICINE.pricePaise,
+          currentUnitPricePaise: SAMPLE_MEDICINE.pricePaise,
+          lineTotalPaise: SAMPLE_MEDICINE.pricePaise * 2,
+          priceChanged: false,
+          priceDeltaPaise: 0,
+          isUnavailable: false,
+          exceedsAvailableStock: false,
+          medicine: SAMPLE_MEDICINE,
+        },
+      ],
+      itemCount: 2,
+      distinctItemCount: 1,
+      subtotalPaise: SAMPLE_MEDICINE.pricePaise * 2,
+      deliveryFeePaise: 4900,
+      totalPaise: SAMPLE_MEDICINE.pricePaise * 2 + 4900,
+      freeDeliveryProgressPercent: 58,
+      amountToFreeDeliveryPaise: 20900,
+      hasRxItems: false,
+      hasUnavailableItems: false,
+      hasPriceChanges: false,
+    };
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValueOnce(
+        new Response(JSON.stringify({ cart: serverSnapshot }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        })
+      )
+    );
+
+    const added = await useCartStore.getState().addItem(SAMPLE_MEDICINE, 2);
     expect(added.added).toBe(true);
     expect(useCartStore.getState().items[0]?.quantity).toBe(2);
+    expect(useCartStore.getState().cartTotals.subtotalPaise).toBe(SAMPLE_MEDICINE.pricePaise * 2);
 
-    const exceeded = useCartStore
+    // Stock guard before network call
+    const exceeded = await useCartStore
       .getState()
       .addItem(SAMPLE_MEDICINE, SAMPLE_MEDICINE.availableUnits + 10);
     expect(exceeded.added).toBe(false);
     expect(exceeded.reason).toContain("available");
 
-    const blocked = useCartStore.getState().addItem(OUT_OF_STOCK_MEDICINE, 1);
+    const blocked = await useCartStore.getState().addItem(OUT_OF_STOCK_MEDICINE, 1);
     expect(blocked.added).toBe(false);
     expect(blocked.reason).toBe("Out of stock");
+
+    // Server error rolls back quantity cleanly
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockResolvedValueOnce(
+          new Response(
+            JSON.stringify({ error: { code: "CONFLICT", message: "Stock limit reached" } }),
+            { status: 409, headers: { "Content-Type": "application/json" } }
+          )
+        )
+    );
+    const failedUpdate = await useCartStore.getState().updateQuantity(SAMPLE_MEDICINE.id, 5);
+    expect(failedUpdate.ok).toBe(false);
+    expect(useCartStore.getState().items[0]?.quantity).toBe(2);
   });
 
-  it("toggles wishlist medicine IDs cleanly", () => {
-    expect(useCartStore.getState().toggleWishlist(SAMPLE_MEDICINE.id)).toBe(true);
+  it("toggles wishlist medicine IDs cleanly and rolls back on server error", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            saved: true,
+            items: [
+              {
+                id: "w-1",
+                medicineId: SAMPLE_MEDICINE.id,
+                addedAt: new Date().toISOString(),
+                isUnavailable: false,
+                medicine: SAMPLE_MEDICINE,
+              },
+            ],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        )
+      )
+    );
+
+    const saved = await useCartStore.getState().toggleWishlist(SAMPLE_MEDICINE.id, SAMPLE_MEDICINE);
+    expect(saved.ok).toBe(true);
+    expect(saved.saved).toBe(true);
     expect(useCartStore.getState().wishlistIds).toContain(SAMPLE_MEDICINE.id);
-    expect(useCartStore.getState().toggleWishlist(SAMPLE_MEDICINE.id)).toBe(false);
-    expect(useCartStore.getState().wishlistIds).not.toContain(SAMPLE_MEDICINE.id);
+
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValueOnce(new Error("Offline")));
+    const failedRemove = await useCartStore.getState().toggleWishlist(SAMPLE_MEDICINE.id);
+    expect(failedRemove.ok).toBe(false);
+    expect(useCartStore.getState().wishlistIds).toContain(SAMPLE_MEDICINE.id);
   });
 });
