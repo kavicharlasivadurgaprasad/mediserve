@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { UserRole } from "@prisma/client";
 import { redirect } from "next/navigation";
 import { jsonError } from "@/lib/api-response";
@@ -22,7 +23,7 @@ export class AuthorizationError extends Error {
   }
 }
 
-export async function getOptionalActor(): Promise<AuthenticatedActor | null> {
+export const getOptionalActor = cache(async (): Promise<AuthenticatedActor | null> => {
   const session = await auth();
   const userId = session?.user?.id;
   if (!userId) return null;
@@ -48,7 +49,7 @@ export async function getOptionalActor(): Promise<AuthenticatedActor | null> {
     email: user.email,
     role: user.role,
   };
-}
+});
 
 export async function requireAuth(): Promise<AuthenticatedActor> {
   const actor = await getOptionalActor();

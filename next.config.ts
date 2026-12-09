@@ -9,8 +9,6 @@ const nextConfig: NextConfig = {
     formats: ["image/avif", "image/webp"],
   },
   experimental: {
-    webpackMemoryOptimizations: true,
-    webpackBuildWorker: false,
     cpus: 1,
     optimizePackageImports: ["lucide-react"],
   },

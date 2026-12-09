@@ -57,7 +57,6 @@ export function LoginForm({ callbackUrl }: { callbackUrl: string }) {
 
       toast.success("Signed in to MediServe");
       router.replace(callbackUrl);
-      router.refresh();
     } catch {
       setFormError("Unable to reach the authentication service. Please try again.");
       setSubmitting(false);

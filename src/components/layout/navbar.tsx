@@ -64,8 +64,7 @@ export function Navbar({
       setAccountOpen(false);
       setMobileOpen(false);
       router.replace("/login");
-      router.refresh();
-    } finally {
+    } catch {
       setSigningOut(false);
     }
   };

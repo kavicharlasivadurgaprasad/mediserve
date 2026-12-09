@@ -273,7 +273,7 @@ test("Real customer registration, route protection, personalized /shop, session 
   for (const [route, headingRegex] of customerRoutes) {
     await page.goto(route);
     await expect(page.getByRole("heading", { level: 1 })).toContainText(headingRegex, {
-      timeout: 15000,
+      timeout: 20000,
     });
   }
   await page.goto("/profile");

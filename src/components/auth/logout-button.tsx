@@ -21,8 +21,7 @@ export function LogoutButton({
     try {
       await signOut({ redirect: false });
       router.replace("/login");
-      router.refresh();
-    } finally {
+    } catch {
       setSigningOut(false);
     }
   };

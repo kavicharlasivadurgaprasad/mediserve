@@ -99,6 +99,7 @@ export function MedicineCard({ medicine, className }: MedicineCardProps) {
 
         <Link
           href={`/medicines/${medicine.slug}`}
+          prefetch={false}
           className="block rounded-xl focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:outline-none"
         >
           <MedicinePackVisual
@@ -113,6 +114,7 @@ export function MedicineCard({ medicine, className }: MedicineCardProps) {
           </p>
           <Link
             href={`/medicines/${medicine.slug}`}
+            prefetch={false}
             className="mt-1 block rounded-md focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:outline-none"
           >
             <h3 className="font-display text-base leading-snug font-semibold text-[#0F172A] transition-colors group-hover:text-[#2563EB]">

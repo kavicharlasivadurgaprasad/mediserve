@@ -83,13 +83,11 @@ export function RegisterForm() {
       if (!signInResult || signInResult.error || !signInResult.ok) {
         toast.success("Account created! Please sign in.");
         router.replace("/login");
-        router.refresh();
         return;
       }
 
       toast.success(`Welcome to MediServe, ${parsed.data.name}`);
       router.replace("/shop");
-      router.refresh();
     } catch {
       setFormError("Unable to reach the registration service. Please try again.");
       setSubmitting(false);

@@ -2,7 +2,7 @@ import type { UserRole } from "@prisma/client";
 import type { NextAuthConfig } from "next-auth";
 
 const appUrl = process.env.AUTH_URL ?? process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
-const useSecureCookies = appUrl.startsWith("https://");
+export const useSecureCookies = appUrl.startsWith("https://");
 
 export function parseUserRole(value: unknown): UserRole | null {
   if (
