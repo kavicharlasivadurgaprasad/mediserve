@@ -7,7 +7,9 @@ import {
 } from "@/components/landing/story-config";
 import { SYNTHETIC_MEDICINES } from "@/data/medicines";
 import { parseEnv } from "@/lib/env";
+import { checkRateLimit, resetRateLimitStore } from "@/lib/rate-limit";
 import { calculateDiscountPercent, formatPaiseToINR } from "@/lib/utils";
+import { loginSchema, registerFormSchema, registerRequestSchema } from "@/lib/validators/auth";
 import { medicineService } from "@/services/medicine.service";
 import { useCartStore } from "@/stores/cart-store";
 
@@ -19,12 +21,73 @@ describe("Environment validation (Zod)", () => {
     expect(parsed.LOG_LEVEL).toBe("info");
   });
 
+  it("requires DATABASE_URL and AUTH_SECRET in full-stack mode", () => {
+    expect(() =>
+      parseEnv({
+        NEXT_PUBLIC_APP_MODE: "full-stack",
+      })
+    ).toThrow(/DATABASE_URL|AUTH_SECRET/);
+
+    const validFullStack = parseEnv({
+      NEXT_PUBLIC_APP_MODE: "full-stack",
+      DATABASE_URL: "postgresql://mediserve:mediserve_dev@127.0.0.1:5433/mediserve",
+      AUTH_SECRET: "a-very-long-test-secret-key-32-chars",
+    });
+    expect(validFullStack.NEXT_PUBLIC_APP_MODE).toBe("full-stack");
+  });
+
   it("rejects invalid app mode values", () => {
     expect(() =>
       parseEnv({
         NEXT_PUBLIC_APP_MODE: "invalid-mode",
       })
     ).toThrow(/Invalid environment configuration/);
+  });
+});
+
+describe("Auth schemas & rate limiter", () => {
+  beforeEach(() => {
+    resetRateLimitStore();
+  });
+
+  it("normalizes email and strips extra fields like role on registration schema", () => {
+    const parsed = registerRequestSchema.parse({
+      name: "  Ananya Verma  ",
+      email: "  ANANYA.VERMA@MEDISERVE.TEST ",
+      password: "CarePassword#1",
+      role: "ADMIN",
+    } as Record<string, unknown>);
+
+    expect(parsed).toEqual({
+      name: "Ananya Verma",
+      email: "ananya.verma@mediserve.test",
+      password: "CarePassword#1",
+    });
+    expect("role" in parsed).toBe(false);
+  });
+
+  it("rejects mismatched confirmation passwords and short login passwords", () => {
+    const mismatch = registerFormSchema.safeParse({
+      name: "Ananya Verma",
+      email: "ananya@example.com",
+      password: "CarePassword#1",
+      confirmPassword: "DifferentPassword#2",
+    });
+    expect(mismatch.success).toBe(false);
+
+    const shortLogin = loginSchema.safeParse({
+      email: "ananya@example.com",
+      password: "short",
+    });
+    expect(shortLogin.success).toBe(false);
+  });
+
+  it("enforces sliding-window rate limits cleanly", () => {
+    expect(checkRateLimit("auth:test:ip", 2, 60_000).allowed).toBe(true);
+    expect(checkRateLimit("auth:test:ip", 2, 60_000).allowed).toBe(true);
+    const blocked = checkRateLimit("auth:test:ip", 2, 60_000);
+    expect(blocked.allowed).toBe(false);
+    expect(blocked.retryAfterSeconds).toBeGreaterThanOrEqual(1);
   });
 });
 

@@ -19,7 +19,7 @@ export default function ErrorPage({
           Something interrupted this view
         </h2>
         <p className="mt-2 text-sm text-slate-600">
-          Please try reloading the clinical preview. No personal or payment data was affected.
+          Please try reloading the page. No personal or order data was affected.
         </p>
         <Button type="button" onClick={reset} className="mt-6">
           <RotateCcw className="h-4 w-4" />

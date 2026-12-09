@@ -10,6 +10,9 @@ import {
 } from "lucide-react";
 import { CustomerShell } from "@/components/customer/customer-shell";
 import { Badge } from "@/components/ui/badge";
+import { requirePageAuth } from "@/lib/rbac";
+
+export const dynamic = "force-dynamic";
 
 const SAMPLE_STEPS = [
   {
@@ -46,12 +49,16 @@ const SAMPLE_STEPS = [
 
 export default async function OrderDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
+  const actor = await requirePageAuth(`/orders/${id}`);
 
   return (
     <CustomerShell
       breadcrumb={`Order ${id}`}
       title={`Order Tracking Preview (${id})`}
       subtitle="Illustrative milestone timeline demonstrating MediServe's prescription-to-doorstep journey."
+      customerName={actor.name}
+      customerEmail={actor.email}
+      customerRole={actor.role}
     >
       <div className="space-y-6">
         <Link
@@ -88,7 +95,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
                   <div
                     className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
                       isDone
-                        ? "bg-emerald-50 text-emerald-700"
+                        ? "bg-[#DFF4FF] text-[#2563EB]"
                         : isCurrent
                           ? "bg-[#2563EB] text-white"
                           : "bg-white text-slate-400"

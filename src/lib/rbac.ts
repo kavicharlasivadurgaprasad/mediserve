@@ -1,0 +1,102 @@
+import { UserRole } from "@prisma/client";
+import { redirect } from "next/navigation";
+import { jsonError } from "@/lib/api-response";
+import { auth } from "@/lib/auth";
+import { prisma } from "@/lib/db";
+
+export interface AuthenticatedActor {
+  userId: string;
+  name: string;
+  email: string;
+  role: UserRole;
+}
+
+export class AuthorizationError extends Error {
+  public readonly status: number;
+  public readonly code: string;
+
+  constructor(code: string, message: string, status: number) {
+    super(message);
+    this.code = code;
+    this.status = status;
+  }
+}
+
+export async function getOptionalActor(): Promise<AuthenticatedActor | null> {
+  const session = await auth();
+  const userId = session?.user?.id;
+  if (!userId) return null;
+
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      role: true,
+      isActive: true,
+    },
+  });
+
+  if (!user || !user.isActive) {
+    return null;
+  }
+
+  return {
+    userId: user.id,
+    name: user.name,
+    email: user.email,
+    role: user.role,
+  };
+}
+
+export async function requireAuth(): Promise<AuthenticatedActor> {
+  const actor = await getOptionalActor();
+  if (!actor) {
+    throw new AuthorizationError("UNAUTHORIZED", "Authentication required.", 401);
+  }
+  return actor;
+}
+
+export async function requireRole(allowedRoles: UserRole[]): Promise<AuthenticatedActor> {
+  const actor = await requireAuth();
+  if (!allowedRoles.includes(actor.role)) {
+    throw new AuthorizationError(
+      "FORBIDDEN",
+      "You do not have permission to perform this action.",
+      403
+    );
+  }
+  return actor;
+}
+
+export function assertOwnerOrRole(
+  actor: AuthenticatedActor,
+  ownerId: string,
+  elevatedRoles: UserRole[] = [UserRole.ADMIN]
+): void {
+  if (actor.userId === ownerId) return;
+  if (elevatedRoles.includes(actor.role)) return;
+  throw new AuthorizationError("FORBIDDEN", "Access denied for this resource.", 403);
+}
+
+export async function requirePageAuth(
+  callbackPath: string,
+  allowedRoles?: UserRole[]
+): Promise<AuthenticatedActor> {
+  const actor = await getOptionalActor();
+  if (!actor) {
+    redirect(`/login?callbackUrl=${encodeURIComponent(callbackPath)}`);
+  }
+  if (allowedRoles && !allowedRoles.includes(actor.role)) {
+    redirect("/shop");
+  }
+  return actor;
+}
+
+export function handleAuthError(error: unknown) {
+  if (error instanceof AuthorizationError) {
+    return jsonError(error.code, error.message, error.status);
+  }
+  return jsonError("INTERNAL_ERROR", "An unexpected error occurred.", 500);
+}

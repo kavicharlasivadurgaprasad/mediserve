@@ -125,7 +125,7 @@ export function AuthShell({
 
         <div className="relative z-10 flex items-center justify-between border-t border-[#7DD3FC]/15 pt-5 text-xs text-slate-400">
           <span>MediServe — Healthcare at Your Doorstep</span>
-          <span className="font-mono text-[11px] text-[#7DD3FC]/80">v0.1 Preview</span>
+          <span className="font-mono text-[11px] text-[#7DD3FC]/80">Encrypted Session</span>
         </div>
       </aside>
 

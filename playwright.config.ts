@@ -37,5 +37,10 @@ export default defineConfig({
     url: `${BASE_URL}/api/health`,
     reuseExistingServer: !process.env.CI,
     timeout: 120 * 1000,
+    env: {
+      AUTH_URL: BASE_URL,
+      NEXTAUTH_URL: BASE_URL,
+      ...(process.env.NEXT_DIST_DIR ? { NEXT_DIST_DIR: process.env.NEXT_DIST_DIR } : {}),
+    },
   },
 });

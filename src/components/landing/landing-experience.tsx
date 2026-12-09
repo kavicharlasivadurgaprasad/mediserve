@@ -390,17 +390,7 @@ export function LandingExperience({ forceFallback = false }: { forceFallback?: b
                   Login
                 </Link>
               </motion.div>
-              <Link
-                href="/shop"
-                className="inline-flex h-10 items-center px-2 text-xs font-semibold text-[#2563EB] underline-offset-4 hover:underline"
-              >
-                Preview Demo Store
-              </Link>
             </motion.div>
-            <p className="mt-3 text-[11px] text-slate-500">
-              Demo preview uses sample medicine data; pharmacist review and authentication connect
-              in backend milestones.
-            </p>
           </div>
         </section>
       </main>

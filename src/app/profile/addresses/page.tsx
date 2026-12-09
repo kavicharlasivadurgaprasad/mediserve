@@ -2,13 +2,21 @@ import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { AddressesView } from "@/components/customer/addresses-view";
 import { CustomerShell } from "@/components/customer/customer-shell";
+import { requirePageAuth } from "@/lib/rbac";
 
-export default function AddressesPage() {
+export const dynamic = "force-dynamic";
+
+export default async function AddressesPage() {
+  const actor = await requirePageAuth("/profile/addresses");
+
   return (
     <CustomerShell
       breadcrumb="Delivery Addresses"
       title="Delivery Hubs & Addresses"
       subtitle="Choose your preferred city hub for storefront delivery estimates."
+      customerName={actor.name}
+      customerEmail={actor.email}
+      customerRole={actor.role}
     >
       <div className="space-y-6">
         <Link

@@ -1,15 +1,23 @@
 import Link from "next/link";
 import { ArrowRight, FileUp, Heart, MapPin, Package, ShieldCheck, UserCircle2 } from "lucide-react";
+import { LogoutButton } from "@/components/auth/logout-button";
 import { CustomerShell } from "@/components/customer/customer-shell";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { requirePageAuth } from "@/lib/rbac";
 
-export default function ProfilePage() {
+export const dynamic = "force-dynamic";
+
+export default async function ProfilePage() {
+  const actor = await requirePageAuth("/profile");
+
   return (
     <CustomerShell
       breadcrumb="Profile"
       title="Your MediServe Profile"
       subtitle="Manage your account details, saved delivery addresses, prescriptions, and order history."
+      customerName={actor.name}
+      customerEmail={actor.email}
+      customerRole={actor.role}
     >
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <div className="rounded-3xl border border-[#DCE6F2] bg-white p-6 shadow-xs sm:p-8 lg:col-span-5">
@@ -17,26 +25,23 @@ export default function ProfilePage() {
             <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#DFF4FF] text-[#2563EB]">
               <UserCircle2 className="h-8 w-8" />
             </div>
-            <div>
-              <Badge variant="neutral">Not Signed In</Badge>
-              <h2 className="font-display mt-1.5 text-lg font-bold text-[#0F172A]">
-                Guest Preview Session
+            <div className="min-w-0">
+              <Badge variant="sapphire">
+                {actor.role === "CUSTOMER" ? "Verified Patient Account" : actor.role}
+              </Badge>
+              <h2 className="font-display mt-1.5 truncate text-lg font-bold text-[#0F172A]">
+                {actor.name}
               </h2>
+              <p className="truncate text-xs text-slate-500">{actor.email}</p>
             </div>
           </div>
 
           <p className="mt-4 text-sm leading-relaxed text-slate-600">
-            Account sign-in and personal customer details connect once database and authentication
-            backend milestones are complete.
+            Your session is authenticated with encrypted credentials and backed by PostgreSQL.
           </p>
 
           <div className="mt-6 flex flex-wrap gap-3">
-            <Button asChild>
-              <Link href="/login">Sign In</Link>
-            </Button>
-            <Button asChild variant="outline">
-              <Link href="/register">Create Account</Link>
-            </Button>
+            <LogoutButton />
           </div>
         </div>
 
@@ -46,13 +51,13 @@ export default function ProfilePage() {
               href: "/profile/addresses",
               icon: MapPin,
               title: "Delivery Addresses",
-              desc: "Choose delivery hub coverage or view address structure.",
+              desc: "Choose delivery hub coverage or review address structure.",
             },
             {
               href: "/prescriptions",
               icon: FileUp,
               title: "Prescriptions",
-              desc: "Preview file selection and pharmacist review workflow.",
+              desc: "Manage prescription submissions and pharmacist review status.",
             },
             {
               href: "/orders",
@@ -92,7 +97,8 @@ export default function ProfilePage() {
           <div className="flex items-center gap-3 rounded-2xl border border-[#7DD3FC]/55 bg-[#DFF4FF]/55 p-4 text-xs text-[#14243D] sm:col-span-2">
             <ShieldCheck className="h-4 w-4 shrink-0 text-[#2563EB]" />
             <span>
-              Your cart and wishlist are saved locally in your browser during frontend preview mode.
+              Signed-in customer session active. Prescription processing and Razorpay checkout
+              arrive in the next backend milestones.
             </span>
           </div>
         </div>

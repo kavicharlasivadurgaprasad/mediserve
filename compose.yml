@@ -1,0 +1,22 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: mediserve-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-mediserve}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-mediserve_dev}
+      POSTGRES_DB: ${POSTGRES_DB:-mediserve}
+    ports:
+      - "${POSTGRES_PORT:-5433}:5432"
+    volumes:
+      - mediserve_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-mediserve} -d ${POSTGRES_DB:-mediserve}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+volumes:
+  mediserve_pgdata:

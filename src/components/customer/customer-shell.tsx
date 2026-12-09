@@ -9,17 +9,25 @@ export function CustomerShell({
   subtitle,
   breadcrumb,
   customerName = null,
+  customerEmail = null,
+  customerRole = null,
   children,
 }: {
   title: string;
   subtitle?: string;
   breadcrumb: string;
   customerName?: string | null;
+  customerEmail?: string | null;
+  customerRole?: string | null;
   children: React.ReactNode;
 }) {
   return (
     <div className="flex min-h-screen flex-col bg-[#EEF4F8]">
-      <Navbar customerName={customerName} />
+      <Navbar
+        customerName={customerName}
+        customerEmail={customerEmail}
+        customerRole={customerRole}
+      />
       <main id="main-content" className="flex-1">
         <section className="border-b border-[#DCE6F2] bg-gradient-to-b from-white via-[#F8FAFC] to-[#EEF4F8]/90 py-8 sm:py-10">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">

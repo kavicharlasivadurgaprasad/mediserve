@@ -35,7 +35,7 @@ export function Footer() {
             </p>
             <div className="mt-5 inline-flex items-center gap-2 rounded-full border border-[#7DD3FC]/25 bg-[#14243D] px-3 py-1 text-xs font-medium text-[#7DD3FC]">
               <ShieldCheck className="h-3.5 w-3.5" />
-              Synthetic Catalogue &amp; Preview Mode
+              Synthetic Medicine Catalogue
             </div>
           </div>
 

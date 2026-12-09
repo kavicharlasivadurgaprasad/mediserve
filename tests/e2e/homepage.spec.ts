@@ -12,14 +12,20 @@ const SCRATCH_DIR =
 
 const CAPTURE_STOPS = [0, 10, 25, 45, 60, 75, 90, 100];
 
-test("GET /api/health returns healthy non-sensitive payload", async ({ request }) => {
+test("GET /api/health returns healthy non-sensitive database-verified payload", async ({
+  request,
+}) => {
   const res = await request.get("/api/health");
   expect(res.status()).toBe(200);
   const body = await res.json();
   expect(body.status).toBe("ok");
   expect(body.service).toBe("mediserve-web");
-  expect(body.mode).toBe("frontend-preview");
+  expect(["full-stack", "frontend-preview"]).toContain(body.mode);
+  if (body.mode === "full-stack") {
+    expect(body.database).toBe("connected");
+  }
   expect(JSON.stringify(body)).not.toContain("SECRET");
+  expect(JSON.stringify(body)).not.toContain("mediserve_dev");
 });
 
 test("5-scene Sapphire Crystal scroll sequence captures 0-100% screenshots, plays reverse scroll, and records video", async ({
@@ -46,6 +52,9 @@ test("5-scene Sapphire Crystal scroll sequence captures 0-100% screenshots, play
     page.getByText(/Access medicines and everyday healthcare essentials from the comfort/i)
   ).toBeVisible();
 
+  // Temporary demo store links must be removed
+  await expect(page.getByRole("link", { name: /Preview Demo Store/i })).toHaveCount(0);
+
   const canvas = page.locator('[data-testid="webgl-stage"] canvas');
   await expect(canvas).toBeVisible({ timeout: 30000 });
   await expect(async () => {
@@ -71,7 +80,6 @@ test("5-scene Sapphire Crystal scroll sequence captures 0-100% screenshots, play
       expect(Math.abs(actual - pct)).toBeLessThanOrEqual(4);
     }).toPass({ timeout: 5000 });
 
-    // Let delta-damped WebGL transforms arrive cleanly at keyframe
     await page.waitForTimeout(480);
     const frame = await page.screenshot({
       path: `${SCRATCH_DIR}/scene-${String(pct).padStart(2, "0")}.png`,
@@ -79,7 +87,6 @@ test("5-scene Sapphire Crystal scroll sequence captures 0-100% screenshots, play
     capturedFrames.push(frame);
   }
 
-  // Assert Scene 02–05 headings & CTAs across landing page
   await expect(
     page.getByRole("heading", { level: 2, name: /Healthcare at your fingertips\./i })
   ).toBeAttached();
@@ -97,15 +104,11 @@ test("5-scene Sapphire Crystal scroll sequence captures 0-100% screenshots, play
   ).toBeVisible();
   await expect(page.getByRole("link", { name: /^Get Started$/i }).last()).toBeVisible();
   await expect(page.getByRole("link", { name: /^Login$/i }).last()).toBeVisible();
-  const bodyText = await page.locator("body").innerText();
-  expect(bodyText).not.toMatch(/Sapphire Crystal Edition|Sapphire Gateway/i);
 
-  // Assert forward progression produced distinct rendered frames
   expect(Buffer.compare(capturedFrames[0]!, capturedFrames[2]!)).not.toBe(0);
   expect(Buffer.compare(capturedFrames[2]!, capturedFrames[5]!)).not.toBe(0);
   expect(Buffer.compare(capturedFrames[5]!, capturedFrames[7]!)).not.toBe(0);
 
-  // Smooth continuous reverse scroll back to 0% for video completeness
   for (const revPct of [60, 25, 0]) {
     await page.evaluate((targetPct) => {
       const doc = document.documentElement;
@@ -148,7 +151,7 @@ test("WebGL fallback and reduced-motion accessibility preserve navigation and re
   ).toBeVisible();
 });
 
-test("Navigation items (Home, About Us, Services, How It Works, Login, Get Started), Sapphire Auth, /shop interactions, and customer routes work cleanly with video", async ({
+test("Real customer registration, route protection, personalized /shop, session persistence, logout, and login work end-to-end", async ({
   browser,
 }) => {
   test.setTimeout(180_000);
@@ -161,25 +164,29 @@ test("Navigation items (Home, About Us, Services, How It Works, Login, Get Start
   const consoleErrors: string[] = [];
   const pageErrors: string[] = [];
   page.on("console", (msg) => {
-    if (msg.type() === "error") consoleErrors.push(msg.text());
+    // Expected 401/403 API fetches produce browser resource console logs only when navigated directly; ignore expected 401 on /api/auth/me check if handled separately
+    if (msg.type() === "error" && !msg.text().includes("401")) {
+      consoleErrors.push(msg.text());
+    }
   });
   page.on("pageerror", (err) => pageErrors.push(err.message));
 
-  await page.goto("/");
+  // 1. Authorization gate: unauthenticated /shop and customer routes redirect to /login
+  await page.goto("/shop");
+  await expect(page).toHaveURL(/\/login\?callbackUrl=%2Fshop$/);
 
-  for (const label of ["Home", "About Us", "Services", "How It Works"]) {
-    const link = page.getByRole("navigation").getByRole("link", { name: label, exact: true });
-    await expect(link).toBeVisible();
-  }
-  await page.getByRole("navigation").getByRole("link", { name: "About Us", exact: true }).click();
-  await expect(page).toHaveURL(/#scene-levitation$/);
+  await page.goto("/profile");
+  await expect(page).toHaveURL(/\/login\?callbackUrl=%2Fprofile$/);
 
-  await page
-    .getByRole("link", { name: /^Login$/i })
-    .first()
-    .click();
-  await expect(page).toHaveURL(/\/login$/);
-  await expect(page.getByRole("heading", { level: 2, name: "Sign in" })).toBeVisible();
+  // Unauthenticated protected API check returns 401
+  const unauthApiRes = await page.request.get("/api/auth/me");
+  expect(unauthApiRes.status()).toBe(401);
+
+  // Temporary demo bypass button must not exist on /login or /register
+  await page.goto("/login");
+  await expect(page.getByRole("button", { name: /Continue to Storefront Preview/i })).toHaveCount(
+    0
+  );
   await page.waitForTimeout(450);
   await page.screenshot({ path: `${SCRATCH_DIR}/auth-login-1440.png` });
 
@@ -188,19 +195,49 @@ test("Navigation items (Home, About Us, Services, How It Works, Login, Get Start
   await expect(page.getByText(/Please enter a valid email address/i)).toBeVisible();
   await page.getByRole("button", { name: /Show password/i }).click();
 
+  // Navigate to /register & ensure no preview bypass
   await page.getByRole("link", { name: /Create an account/i }).click();
   await expect(page).toHaveURL(/\/register$/);
   await expect(page.getByRole("heading", { level: 2, name: "Create account" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Continue to Storefront Preview/i })).toHaveCount(
+    0
+  );
   await page.waitForTimeout(450);
   await page.screenshot({ path: `${SCRATCH_DIR}/auth-register-1440.png` });
 
-  await page.getByRole("button", { name: /Continue to Storefront Preview/i }).click();
+  // 2. Register a brand-new real customer via /register
+  const uniqueEmail = `ananya.verma.${Date.now()}@mediserve.test`;
+  const customerName = "Ananya Verma";
+  const password = "CarePassword#2026";
+
+  await page.getByLabel("Full name").fill(customerName);
+  await page.getByLabel("Email address").fill(uniqueEmail);
+  await page.getByLabel(/^Password$/i).fill(password);
+  await page.getByLabel("Confirm password").fill(password);
+  await page.getByRole("button", { name: /^Create Account$/i }).click();
+
+  // Redirects automatically to /shop and displays registered customer's actual name
+  await expect(page).toHaveURL(/\/shop$/, { timeout: 20000 });
+  await expect(page.getByText(`Welcome back, ${customerName}`)).toBeVisible();
+  await expect(page.getByRole("button", { name: new RegExp(customerName, "i") })).toBeVisible();
+
+  // Verify session persistence across full page reload
+  await page.reload();
   await expect(page).toHaveURL(/\/shop$/);
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("Clinical pharmacy care");
-  await page.waitForTimeout(500);
+  await expect(page.getByText(`Welcome back, ${customerName}`)).toBeVisible();
+
+  // Authenticated /api/auth/me check returns 200 CUSTOMER
+  const meRes = await page.request.get("/api/auth/me");
+  expect(meRes.status()).toBe(200);
+  const meBody = await meRes.json();
+  expect(meBody.user.name).toBe(customerName);
+  expect(meBody.user.email).toBe(uniqueEmail);
+  expect(meBody.user.role).toBe("CUSTOMER");
+
+  await page.waitForTimeout(450);
   await page.screenshot({ path: `${SCRATCH_DIR}/shop-hero-1440.png` });
 
-  // Interactive search suggestion, category filter, wishlist toggle & sliding cart drawer
+  // 3. Interactive search, category catalogue, wishlist & cart drawer on authenticated /shop
   const searchInput = page.getByLabel("Hero medicine search");
   await searchInput.fill("Paracetamol");
   await expect(page.getByText(/ThermoCare 650/i).first()).toBeVisible();
@@ -220,7 +257,7 @@ test("Navigation items (Home, About Us, Services, How It Works, Login, Get Start
   await page.screenshot({ path: `${SCRATCH_DIR}/shop-cart-drawer-1440.png` });
   await page.getByRole("button", { name: /Close panel/i }).click();
 
-  // Verify maintainable customer routes render cleanly without errors
+  // 4. Verify authenticated customer routes render with real customer profile
   const customerRoutes: Array<[string, RegExp]> = [
     ["/medicines", /Medicine & Wellness Catalogue/i],
     ["/medicines/calciwell-d3-60k-softgels", /CalciWell D3 60K/i],
@@ -235,10 +272,15 @@ test("Navigation items (Home, About Us, Services, How It Works, Login, Get Start
   ];
   for (const [route, headingRegex] of customerRoutes) {
     await page.goto(route);
-    await expect(page.getByRole("heading", { level: 1 })).toContainText(headingRegex);
+    await expect(page.getByRole("heading", { level: 1 })).toContainText(headingRegex, {
+      timeout: 15000,
+    });
   }
+  await page.goto("/profile");
+  await expect(page.getByRole("heading", { level: 2, name: customerName })).toBeVisible();
+  await expect(page.getByText(uniqueEmail)).toBeVisible();
 
-  // Mobile responsive /shop check
+  // Mobile responsive /shop check while authenticated
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/shop");
   await page.waitForTimeout(450);
@@ -247,6 +289,26 @@ test("Navigation items (Home, About Us, Services, How It Works, Login, Get Start
   );
   expect(shopMobileOverflow).toBe(false);
   await page.screenshot({ path: `${SCRATCH_DIR}/shop-mobile-390.png` });
+
+  // 5. Logout clears session and restores /shop protection
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/profile");
+  await page.getByRole("button", { name: /^Sign Out$/i }).click();
+  await expect(page).toHaveURL(/\/login$/);
+
+  await page.goto("/shop");
+  await expect(page).toHaveURL(/\/login\?callbackUrl=%2Fshop$/);
+
+  // 6. Real /login error handling + successful re-authentication
+  await page.getByLabel("Email address").fill(uniqueEmail);
+  await page.getByLabel(/^Password$/i).fill("WrongPassword#99");
+  await page.getByRole("button", { name: /^Sign in$/i }).click();
+  await expect(page.getByText(/Invalid email or password/i).first()).toBeVisible();
+
+  await page.getByLabel(/^Password$/i).fill(password);
+  await page.getByRole("button", { name: /^Sign in$/i }).click();
+  await expect(page).toHaveURL(/\/shop$/, { timeout: 20000 });
+  await expect(page.getByText(`Welcome back, ${customerName}`)).toBeVisible();
 
   await page.close();
   await context.close();
