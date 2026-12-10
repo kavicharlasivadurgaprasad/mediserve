@@ -112,7 +112,7 @@ export const SEED_MEDICINES: SeedMedicineDef[] = [
     description:
       "Synthetic vitamin D3 softgel catalogue entry packaged in light-shielded blister foil.",
     storageInstructions: "Store below 25°C away from direct moisture and sunlight.",
-    imageUrl: "/images/medicines/capsule-softgel.svg",
+    imageUrl: "/images/medicines/calciwell-d3-60k-softgels.webp",
     imageAlt: "CalciWell D3 60K synthetic softgel bottle illustration",
     collectionTags: ["featured", "wellness"],
     batches: [
@@ -151,7 +151,7 @@ export const SEED_MEDICINES: SeedMedicineDef[] = [
     description:
       "Synthetic B12 and L-methylfolate tablet pack prepared for routine wellness refills.",
     storageInstructions: "Keep tightly sealed below 25°C.",
-    imageUrl: "/images/medicines/tablet-blister.svg",
+    imageUrl: "/images/medicines/neurovit-b12-methylcobalamin.webp",
     imageAlt: "NeuroVit B12 Plus synthetic tablet strip illustration",
     collectionTags: ["wellness"],
     batches: [
@@ -177,7 +177,7 @@ export const SEED_MEDICINES: SeedMedicineDef[] = [
     requiresPrescription: false,
     description: "Synthetic marine lipid softgels sealed in UV-opaque clinical packaging.",
     storageInstructions: "Store in a cool, dry cabinet below 25°C.",
-    imageUrl: "/images/medicines/capsule-softgel.svg",
+    imageUrl: "/images/medicines/omega3-triple-strength-capsules.webp",
     imageAlt: "PureCardio Omega-3 softgel bottle illustration",
     collectionTags: ["wellness", "popular"],
     batches: [
@@ -203,7 +203,7 @@ export const SEED_MEDICINES: SeedMedicineDef[] = [
     requiresPrescription: false,
     description: "Synthetic citrus chewable tablet tube designed for seasonal nutrition supply.",
     storageInstructions: "Replace cap tightly after each opening.",
-    imageUrl: "/images/medicines/capsule-softgel.svg",
+    imageUrl: "/images/medicines/zincshield-vitamin-c-chewables.webp",
     imageAlt: "ZincShield Vit-C synthetic pack illustration",
     collectionTags: ["wellness", "essentials"],
     batches: [
@@ -230,7 +230,7 @@ export const SEED_MEDICINES: SeedMedicineDef[] = [
     description:
       "Synthetic iron supplement pack (currently out of stock for availability boundary verification).",
     storageInstructions: "Store in original moisture-proof blister.",
-    imageUrl: "/images/medicines/capsule-softgel.svg",
+    imageUrl: "/images/medicines/ferrocare-bisglycinate-capsules.webp",
     imageAlt: "FerroCare Gentle Iron synthetic capsule illustration",
     collectionTags: ["wellness"],
     batches: [
@@ -259,7 +259,7 @@ export const SEED_MEDICINES: SeedMedicineDef[] = [
     description:
       "Synthetic standard antipyretic tablet strip kept in temperature-controlled storage.",
     storageInstructions: "Store below 30°C in a dry space.",
-    imageUrl: "/images/medicines/tablet-blister.svg",
+    imageUrl: "/images/medicines/thermocare-paracetamol-650.webp",
     imageAlt: "ThermoCare 650 tablet blister strip illustration",
     collectionTags: ["featured", "popular", "essentials"],
     batches: [
@@ -291,7 +291,7 @@ export const SEED_MEDICINES: SeedMedicineDef[] = [
     requiresPrescription: false,
     description: "Synthetic balanced oral rehydration salts sealed in moisture-barrier sachets.",
     storageInstructions: "Store below 25°C away from humidity.",
-    imageUrl: "/images/medicines/tablet-blister.svg",
+    imageUrl: "/images/medicines/rehydralyte-electrolyte-sachets.webp",
     imageAlt: "RehydraLyte ORS sachet box illustration",
     collectionTags: ["essentials", "wellness"],
     batches: [
@@ -318,7 +318,7 @@ export const SEED_MEDICINES: SeedMedicineDef[] = [
     description:
       "Synthetic gastro-resistant formulation subject to licensed pharmacist verification prior to checkout.",
     storageInstructions: "Keep in original strip below 25°C.",
-    imageUrl: "/images/medicines/tablet-blister.svg",
+    imageUrl: "/images/medicines/gastrocalm-pantoprazole-40.webp",
     imageAlt: "GastroCalm 40 prescription tablet strip illustration",
     collectionTags: ["popular"],
     batches: [
@@ -345,7 +345,7 @@ export const SEED_MEDICINES: SeedMedicineDef[] = [
     description:
       "Synthetic prescription macrolide blister (currently out of stock for verification testing).",
     storageInstructions: "Store below 25°C in a dry cabinet.",
-    imageUrl: "/images/medicines/tablet-blister.svg",
+    imageUrl: "/images/medicines/azithroguard-500-pack.webp",
     imageAlt: "AzithroGuard 500 synthetic pack illustration",
     collectionTags: [],
     batches: [
@@ -371,7 +371,7 @@ export const SEED_MEDICINES: SeedMedicineDef[] = [
     requiresPrescription: false,
     description: "Synthetic single-use non-medicated warming compress for muscular comfort.",
     storageInstructions: "Keep pouch sealed until use.",
-    imageUrl: "/images/medicines/firstaid-kit.svg",
+    imageUrl: "/images/medicines/reliefpatch-heat-compress.webp",
     imageAlt: "ReliefPatch Warm Compress pack illustration",
     collectionTags: ["essentials"],
     batches: [
@@ -400,7 +400,7 @@ export const SEED_MEDICINES: SeedMedicineDef[] = [
     description:
       "Synthetic blood-pressure maintenance strip verified by licensed pharmacists before payment.",
     storageInstructions: "Protect from moisture; store below 25°C.",
-    imageUrl: "/images/medicines/tablet-blister.svg",
+    imageUrl: "/images/medicines/telmaflow-40-tablets.webp",
     imageAlt: "TelmaFlow 40 cardiac tablet strip illustration",
     collectionTags: ["featured", "popular"],
     batches: [
@@ -427,7 +427,7 @@ export const SEED_MEDICINES: SeedMedicineDef[] = [
     description:
       "Synthetic sustained-release glycemic maintenance pack requiring valid prescription approval.",
     storageInstructions: "Store in dry pharmacy shelf below 25°C.",
-    imageUrl: "/images/medicines/tablet-blister.svg",
+    imageUrl: "/images/medicines/glycobalance-metformin-sr-500.webp",
     imageAlt: "GlycoBalance SR 500 tablet pack illustration",
     collectionTags: ["popular", "essentials"],
     batches: [
@@ -454,7 +454,7 @@ export const SEED_MEDICINES: SeedMedicineDef[] = [
     description:
       "Synthetic lipid-care pack stored in sealed blister sheets; prescription review required prior to payment.",
     storageInstructions: "Keep below 25°C away from light.",
-    imageUrl: "/images/medicines/tablet-blister.svg",
+    imageUrl: "/images/medicines/lipiclear-atorvastatin-20.webp",
     imageAlt: "LipiClear 20 synthetic prescription strip illustration",
     collectionTags: ["featured"],
     batches: [
@@ -487,7 +487,7 @@ export const SEED_MEDICINES: SeedMedicineDef[] = [
     description:
       "Synthetic vascular tablet pack whose remaining stock is fully reserved in pending orders (out of stock).",
     storageInstructions: "Keep out of reach of children below 25°C.",
-    imageUrl: "/images/medicines/tablet-blister.svg",
+    imageUrl: "/images/medicines/cardioease-amlodipine-5.webp",
     imageAlt: "CardioEase 5 synthetic tablet strip illustration",
     collectionTags: [],
     batches: [
@@ -516,7 +516,7 @@ export const SEED_MEDICINES: SeedMedicineDef[] = [
     description:
       "Synthetic metered-dose inhaler dispensed after verified pharmacist prescription approval.",
     storageInstructions: "Pressurized canister: keep below 30°C and do not puncture.",
-    imageUrl: "/images/medicines/inhaler-mdi.svg",
+    imageUrl: "/images/medicines/aeroclear-budesonide-inhaler.webp",
     imageAlt: "AeroClear 200 MDI metered inhaler illustration",
     collectionTags: ["featured", "popular"],
     batches: [
@@ -542,7 +542,7 @@ export const SEED_MEDICINES: SeedMedicineDef[] = [
     requiresPrescription: false,
     description: "Synthetic sterile lubricating eye drops sealed in tamper-evident dropper vial.",
     storageInstructions: "Use within 30 days after breaking seal.",
-    imageUrl: "/images/medicines/sterile-drops.svg",
+    imageUrl: "/images/medicines/optidew-lubricating-eye-drops.webp",
     imageAlt: "OptiDew Moisture sterile eye drops illustration",
     collectionTags: ["featured", "wellness", "essentials"],
     batches: [
@@ -569,7 +569,7 @@ export const SEED_MEDICINES: SeedMedicineDef[] = [
     description:
       "Synthetic sugar-free oral syrup bottle with calibrated measuring cup in amber glass.",
     storageInstructions: "Shake well; store upright below 25°C.",
-    imageUrl: "/images/medicines/syrup-bottle.svg",
+    imageUrl: "/images/medicines/calmbronch-expectorant-syrup.webp",
     imageAlt: "CalmBronch Syrup amber bottle illustration",
     collectionTags: ["popular", "essentials"],
     batches: [
@@ -595,7 +595,7 @@ export const SEED_MEDICINES: SeedMedicineDef[] = [
     requiresPrescription: false,
     description: "Synthetic over-the-counter antihistamine strip for seasonal comfort kits.",
     storageInstructions: "Keep dry below 25°C.",
-    imageUrl: "/images/medicines/tablet-blister.svg",
+    imageUrl: "/images/medicines/allerfree-cetirizine-10.webp",
     imageAlt: "AllerFree 10 synthetic tablet strip illustration",
     collectionTags: ["essentials"],
     batches: [
@@ -622,7 +622,7 @@ export const SEED_MEDICINES: SeedMedicineDef[] = [
     description:
       "Synthetic sterile nebulizer ampoules subject to pharmacist review prior to order capture.",
     storageInstructions: "Keep foil pouch intact away from heat.",
-    imageUrl: "/images/medicines/sterile-drops.svg",
+    imageUrl: "/images/medicines/salmicare-respules-pack.webp",
     imageAlt: "SalmiCare sterile respules pack illustration",
     collectionTags: [],
     batches: [
@@ -650,7 +650,7 @@ export const SEED_MEDICINES: SeedMedicineDef[] = [
     requiresPrescription: false,
     description: "Synthetic quick-dry hand hygiene solution with humectant skin conditioner.",
     storageInstructions: "Flammable; store away from ignition sources.",
-    imageUrl: "/images/medicines/personal-care.svg",
+    imageUrl: "/images/medicines/mediwash-antiseptic-hand-rub.webp",
     imageAlt: "MediWash Clinical Rub hygiene bottle illustration",
     collectionTags: ["essentials", "popular"],
     batches: [
@@ -676,7 +676,7 @@ export const SEED_MEDICINES: SeedMedicineDef[] = [
     requiresPrescription: false,
     description: "Synthetic alcohol-free mint oral rinse bottled with calibrated cap.",
     storageInstructions: "Store below 25°C; do not freeze.",
-    imageUrl: "/images/medicines/personal-care.svg",
+    imageUrl: "/images/medicines/oraguard-chlorhexidine-rinse.webp",
     imageAlt: "OraGuard Mouthwash bottle illustration",
     collectionTags: ["wellness"],
     batches: [
@@ -702,7 +702,7 @@ export const SEED_MEDICINES: SeedMedicineDef[] = [
     requiresPrescription: false,
     description: "Synthetic preservative-free isotonic saline mist for gentle daily nasal hygiene.",
     storageInstructions: "Wipe nozzle after each use; keep capped.",
-    imageUrl: "/images/medicines/sterile-drops.svg",
+    imageUrl: "/images/medicines/aquamist-isotonic-nasal-spray.webp",
     imageAlt: "AquaMist Nasal Saline spray illustration",
     collectionTags: ["essentials"],
     batches: [
@@ -728,7 +728,7 @@ export const SEED_MEDICINES: SeedMedicineDef[] = [
     requiresPrescription: false,
     description: "Synthetic soap-free cleanser balanced at skin-neutral pH 5.5.",
     storageInstructions: "Keep away from direct heat.",
-    imageUrl: "/images/medicines/personal-care.svg",
+    imageUrl: "/images/medicines/gentlecleanse-ph-syndet-pack.webp",
     imageAlt: "GentleCleanse pH Wash bottle illustration",
     collectionTags: ["wellness"],
     batches: [
@@ -757,7 +757,7 @@ export const SEED_MEDICINES: SeedMedicineDef[] = [
     description:
       "Synthetic fragrance-free lipid emulsion packaged in a barrier-sealed laminated tube.",
     storageInstructions: "Store below 25°C; keep nozzle sealed.",
-    imageUrl: "/images/medicines/derma-tube.svg",
+    imageUrl: "/images/medicines/dermabarrier-ceramide-cream.webp",
     imageAlt: "DermaBarrier Repair medical cream tube illustration",
     collectionTags: ["featured", "wellness"],
     batches: [
@@ -784,7 +784,7 @@ export const SEED_MEDICINES: SeedMedicineDef[] = [
     description:
       "Synthetic non-comedogenic broad-spectrum mineral barrier gel for outdoor skin care.",
     storageInstructions: "Keep tube tightly capped below 25°C.",
-    imageUrl: "/images/medicines/derma-tube.svg",
+    imageUrl: "/images/medicines/sunshield-mineral-spf50-gel.webp",
     imageAlt: "SunShield Mineral SPF 50 tube illustration",
     collectionTags: ["popular", "wellness"],
     batches: [
@@ -811,7 +811,7 @@ export const SEED_MEDICINES: SeedMedicineDef[] = [
     description:
       "Synthetic dermatological topical dispensed strictly after pharmacist prescription verification.",
     storageInstructions: "Do not freeze; store below 25°C.",
-    imageUrl: "/images/medicines/derma-tube.svg",
+    imageUrl: "/images/medicines/clariderm-azelaic-cream-10.webp",
     imageAlt: "ClariDerm Azelaic 10% cream tube illustration",
     collectionTags: [],
     batches: [
@@ -837,7 +837,7 @@ export const SEED_MEDICINES: SeedMedicineDef[] = [
     requiresPrescription: false,
     description: "Synthetic soothing skin recovery ointment formulated for dry, chapped areas.",
     storageInstructions: "Store cool and dry.",
-    imageUrl: "/images/medicines/derma-tube.svg",
+    imageUrl: "/images/medicines/hydraheal-panthenol-balm.webp",
     imageAlt: "HydraHeal B5 Balm tube illustration",
     collectionTags: ["wellness"],
     batches: [
@@ -866,7 +866,7 @@ export const SEED_MEDICINES: SeedMedicineDef[] = [
     description:
       "Synthetic calibrated upper-arm blood pressure monitor with high-contrast digital display.",
     storageInstructions: "Keep cuff dry; store in carry pouch below 40°C.",
-    imageUrl: "/images/medicines/diagnostic-device.svg",
+    imageUrl: "/images/medicines/pulsecheck-digital-bp-monitor.webp",
     imageAlt: "PulseCheck Arm Monitor diagnostic device illustration",
     collectionTags: ["featured", "popular", "essentials"],
     batches: [
@@ -892,7 +892,7 @@ export const SEED_MEDICINES: SeedMedicineDef[] = [
     requiresPrescription: false,
     description: "Synthetic portable fingertip oximeter for home wellness spot checks.",
     storageInstructions: "Remove batteries if stored longer than 30 days.",
-    imageUrl: "/images/medicines/diagnostic-device.svg",
+    imageUrl: "/images/medicines/oxytrack-fingertip-oximeter.webp",
     imageAlt: "OxyTrack SpO2 Meter device illustration",
     collectionTags: ["popular", "essentials"],
     batches: [
@@ -919,7 +919,7 @@ export const SEED_MEDICINES: SeedMedicineDef[] = [
     description:
       "Synthetic fast-read waterproof tip thermometer with memory recall of last reading.",
     storageInstructions: "Sanitize probe before and after storing in case.",
-    imageUrl: "/images/medicines/diagnostic-device.svg",
+    imageUrl: "/images/medicines/thermopulse-digital-thermometer.webp",
     imageAlt: "ThermoPulse digital thermometer illustration",
     collectionTags: ["essentials"],
     batches: [
@@ -945,7 +945,7 @@ export const SEED_MEDICINES: SeedMedicineDef[] = [
     requiresPrescription: false,
     description: "Synthetic tabletop aerosol nebulizer kit supplied with cleanable medication cup.",
     storageInstructions: "Store dry; replace air filter every 60 sessions.",
-    imageUrl: "/images/medicines/diagnostic-device.svg",
+    imageUrl: "/images/medicines/mistcare-compressor-nebulizer.webp",
     imageAlt: "MistCare Jet Nebulizer unit illustration",
     collectionTags: ["featured"],
     batches: [
@@ -973,7 +973,7 @@ export const SEED_MEDICINES: SeedMedicineDef[] = [
     requiresPrescription: false,
     description: "Synthetic individually sealed sterile absorbent gauze swabs for dressing kits.",
     storageInstructions: "Do not use if individual sterile pouch is torn.",
-    imageUrl: "/images/medicines/firstaid-kit.svg",
+    imageUrl: "/images/medicines/steripad-gauze-swabs-pack.webp",
     imageAlt: "SteriPad Gauze Swabs first-aid box illustration",
     collectionTags: ["essentials"],
     batches: [
@@ -999,7 +999,7 @@ export const SEED_MEDICINES: SeedMedicineDef[] = [
     requiresPrescription: false,
     description: "Synthetic breathable woven cotton support wrap for home first-aid kits.",
     storageInstructions: "Keep clean and dry.",
-    imageUrl: "/images/medicines/firstaid-kit.svg",
+    imageUrl: "/images/medicines/elastowrap-crepe-bandage.webp",
     imageAlt: "ElastoWrap Crepe Bandage illustration",
     collectionTags: ["essentials"],
     batches: [
@@ -1025,7 +1025,7 @@ export const SEED_MEDICINES: SeedMedicineDef[] = [
     requiresPrescription: false,
     description: "Synthetic shower-proof wound strips with non-adherent cushioned center pad.",
     storageInstructions: "Store below 30°C in a clean kit.",
-    imageUrl: "/images/medicines/firstaid-kit.svg",
+    imageUrl: "/images/medicines/shieldfix-waterproof-strips.webp",
     imageAlt: "ShieldFix Adhesive Strips first-aid box illustration",
     collectionTags: ["popular", "essentials"],
     batches: [
@@ -1052,7 +1052,7 @@ export const SEED_MEDICINES: SeedMedicineDef[] = [
     description:
       "Synthetic topical cleanser with ONLY an expired inventory batch (verifies expired stock exclusion -> Out of Stock).",
     storageInstructions: "Store below 25°C away from light.",
-    imageUrl: "/images/medicines/firstaid-kit.svg",
+    imageUrl: "/images/medicines/septispray-povidone-iodine-mist.webp",
     imageAlt: "SeptiSpray Wound Cleanser bottle illustration",
     collectionTags: [],
     batches: [

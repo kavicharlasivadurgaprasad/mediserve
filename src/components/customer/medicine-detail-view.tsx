@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { ArrowLeft, Check, Heart, Minus, Plus, ShieldAlert, ShoppingBag } from "lucide-react";
 import { toast } from "sonner";
@@ -8,7 +9,7 @@ import { MedicineCard } from "@/components/catalogue/medicine-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { MedicinePackVisual } from "@/components/visuals/medicine-pack-visual";
-import { calculateDiscountPercent, formatPaiseToINR } from "@/lib/utils";
+import { cn, formatPaiseToINR } from "@/lib/utils";
 import { useCartStore } from "@/stores/cart-store";
 import type { Medicine } from "@/types";
 
@@ -27,10 +28,25 @@ export function MedicineDetailView({
   const updateQuantity = useCartStore((s) => s.updateQuantity);
   const toggleWishlist = useCartStore((s) => s.toggleWishlist);
 
+  const gallery = React.useMemo(() => {
+    if (medicine.images && medicine.images.length > 0) {
+      return medicine.images;
+    }
+    return [
+      {
+        url: medicine.imageUrl ?? `/images/medicines/${medicine.slug}.webp`,
+        altText: `${medicine.name} studio packaging`,
+        isPrimary: true,
+      },
+    ];
+  }, [medicine]);
+
+  const [selectedIdx, setSelectedIdx] = React.useState(0);
+  const activeMedia = gallery[selectedIdx] ?? gallery[0]!;
+
   const isPending = Boolean(pendingIds[medicine.id]);
   const cartEntry = hasHydrated ? items.find((i) => i.medicine.id === medicine.id) : undefined;
   const isWishlisted = hasHydrated ? wishlistIds.includes(medicine.id) : false;
-  const discount = calculateDiscountPercent(medicine.mrpPaise, medicine.pricePaise);
 
   return (
     <div className="space-y-12">
@@ -43,16 +59,48 @@ export function MedicineDetailView({
       </Link>
 
       <div className="grid grid-cols-1 gap-8 rounded-3xl border border-[#DCE6F2] bg-white p-6 shadow-xs sm:p-8 lg:grid-cols-12">
-        <div className="lg:col-span-5">
-          <div className="rounded-2xl border border-[#DCE6F2] bg-[#EEF4F8]/50 p-4 sm:p-6">
+        <div className="space-y-3 lg:col-span-5">
+          <div className="rounded-3xl border border-[#DCE6F2] bg-[#EEF4F8]/50 p-3 sm:p-4">
             <MedicinePackVisual
               form={medicine.form}
               requiresPrescription={medicine.requiresPrescription}
-              imageUrl={medicine.imageUrl}
-              altText={medicine.images?.[0]?.altText ?? medicine.name}
-              size="detail"
+              categorySlug={medicine.categorySlug}
+              imageUrl={activeMedia.url}
+              altText={activeMedia.altText}
+              variant="detail"
+              priority
             />
           </div>
+
+          {gallery.length > 1 && (
+            <div className="flex items-center gap-3">
+              {gallery.map((img, idx) => {
+                const selected = idx === selectedIdx;
+                return (
+                  <button
+                    key={img.url}
+                    type="button"
+                    onClick={() => setSelectedIdx(idx)}
+                    aria-label={`View image ${idx + 1} for ${medicine.name}`}
+                    className={cn(
+                      "relative h-16 w-16 cursor-pointer overflow-hidden rounded-xl border bg-[#EEF4F8] transition-all focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:outline-none",
+                      selected
+                        ? "border-[#2563EB] ring-2 ring-[#2563EB]/25"
+                        : "border-[#DCE6F2] opacity-80 hover:opacity-100"
+                    )}
+                  >
+                    <Image
+                      src={img.url}
+                      alt={img.altText}
+                      fill
+                      sizes="64px"
+                      className="object-cover"
+                    />
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
 
         <div className="flex flex-col justify-between lg:col-span-7">
@@ -126,20 +174,11 @@ export function MedicineDetailView({
           </div>
 
           <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-slate-100 pt-6">
-            <div className="flex items-baseline gap-2.5">
+            <div>
               <span className="font-display text-2xl font-bold text-[#0F172A] tabular-nums">
                 {formatPaiseToINR(medicine.pricePaise)}
               </span>
-              {discount > 0 && (
-                <>
-                  <span className="text-sm text-slate-400 tabular-nums line-through">
-                    {formatPaiseToINR(medicine.mrpPaise)}
-                  </span>
-                  <span className="rounded-full bg-[#DFF4FF] px-2.5 py-0.5 text-xs font-semibold text-[#14243D]">
-                    {discount}% off
-                  </span>
-                </>
-              )}
+              <p className="text-xs text-slate-500">Pack price ({medicine.packSize})</p>
             </div>
 
             <div className="flex items-center gap-3">
@@ -222,8 +261,8 @@ export function MedicineDetailView({
             Related Healthcare Items
           </h3>
           <div className="mt-5 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
-            {related.map((m) => (
-              <MedicineCard key={m.id} medicine={m} />
+            {related.map((m, idx) => (
+              <MedicineCard key={m.id} medicine={m} index={idx} />
             ))}
           </div>
         </section>

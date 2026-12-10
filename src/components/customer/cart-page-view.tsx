@@ -17,6 +17,7 @@ import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { MedicinePackVisual } from "@/components/visuals/medicine-pack-visual";
 import { formatPaiseToINR } from "@/lib/utils";
 import { useCartStore } from "@/stores/cart-store";
 import type { CartSnapshot } from "@/types";
@@ -164,7 +165,6 @@ export function CartPageView({ initialCart }: { initialCart: CartSnapshot }) {
           {activeItems.map((entry) => {
             const { medicine, quantity } = entry;
             const busy = Boolean(pendingIds[medicine.id]);
-            const thumbUrl = medicine.imageUrl ?? "/images/medicines/tablet-blister.svg";
 
             return (
               <motion.article
@@ -179,13 +179,14 @@ export function CartPageView({ initialCart }: { initialCart: CartSnapshot }) {
                 <div className="flex items-start gap-4">
                   <Link
                     href={`/medicines/${medicine.slug}`}
-                    className="flex h-20 w-20 shrink-0 items-center justify-center rounded-xl border border-[#DCE6F2] bg-gradient-to-b from-[#F8FAFC] to-[#EEF4F8] p-2"
+                    className="shrink-0 overflow-hidden rounded-xl border border-[#DCE6F2]"
                   >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={thumbUrl}
-                      alt={medicine.name}
-                      className="h-16 w-auto object-contain"
+                    <MedicinePackVisual
+                      variant="thumb"
+                      categorySlug={medicine.categorySlug}
+                      imageUrl={medicine.imageUrl}
+                      altText={medicine.name}
+                      className="h-20 w-20"
                     />
                   </Link>
 

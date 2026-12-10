@@ -237,7 +237,38 @@ test("Real customer registration, route protection, personalized /shop, session 
   await page.waitForTimeout(450);
   await page.screenshot({ path: `${SCRATCH_DIR}/shop-hero-1440.png` });
 
+  // Verify hero, category, and Rx studio visuals render cleanly with naturalWidth > 0
+  await page.locator("#categories").scrollIntoViewIfNeeded();
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: `${SCRATCH_DIR}/shop-categories-1440.png` });
+
+  await page.locator("#rx-verification").scrollIntoViewIfNeeded();
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: `${SCRATCH_DIR}/shop-rx-1440.png` });
+
+  const brokenShopImgs = await page.evaluate(() =>
+    Array.from(document.querySelectorAll("img"))
+      .filter((img) => {
+        img.scrollIntoView({ behavior: "instant", block: "center" });
+        return !img.complete || img.naturalWidth === 0;
+      })
+      .map((img) => img.getAttribute("src"))
+  );
+  // Wait briefly after forcing scrollIntoView for lazy images on /shop
+  await page.waitForTimeout(500);
+  const brokenAfterScroll = await page.evaluate(() =>
+    Array.from(document.querySelectorAll("img"))
+      .filter((img) => !img.complete || img.naturalWidth === 0)
+      .map((img) => img.getAttribute("src"))
+  );
+  expect(brokenAfterScroll, `Broken /shop images: ${JSON.stringify(brokenAfterScroll)}`).toEqual(
+    []
+  );
+  void brokenShopImgs;
+
   // 3. Interactive search, category catalogue, wishlist & cart drawer on authenticated /shop
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.waitForTimeout(200);
   const searchInput = page.getByLabel("Hero medicine search");
   await searchInput.fill("Paracetamol");
   await expect(page.getByText(/ThermoCare 650/i).first()).toBeVisible();
@@ -246,7 +277,10 @@ test("Real customer registration, route protection, personalized /shop, session 
   await page.waitForTimeout(400);
   await page.screenshot({ path: `${SCRATCH_DIR}/shop-catalogue-1440.png` });
 
-  await page.getByRole("button", { name: /Save CalciWell D3 60K to wishlist/i }).click();
+  await page
+    .locator("#featured-products")
+    .getByRole("button", { name: /Save CalciWell D3 60K to wishlist/i })
+    .click();
   await page
     .getByRole("button", { name: /Add to Cart/i })
     .first()
@@ -266,9 +300,30 @@ test("Real customer registration, route protection, personalized /shop, session 
   await page.waitForTimeout(350);
   await page.screenshot({ path: `${SCRATCH_DIR}/medicines-catalogue-1440.png` });
 
-  // Pagination: navigate to page 2
-  await page.getByRole("button", { name: /^Page 2$/i }).click();
-  await expect(page.getByText(/Showing 13–24 of 35 synthetic medicines/i)).toBeVisible();
+  // Pagination: navigate to page 2 and page 3, checking all 35 product WebP images render
+  for (const pageNum of [1, 2, 3]) {
+    if (pageNum > 1) {
+      await page.getByRole("button", { name: new RegExp(`^Page ${pageNum}$`, "i") }).click();
+    }
+    if (pageNum === 2) {
+      await expect(page.getByText(/Showing 13–24 of 35 synthetic medicines/i)).toBeVisible();
+    } else if (pageNum === 3) {
+      await expect(page.getByText(/Showing 25–35 of 35 synthetic medicines/i)).toBeVisible();
+    }
+    await expect(async () => {
+      const brokenCatImgs = await page.evaluate(() =>
+        Array.from(document.querySelectorAll("img"))
+          .filter((img) => {
+            img.scrollIntoView({ behavior: "instant", block: "center" });
+            return !img.complete || img.naturalWidth === 0;
+          })
+          .map((img) => img.getAttribute("src"))
+      );
+      expect(brokenCatImgs, `Broken images on /medicines page ${pageNum}`).toEqual([]);
+    }).toPass({ timeout: 15000 });
+  }
+  await page.getByRole("button", { name: /^Page 1$/i }).click();
+  await expect(page.getByText(/Showing 1–12 of 35 synthetic medicines/i)).toBeVisible();
 
   // Category filter, Rx filter, price filter, in-stock toggle & sort
   await page.getByLabel("Filter by category").selectOption("health-devices");

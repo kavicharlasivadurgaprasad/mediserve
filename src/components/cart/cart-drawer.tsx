@@ -7,6 +7,7 @@ import { AlertTriangle, Minus, Plus, ShieldAlert, ShoppingBag, Trash2 } from "lu
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { MedicinePackVisual } from "@/components/visuals/medicine-pack-visual";
 import {
   Sheet,
   SheetContent,
@@ -192,42 +193,56 @@ export function CartDrawer() {
                       className="rounded-2xl border border-[#DCE6F2] bg-white p-4 shadow-xs"
                     >
                       <div className="flex items-start justify-between gap-3">
-                        <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <Link
-                              href={`/medicines/${medicine.slug}`}
-                              onClick={() => setDrawerOpen(false)}
-                              className="font-display text-sm font-semibold text-[#0F172A] hover:text-[#2563EB]"
-                            >
-                              {medicine.name}
-                            </Link>
-                            {medicine.requiresPrescription && (
-                              <Badge variant="rx" className="px-2 py-0 text-[10px]">
-                                Rx
-                              </Badge>
-                            )}
-                            {entry.isUnavailable && (
-                              <Badge
-                                variant="rx"
-                                className="border-rose-200 bg-rose-50 px-2 py-0 text-[10px] text-rose-700"
+                        <div className="flex min-w-0 items-start gap-3">
+                          <Link
+                            href={`/medicines/${medicine.slug}`}
+                            onClick={() => setDrawerOpen(false)}
+                            className="shrink-0"
+                          >
+                            <MedicinePackVisual
+                              variant="thumb"
+                              categorySlug={medicine.categorySlug}
+                              imageUrl={medicine.imageUrl}
+                              altText={medicine.name}
+                            />
+                          </Link>
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <Link
+                                href={`/medicines/${medicine.slug}`}
+                                onClick={() => setDrawerOpen(false)}
+                                className="font-display text-sm font-semibold text-[#0F172A] hover:text-[#2563EB]"
                               >
-                                Out of Stock
-                              </Badge>
+                                {medicine.name}
+                              </Link>
+                              {medicine.requiresPrescription && (
+                                <Badge variant="rx" className="px-2 py-0 text-[10px]">
+                                  Rx
+                                </Badge>
+                              )}
+                              {entry.isUnavailable && (
+                                <Badge
+                                  variant="rx"
+                                  className="border-rose-200 bg-rose-50 px-2 py-0 text-[10px] text-rose-700"
+                                >
+                                  Out of Stock
+                                </Badge>
+                              )}
+                            </div>
+                            <p className="mt-0.5 text-xs text-slate-500">
+                              {medicine.strength} · {medicine.packSize} ·{" "}
+                              <span className="tabular-nums">
+                                {formatPaiseToINR(entry.currentUnitPricePaise)}
+                              </span>{" "}
+                              each
+                            </p>
+                            {entry.priceChanged && (
+                              <p className="mt-1 text-[11px] font-medium text-amber-700 tabular-nums">
+                                Price updated from {formatPaiseToINR(entry.unitPricePaiseAtAdd)} to{" "}
+                                {formatPaiseToINR(entry.currentUnitPricePaise)}
+                              </p>
                             )}
                           </div>
-                          <p className="mt-0.5 text-xs text-slate-500">
-                            {medicine.strength} · {medicine.packSize} ·{" "}
-                            <span className="tabular-nums">
-                              {formatPaiseToINR(entry.currentUnitPricePaise)}
-                            </span>{" "}
-                            each
-                          </p>
-                          {entry.priceChanged && (
-                            <p className="mt-1 text-[11px] font-medium text-amber-700 tabular-nums">
-                              Price updated from {formatPaiseToINR(entry.unitPricePaiseAtAdd)} to{" "}
-                              {formatPaiseToINR(entry.currentUnitPricePaise)}
-                            </p>
-                          )}
                         </div>
                         <button
                           type="button"

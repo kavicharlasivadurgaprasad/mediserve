@@ -40,7 +40,7 @@ const SAMPLE_MEDICINE: Medicine = {
   availableUnits: 10,
   nearestExpiryLabel: "Nov 2027",
   shortDescription: "Synthetic Vitamin D3 softgel pack for test catalogue verification.",
-  imageUrl: "/images/medicines/capsule-softgel.svg",
+  imageUrl: "/images/medicines/calciwell-d3-60k-softgels.webp",
   collectionTags: ["featured"],
 };
 

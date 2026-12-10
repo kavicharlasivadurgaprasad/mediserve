@@ -57,6 +57,7 @@ export interface Category {
   name: string;
   tagline: string;
   medicineCount: number;
+  imageUrl?: string;
   iconKey:
     | "heart-pulse"
     | "activity"

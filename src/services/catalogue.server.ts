@@ -224,6 +224,7 @@ export const catalogueServerService = {
       name: row.name,
       tagline: row.description ?? "",
       medicineCount: row._count.medicines,
+      imageUrl: `/images/categories/${row.slug}.webp`,
       iconKey: resolveCategoryIconKey(row.iconName),
     }));
   },

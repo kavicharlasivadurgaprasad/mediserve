@@ -9,7 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { MedicinePackVisual } from "@/components/visuals/medicine-pack-visual";
-import { calculateDiscountPercent, formatPaiseToINR } from "@/lib/utils";
+import { formatPaiseToINR } from "@/lib/utils";
 import { useCartStore } from "@/stores/cart-store";
 import type { WishlistItemView } from "@/types";
 
@@ -110,7 +110,6 @@ export function WishlistPageView({ initialWishlist }: { initialWishlist: Wishlis
         {activeItems.map((entry) => {
           const { medicine, isUnavailable } = entry;
           const busy = Boolean(pendingIds[medicine.id]);
-          const discount = calculateDiscountPercent(medicine.mrpPaise, medicine.pricePaise);
 
           return (
             <motion.article
@@ -150,6 +149,7 @@ export function WishlistPageView({ initialWishlist }: { initialWishlist: Wishlis
                   <MedicinePackVisual
                     form={medicine.form}
                     requiresPrescription={medicine.requiresPrescription}
+                    categorySlug={medicine.categorySlug}
                     imageUrl={medicine.imageUrl}
                     altText={medicine.images?.[0]?.altText ?? medicine.name}
                   />
@@ -177,16 +177,9 @@ export function WishlistPageView({ initialWishlist }: { initialWishlist: Wishlis
 
               <div className="mt-5 border-t border-slate-100 pt-4">
                 <div className="flex items-baseline justify-between gap-2">
-                  <div className="flex items-baseline gap-2">
-                    <span className="font-display text-lg font-bold text-[#0F172A] tabular-nums">
-                      {formatPaiseToINR(medicine.pricePaise)}
-                    </span>
-                    {discount > 0 && (
-                      <span className="text-xs text-slate-400 tabular-nums line-through">
-                        {formatPaiseToINR(medicine.mrpPaise)}
-                      </span>
-                    )}
-                  </div>
+                  <span className="font-display text-lg font-bold text-[#0F172A] tabular-nums">
+                    {formatPaiseToINR(medicine.pricePaise)}
+                  </span>
                   <span className="font-mono text-[11px] text-slate-500">
                     {medicine.nearestExpiryLabel}
                   </span>

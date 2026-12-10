@@ -1,0 +1,409 @@
+{
+  "project": "MediServe — Healthcare at Your Doorstep",
+  "generatedAt": "2026-12-09",
+  "notice": "All assets depict original synthetic MediServe pharmaceutical packaging and clinical products created strictly for academic showcase. No third-party trademarked medicines or real patient imagery are included.",
+  "summary": {
+    "totalAssets": 45,
+    "aiGeneratedStudioAssets": 13,
+    "threeJsPbrStudioAssets": 32,
+    "format": "webp",
+    "quotaNote": "gemini-3.1-flash-image produced 13 assets cleanly before returning HTTP 429 RESOURCE_EXHAUSTED; remaining 32 product/category/Rx assets were rendered deterministically via local Three.js PBR studio pipeline."
+  },
+  "marketplace": [
+    {
+      "path": "/images/marketplace/hero-care-composition.webp",
+      "method": "gemini-3.1-flash-image",
+      "dimensions": "1408x792",
+      "license": "Project-owned synthetic asset"
+    },
+    {
+      "path": "/images/marketplace/rx-verification-studio.webp",
+      "method": "Three.js r187 PBR studio render",
+      "dimensions": "1200x900",
+      "license": "Project-owned synthetic asset"
+    }
+  ],
+  "categories": [
+    {
+      "slug": "general-healthcare",
+      "name": "General Healthcare",
+      "path": "/images/categories/general-healthcare.webp",
+      "method": "gemini-3.1-flash-image",
+      "dimensions": "800x800",
+      "license": "Project-owned synthetic asset"
+    },
+    {
+      "slug": "vitamins-supplements",
+      "name": "Vitamins & Supplements",
+      "path": "/images/categories/vitamins-supplements.webp",
+      "method": "Three.js r187 PBR studio render",
+      "dimensions": "800x800",
+      "license": "Project-owned synthetic asset"
+    },
+    {
+      "slug": "personal-care",
+      "name": "Personal Care",
+      "path": "/images/categories/personal-care.webp",
+      "method": "Three.js r187 PBR studio render",
+      "dimensions": "800x800",
+      "license": "Project-owned synthetic asset"
+    },
+    {
+      "slug": "skin-care",
+      "name": "Skin Care",
+      "path": "/images/categories/skin-care.webp",
+      "method": "Three.js r187 PBR studio render",
+      "dimensions": "800x800",
+      "license": "Project-owned synthetic asset"
+    },
+    {
+      "slug": "health-devices",
+      "name": "Health Devices",
+      "path": "/images/categories/health-devices.webp",
+      "method": "Three.js r187 PBR studio render",
+      "dimensions": "800x800",
+      "license": "Project-owned synthetic asset"
+    },
+    {
+      "slug": "first-aid",
+      "name": "First Aid",
+      "path": "/images/categories/first-aid.webp",
+      "method": "Three.js r187 PBR studio render",
+      "dimensions": "800x800",
+      "license": "Project-owned synthetic asset"
+    },
+    {
+      "slug": "cardiac-diabetes-care",
+      "name": "Cardiac & Diabetes Care",
+      "path": "/images/categories/cardiac-diabetes-care.webp",
+      "method": "Three.js r187 PBR studio render",
+      "dimensions": "800x800",
+      "license": "Project-owned synthetic asset"
+    },
+    {
+      "slug": "respiratory-eye-care",
+      "name": "Respiratory & Eye Care",
+      "path": "/images/categories/respiratory-eye-care.webp",
+      "method": "Three.js r187 PBR studio render",
+      "dimensions": "800x800",
+      "license": "Project-owned synthetic asset"
+    }
+  ],
+  "medicines": [
+    {
+      "slug": "calciwell-d3-60k-softgels",
+      "name": "CalciWell D3 60K",
+      "categorySlug": "vitamins-supplements",
+      "path": "/images/medicines/calciwell-d3-60k-softgels.webp",
+      "method": "gemini-3.1-flash-image",
+      "dimensions": "800x800",
+      "license": "Project-owned synthetic asset"
+    },
+    {
+      "slug": "neurovit-b12-methylcobalamin",
+      "name": "NeuroVit B12 Plus",
+      "categorySlug": "vitamins-supplements",
+      "path": "/images/medicines/neurovit-b12-methylcobalamin.webp",
+      "method": "gemini-3.1-flash-image",
+      "dimensions": "800x800",
+      "license": "Project-owned synthetic asset"
+    },
+    {
+      "slug": "omega3-triple-strength-capsules",
+      "name": "PureCardio Omega-3",
+      "categorySlug": "vitamins-supplements",
+      "path": "/images/medicines/omega3-triple-strength-capsules.webp",
+      "method": "Three.js r187 PBR studio render",
+      "dimensions": "800x800",
+      "license": "Project-owned synthetic asset"
+    },
+    {
+      "slug": "zincshield-vitamin-c-chewables",
+      "name": "ZincShield Vit-C",
+      "categorySlug": "vitamins-supplements",
+      "path": "/images/medicines/zincshield-vitamin-c-chewables.webp",
+      "method": "Three.js r187 PBR studio render",
+      "dimensions": "800x800",
+      "license": "Project-owned synthetic asset"
+    },
+    {
+      "slug": "ferrocare-bisglycinate-capsules",
+      "name": "FerroCare Gentle Iron",
+      "categorySlug": "vitamins-supplements",
+      "path": "/images/medicines/ferrocare-bisglycinate-capsules.webp",
+      "method": "gemini-3.1-flash-image",
+      "dimensions": "800x800",
+      "license": "Project-owned synthetic asset"
+    },
+    {
+      "slug": "thermocare-paracetamol-650",
+      "name": "ThermoCare 650",
+      "categorySlug": "general-healthcare",
+      "path": "/images/medicines/thermocare-paracetamol-650.webp",
+      "method": "Three.js r187 PBR studio render",
+      "dimensions": "800x800",
+      "license": "Project-owned synthetic asset"
+    },
+    {
+      "slug": "rehydralyte-electrolyte-sachets",
+      "name": "RehydraLyte Clinical ORS",
+      "categorySlug": "general-healthcare",
+      "path": "/images/medicines/rehydralyte-electrolyte-sachets.webp",
+      "method": "Three.js r187 PBR studio render",
+      "dimensions": "800x800",
+      "license": "Project-owned synthetic asset"
+    },
+    {
+      "slug": "gastrocalm-pantoprazole-40",
+      "name": "GastroCalm 40",
+      "categorySlug": "general-healthcare",
+      "path": "/images/medicines/gastrocalm-pantoprazole-40.webp",
+      "method": "gemini-3.1-flash-image",
+      "dimensions": "800x800",
+      "license": "Project-owned synthetic asset"
+    },
+    {
+      "slug": "azithroguard-500-pack",
+      "name": "AzithroGuard 500",
+      "categorySlug": "general-healthcare",
+      "path": "/images/medicines/azithroguard-500-pack.webp",
+      "method": "gemini-3.1-flash-image",
+      "dimensions": "800x800",
+      "license": "Project-owned synthetic asset"
+    },
+    {
+      "slug": "reliefpatch-heat-compress",
+      "name": "ReliefPatch Warm Compress",
+      "categorySlug": "general-healthcare",
+      "path": "/images/medicines/reliefpatch-heat-compress.webp",
+      "method": "Three.js r187 PBR studio render",
+      "dimensions": "800x800",
+      "license": "Project-owned synthetic asset"
+    },
+    {
+      "slug": "telmaflow-40-tablets",
+      "name": "TelmaFlow 40",
+      "categorySlug": "cardiac-diabetes-care",
+      "path": "/images/medicines/telmaflow-40-tablets.webp",
+      "method": "Three.js r187 PBR studio render",
+      "dimensions": "800x800",
+      "license": "Project-owned synthetic asset"
+    },
+    {
+      "slug": "glycobalance-metformin-sr-500",
+      "name": "GlycoBalance SR 500",
+      "categorySlug": "cardiac-diabetes-care",
+      "path": "/images/medicines/glycobalance-metformin-sr-500.webp",
+      "method": "gemini-3.1-flash-image",
+      "dimensions": "800x800",
+      "license": "Project-owned synthetic asset"
+    },
+    {
+      "slug": "lipiclear-atorvastatin-20",
+      "name": "LipiClear 20",
+      "categorySlug": "cardiac-diabetes-care",
+      "path": "/images/medicines/lipiclear-atorvastatin-20.webp",
+      "method": "Three.js r187 PBR studio render",
+      "dimensions": "800x800",
+      "license": "Project-owned synthetic asset"
+    },
+    {
+      "slug": "cardioease-amlodipine-5",
+      "name": "CardioEase 5",
+      "categorySlug": "cardiac-diabetes-care",
+      "path": "/images/medicines/cardioease-amlodipine-5.webp",
+      "method": "gemini-3.1-flash-image",
+      "dimensions": "800x800",
+      "license": "Project-owned synthetic asset"
+    },
+    {
+      "slug": "aeroclear-budesonide-inhaler",
+      "name": "AeroClear 200 MDI",
+      "categorySlug": "respiratory-eye-care",
+      "path": "/images/medicines/aeroclear-budesonide-inhaler.webp",
+      "method": "Three.js r187 PBR studio render",
+      "dimensions": "800x800",
+      "license": "Project-owned synthetic asset"
+    },
+    {
+      "slug": "optidew-lubricating-eye-drops",
+      "name": "OptiDew Moisture",
+      "categorySlug": "respiratory-eye-care",
+      "path": "/images/medicines/optidew-lubricating-eye-drops.webp",
+      "method": "Three.js r187 PBR studio render",
+      "dimensions": "800x800",
+      "license": "Project-owned synthetic asset"
+    },
+    {
+      "slug": "calmbronch-expectorant-syrup",
+      "name": "CalmBronch Syrup",
+      "categorySlug": "respiratory-eye-care",
+      "path": "/images/medicines/calmbronch-expectorant-syrup.webp",
+      "method": "Three.js r187 PBR studio render",
+      "dimensions": "800x800",
+      "license": "Project-owned synthetic asset"
+    },
+    {
+      "slug": "allerfree-cetirizine-10",
+      "name": "AllerFree 10",
+      "categorySlug": "respiratory-eye-care",
+      "path": "/images/medicines/allerfree-cetirizine-10.webp",
+      "method": "Three.js r187 PBR studio render",
+      "dimensions": "800x800",
+      "license": "Project-owned synthetic asset"
+    },
+    {
+      "slug": "salmicare-respules-pack",
+      "name": "SalmiCare Nebulizer Respules",
+      "categorySlug": "respiratory-eye-care",
+      "path": "/images/medicines/salmicare-respules-pack.webp",
+      "method": "Three.js r187 PBR studio render",
+      "dimensions": "800x800",
+      "license": "Project-owned synthetic asset"
+    },
+    {
+      "slug": "mediwash-antiseptic-hand-rub",
+      "name": "MediWash Clinical Rub",
+      "categorySlug": "personal-care",
+      "path": "/images/medicines/mediwash-antiseptic-hand-rub.webp",
+      "method": "Three.js r187 PBR studio render",
+      "dimensions": "800x800",
+      "license": "Project-owned synthetic asset"
+    },
+    {
+      "slug": "oraguard-chlorhexidine-rinse",
+      "name": "OraGuard Mouthwash",
+      "categorySlug": "personal-care",
+      "path": "/images/medicines/oraguard-chlorhexidine-rinse.webp",
+      "method": "Three.js r187 PBR studio render",
+      "dimensions": "800x800",
+      "license": "Project-owned synthetic asset"
+    },
+    {
+      "slug": "aquamist-isotonic-nasal-spray",
+      "name": "AquaMist Nasal Saline",
+      "categorySlug": "personal-care",
+      "path": "/images/medicines/aquamist-isotonic-nasal-spray.webp",
+      "method": "gemini-3.1-flash-image",
+      "dimensions": "800x800",
+      "license": "Project-owned synthetic asset"
+    },
+    {
+      "slug": "gentlecleanse-ph-syndet-pack",
+      "name": "GentleCleanse pH Wash",
+      "categorySlug": "personal-care",
+      "path": "/images/medicines/gentlecleanse-ph-syndet-pack.webp",
+      "method": "Three.js r187 PBR studio render",
+      "dimensions": "800x800",
+      "license": "Project-owned synthetic asset"
+    },
+    {
+      "slug": "dermabarrier-ceramide-cream",
+      "name": "DermaBarrier Repair",
+      "categorySlug": "skin-care",
+      "path": "/images/medicines/dermabarrier-ceramide-cream.webp",
+      "method": "Three.js r187 PBR studio render",
+      "dimensions": "800x800",
+      "license": "Project-owned synthetic asset"
+    },
+    {
+      "slug": "sunshield-mineral-spf50-gel",
+      "name": "SunShield Mineral SPF 50",
+      "categorySlug": "skin-care",
+      "path": "/images/medicines/sunshield-mineral-spf50-gel.webp",
+      "method": "Three.js r187 PBR studio render",
+      "dimensions": "800x800",
+      "license": "Project-owned synthetic asset"
+    },
+    {
+      "slug": "clariderm-azelaic-cream-10",
+      "name": "ClariDerm Azelaic 10%",
+      "categorySlug": "skin-care",
+      "path": "/images/medicines/clariderm-azelaic-cream-10.webp",
+      "method": "Three.js r187 PBR studio render",
+      "dimensions": "800x800",
+      "license": "Project-owned synthetic asset"
+    },
+    {
+      "slug": "hydraheal-panthenol-balm",
+      "name": "HydraHeal B5 Balm",
+      "categorySlug": "skin-care",
+      "path": "/images/medicines/hydraheal-panthenol-balm.webp",
+      "method": "Three.js r187 PBR studio render",
+      "dimensions": "800x800",
+      "license": "Project-owned synthetic asset"
+    },
+    {
+      "slug": "pulsecheck-digital-bp-monitor",
+      "name": "PulseCheck Arm Monitor",
+      "categorySlug": "health-devices",
+      "path": "/images/medicines/pulsecheck-digital-bp-monitor.webp",
+      "method": "gemini-3.1-flash-image",
+      "dimensions": "800x800",
+      "license": "Project-owned synthetic asset"
+    },
+    {
+      "slug": "oxytrack-fingertip-oximeter",
+      "name": "OxyTrack SpO2 Meter",
+      "categorySlug": "health-devices",
+      "path": "/images/medicines/oxytrack-fingertip-oximeter.webp",
+      "method": "gemini-3.1-flash-image",
+      "dimensions": "800x800",
+      "license": "Project-owned synthetic asset"
+    },
+    {
+      "slug": "thermopulse-digital-thermometer",
+      "name": "ThermoPulse Rigid Tip",
+      "categorySlug": "health-devices",
+      "path": "/images/medicines/thermopulse-digital-thermometer.webp",
+      "method": "Three.js r187 PBR studio render",
+      "dimensions": "800x800",
+      "license": "Project-owned synthetic asset"
+    },
+    {
+      "slug": "mistcare-compressor-nebulizer",
+      "name": "MistCare Jet Nebulizer",
+      "categorySlug": "health-devices",
+      "path": "/images/medicines/mistcare-compressor-nebulizer.webp",
+      "method": "gemini-3.1-flash-image",
+      "dimensions": "800x800",
+      "license": "Project-owned synthetic asset"
+    },
+    {
+      "slug": "steripad-gauze-swabs-pack",
+      "name": "SteriPad Gauze Swabs",
+      "categorySlug": "first-aid",
+      "path": "/images/medicines/steripad-gauze-swabs-pack.webp",
+      "method": "Three.js r187 PBR studio render",
+      "dimensions": "800x800",
+      "license": "Project-owned synthetic asset"
+    },
+    {
+      "slug": "elastowrap-crepe-bandage",
+      "name": "ElastoWrap Crepe Roll",
+      "categorySlug": "first-aid",
+      "path": "/images/medicines/elastowrap-crepe-bandage.webp",
+      "method": "Three.js r187 PBR studio render",
+      "dimensions": "800x800",
+      "license": "Project-owned synthetic asset"
+    },
+    {
+      "slug": "shieldfix-waterproof-strips",
+      "name": "ShieldFix Adhesive Strips",
+      "categorySlug": "first-aid",
+      "path": "/images/medicines/shieldfix-waterproof-strips.webp",
+      "method": "Three.js r187 PBR studio render",
+      "dimensions": "800x800",
+      "license": "Project-owned synthetic asset"
+    },
+    {
+      "slug": "septispray-povidone-iodine-mist",
+      "name": "SeptiSpray Wound Cleanser",
+      "categorySlug": "first-aid",
+      "path": "/images/medicines/septispray-povidone-iodine-mist.webp",
+      "method": "Three.js r187 PBR studio render",
+      "dimensions": "800x800",
+      "license": "Project-owned synthetic asset"
+    }
+  ]
+}

@@ -138,16 +138,25 @@ async function main() {
     await prisma.medicineImage.deleteMany({
       where: { medicineId: savedMed.id },
     });
-    await prisma.medicineImage.create({
-      data: {
-        medicineId: savedMed.id,
-        url: med.imageUrl,
-        altText: med.imageAlt,
-        isPrimary: true,
-        sortOrder: 0,
-      },
+    await prisma.medicineImage.createMany({
+      data: [
+        {
+          medicineId: savedMed.id,
+          url: med.imageUrl,
+          altText: med.imageAlt,
+          isPrimary: true,
+          sortOrder: 0,
+        },
+        {
+          medicineId: savedMed.id,
+          url: `/images/categories/${med.categorySlug}.webp`,
+          altText: `${med.name} — ${med.categorySlug.replace(/-/g, " ")} studio range`,
+          isPrimary: false,
+          sortOrder: 1,
+        },
+      ],
     });
-    imageCount += 1;
+    imageCount += 2;
   }
 
   // Safely clean up any leftover empty legacy categories not in the 8 canonical categories
