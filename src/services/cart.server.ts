@@ -122,7 +122,12 @@ export async function addMedicineToCartTx(
       isActive: true,
       category: { select: { isActive: true } },
       batches: {
-        where: { quantityAvailable: { gt: 0 } },
+        where: {
+          isActive: true,
+          isQuarantined: false,
+          isRecalled: false,
+          quantityAvailable: { gt: 0 },
+        },
         orderBy: { expiryDate: "asc" },
         select: {
           quantityAvailable: true,
@@ -251,7 +256,12 @@ export const cartServerService = {
           isActive: true,
           category: { select: { isActive: true } },
           batches: {
-            where: { quantityAvailable: { gt: 0 } },
+            where: {
+              isActive: true,
+              isQuarantined: false,
+              isRecalled: false,
+              quantityAvailable: { gt: 0 },
+            },
             orderBy: { expiryDate: "asc" },
             select: {
               quantityAvailable: true,

@@ -47,7 +47,16 @@ enum ReservationStatus {
   EXPIRED
 }
 
+enum CheckoutStatus {
+  ACTIVE
+  READY_FOR_PAYMENT
+  CANCELLED
+  EXPIRED
+  COMPLETED
+}
+
 enum OrderStatus {
+  PENDING_PAYMENT
   AWAITING_PRESCRIPTION_APPROVAL
   READY_FOR_PAYMENT
   CONFIRMED
@@ -57,6 +66,7 @@ enum OrderStatus {
   DELIVERED
   CANCELLED
   CANCELLED_RX_REJECTED
+  EXPIRED
   REFUNDED
 }
 
@@ -96,6 +106,9 @@ model User {
   reviewedPrescriptions    Prescription[]         @relation("PharmacistReviews")
   uploadedDocuments        PrescriptionDocument[] @relation("UploadedDocuments")
   prescriptionReviewEvents PrescriptionReview[]   @relation("PrescriptionReviewEvents")
+  checkoutSessions         CheckoutSession[]      @relation("CustomerCheckoutSessions")
+  stockReservations        StockReservation[]     @relation("CustomerStockReservations")
+  prescriptionAllocations PrescriptionAllocation[] @relation("CustomerPrescriptionAllocations")
   orders                   Order[]                @relation("CustomerOrders")
   deliveryAssignments   DeliveryAssignment[] @relation("PartnerAssignments")
   auditLogs             AuditLog[]           @relation("ActorAuditLogs")
@@ -120,7 +133,8 @@ model Address {
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user             User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  checkoutSessions CheckoutSession[]
 
   @@index([userId])
   @@index([userId, isDefault])
@@ -171,7 +185,9 @@ model Medicine {
   cartItems             CartItem[]
   wishlistItems         WishlistItem[]
   orderItems            OrderItem[]
+  stockReservationItems StockReservationItem[]
   prescriptionApprovals PrescriptionMedicineApproval[]
+  prescriptionAllocations PrescriptionAllocation[]
 
   @@index([name])
   @@index([genericName])
@@ -201,12 +217,16 @@ model InventoryBatch {
   batchNumber       String
   quantityAvailable Int
   quantityReserved  Int      @default(0)
+  isActive          Boolean  @default(true)
+  isQuarantined     Boolean  @default(false)
+  isRecalled        Boolean  @default(false)
   expiryDate        DateTime
   receivedAt        DateTime @default(now())
 
-  medicine     Medicine               @relation(fields: [medicineId], references: [id], onDelete: Cascade)
-  reservations InventoryReservation[]
-  orderItems   OrderItem[]
+  medicine              Medicine               @relation(fields: [medicineId], references: [id], onDelete: Cascade)
+  reservations          InventoryReservation[]
+  stockReservationItems StockReservationItem[]
+  orderItems            OrderItem[]
 
   @@unique([medicineId, batchNumber])
   @@index([medicineId, expiryDate])
@@ -294,6 +314,7 @@ model Prescription {
   documents          PrescriptionDocument[]
   reviews            PrescriptionReview[]
   approvedMedicines  PrescriptionMedicineApproval[]
+  allocations        PrescriptionAllocation[]
   orders             Order[]
 
   @@index([customerId, status])
@@ -348,33 +369,141 @@ model PrescriptionMedicineApproval {
   notes            String?
   createdAt        DateTime @default(now())
 
-  prescription Prescription @relation(fields: [prescriptionId], references: [id], onDelete: Cascade)
-  medicine     Medicine     @relation(fields: [medicineId], references: [id], onDelete: Restrict)
+  prescription Prescription             @relation(fields: [prescriptionId], references: [id], onDelete: Cascade)
+  medicine     Medicine                 @relation(fields: [medicineId], references: [id], onDelete: Restrict)
+  allocations  PrescriptionAllocation[]
 
   @@unique([prescriptionId, medicineId])
   @@index([medicineId])
+}
+
+model CheckoutSession {
+  id                   String         @id @default(cuid())
+  checkoutNumber       String         @unique
+  customerId           String
+  idempotencyKey       String
+  status               CheckoutStatus @default(READY_FOR_PAYMENT)
+  addressId            String?
+  addressSnapshot      Json
+  requiresPrescription Boolean        @default(false)
+  prescriptionIds      Json
+  currency             String         @default("INR")
+  subtotalPaise        Int
+  deliveryFeePaise     Int
+  discountPaise        Int            @default(0)
+  taxPaise             Int            @default(0)
+  totalPaise           Int
+  failureReason        String?
+  expiresAt            DateTime
+  cancelledAt          DateTime?
+  expiredAt            DateTime?
+  completedAt          DateTime?
+  createdAt            DateTime       @default(now())
+  updatedAt            DateTime       @updatedAt
+
+  customer                User                     @relation("CustomerCheckoutSessions", fields: [customerId], references: [id], onDelete: Restrict)
+  address                 Address?                 @relation(fields: [addressId], references: [id], onDelete: SetNull)
+  stockReservation        StockReservation?
+  order                   Order?
+  prescriptionAllocations PrescriptionAllocation[]
+
+  @@unique([customerId, idempotencyKey])
+  @@index([customerId, createdAt])
+  @@index([status, expiresAt])
+}
+
+model StockReservation {
+  id                String            @id @default(cuid())
+  checkoutSessionId String            @unique
+  customerId        String
+  status            ReservationStatus @default(ACTIVE)
+  expiresAt         DateTime
+  releasedAt        DateTime?
+  committedAt       DateTime?
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+
+  checkoutSession CheckoutSession        @relation(fields: [checkoutSessionId], references: [id], onDelete: Cascade)
+  customer        User                   @relation("CustomerStockReservations", fields: [customerId], references: [id], onDelete: Restrict)
+  items           StockReservationItem[]
+  orders          Order[]
+
+  @@index([status, expiresAt])
+  @@index([customerId, status])
+}
+
+model StockReservationItem {
+  id             String   @id @default(cuid())
+  reservationId  String
+  batchId        String
+  medicineId     String
+  quantity       Int
+  unitPricePaise Int
+  createdAt      DateTime @default(now())
+
+  reservation StockReservation @relation(fields: [reservationId], references: [id], onDelete: Cascade)
+  batch       InventoryBatch   @relation(fields: [batchId], references: [id], onDelete: Restrict)
+  medicine    Medicine         @relation(fields: [medicineId], references: [id], onDelete: Restrict)
+
+  @@unique([reservationId, batchId])
+  @@index([batchId])
+  @@index([medicineId])
+}
+
+model PrescriptionAllocation {
+  id                String            @id @default(cuid())
+  approvalId        String
+  checkoutSessionId String
+  prescriptionId    String
+  medicineId        String
+  customerId        String
+  quantity          Int
+  status            ReservationStatus @default(ACTIVE)
+  expiresAt         DateTime
+  releasedAt        DateTime?
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+
+  approval        PrescriptionMedicineApproval @relation(fields: [approvalId], references: [id], onDelete: Cascade)
+  checkoutSession CheckoutSession              @relation(fields: [checkoutSessionId], references: [id], onDelete: Cascade)
+  prescription    Prescription                 @relation(fields: [prescriptionId], references: [id], onDelete: Cascade)
+  medicine        Medicine                     @relation(fields: [medicineId], references: [id], onDelete: Restrict)
+  customer        User                         @relation("CustomerPrescriptionAllocations", fields: [customerId], references: [id], onDelete: Restrict)
+
+  @@unique([checkoutSessionId, approvalId])
+  @@index([approvalId, status])
+  @@index([status, expiresAt])
 }
 
 model Order {
   id                     String      @id @default(cuid())
   orderNumber            String      @unique
   customerId             String
+  checkoutSessionId      String?     @unique
+  stockReservationId     String?
   addressSnapshot        Json
   requiresPrescription   Boolean
   prescriptionId         String?
+  prescriptionIds        Json?
   status                 OrderStatus
   subtotalPaise          Int
   deliveryFeePaise       Int
   discountPaise          Int         @default(0)
+  taxPaise               Int         @default(0)
   totalPaise             Int
-  deliveryPinHash        String
+  deliveryPinHash        String?
   deliveryPinEncrypted   String?
   deliveryPinAttempts    Int         @default(0)
   deliveryPinLockedUntil DateTime?
+  expiresAt              DateTime?
+  cancelledAt            DateTime?
+  expiredAt              DateTime?
   createdAt              DateTime    @default(now())
   updatedAt              DateTime    @updatedAt
 
   customer           User                   @relation("CustomerOrders", fields: [customerId], references: [id], onDelete: Restrict)
+  checkoutSession    CheckoutSession?       @relation(fields: [checkoutSessionId], references: [id], onDelete: SetNull)
+  stockReservation   StockReservation?      @relation(fields: [stockReservationId], references: [id], onDelete: SetNull)
   prescription       Prescription?          @relation(fields: [prescriptionId], references: [id], onDelete: SetNull)
   items              OrderItem[]
   reservations       InventoryReservation[]
@@ -384,17 +513,19 @@ model Order {
 
   @@index([customerId, createdAt])
   @@index([status])
+  @@index([stockReservationId])
 }
 
 model OrderItem {
-  id               String  @id @default(cuid())
-  orderId          String
-  medicineId       String
-  batchId          String?
-  medicineSnapshot Json
-  quantity         Int
-  unitPricePaise   Int
-  lineTotalPaise   Int
+  id                           String  @id @default(cuid())
+  orderId                      String
+  medicineId                   String
+  batchId                      String?
+  medicineSnapshot             Json
+  requiresPrescriptionSnapshot Boolean @default(false)
+  quantity                     Int
+  unitPricePaise               Int
+  lineTotalPaise               Int
 
   order    Order           @relation(fields: [orderId], references: [id], onDelete: Cascade)
   medicine Medicine        @relation(fields: [medicineId], references: [id], onDelete: Restrict)

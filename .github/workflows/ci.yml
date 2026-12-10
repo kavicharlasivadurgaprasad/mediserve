@@ -59,3 +59,5 @@ jobs:
           NEXT_PUBLIC_APP_URL: http://127.0.0.1:3000
           NEXT_PUBLIC_APP_MODE: frontend-preview
           LOG_LEVEL: info
+          CHECKOUT_RESERVATION_MINUTES: "15"
+          FEFO_MIN_SHELF_LIFE_DAYS: "7"

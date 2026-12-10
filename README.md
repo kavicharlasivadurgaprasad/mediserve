@@ -82,6 +82,12 @@ In a real healthcare production deployment (not this academic synthetic prototyp
 2. Asynchronous malware scanning (e.g., ClamAV / GuardDuty Malware Protection) in an isolated quarantine bucket before promoting documents to `VERIFIED_SCAN`.
 3. Redaction/anonymization policies for user erasure requests paired with immutable regulatory audit retention.
 
+### Checkout Reservation Expiration Architecture
+
+- Local development supports opportunistic expiration cleanup during checkout reads/creation plus manual execution via `npm run checkout:expire` (`scripts/expire-reservations.ts`), enforcing atomic, idempotent `StockReservation` release (`CHECKOUT_RESERVATION_MINUTES=15`, `FEFO_MIN_SHELF_LIFE_DAYS=7`).
+- In production AWS deployments, an **Amazon EventBridge Scheduler** rule (every 1–2 minutes) invokes an authenticated background task/worker running `npm run checkout:expire` so stale unpaid holds are released even when no customers visit `/checkout`.
+- Destructive & concurrent race integration tests run automatically against an isolated `mediserve_test` PostgreSQL database via `npm run test:integration` without modifying local development records.
+
 ---
 
 ## Verification & Testing Commands
@@ -91,7 +97,8 @@ npm run format:check
 npm run lint
 npm run typecheck
 npm run test               # Vitest unit tests
-npm run test:integration   # PostgreSQL + MinIO integration tests
+npm run test:integration   # Isolated mediserve_test PostgreSQL + MinIO integration & concurrency tests
+npm run checkout:expire    # Expire stale temporary checkout reservations cleanly
 NEXT_DIST_DIR=.next-e2e npm run build
 PORT=3110 NEXT_DIST_DIR=.next-e2e npm run test:e2e
 ```

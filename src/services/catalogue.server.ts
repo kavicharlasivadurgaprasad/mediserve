@@ -66,6 +66,9 @@ export const MEDICINE_PUBLIC_SELECT = {
   },
   batches: {
     where: {
+      isActive: true,
+      isQuarantined: false,
+      isRecalled: false,
       quantityAvailable: { gt: 0 },
     },
     orderBy: { expiryDate: "asc" },
@@ -187,6 +190,9 @@ function buildWhereClause(
     conditions.push({
       batches: {
         some: {
+          isActive: true,
+          isQuarantined: false,
+          isRecalled: false,
           expiryDate: { gt: now },
           quantityAvailable: { gt: 0 },
         },
