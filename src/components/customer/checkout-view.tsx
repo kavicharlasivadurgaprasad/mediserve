@@ -2,28 +2,49 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Info, MapPin, ShieldAlert, ShieldCheck } from "lucide-react";
+import { CheckCircle2, Info, MapPin, ShieldAlert, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { formatPaiseToINR } from "@/lib/utils";
 import { useCartStore } from "@/stores/cart-store";
-import type { CartSnapshot, CustomerAddress } from "@/types";
+import type { CartPrescriptionEligibility, CartSnapshot, CustomerAddress } from "@/types";
 
 export function CheckoutView({
   initialCart,
   defaultAddress,
+  initialEligibility,
 }: {
   initialCart: CartSnapshot;
   defaultAddress: CustomerAddress | null;
+  initialEligibility: CartPrescriptionEligibility;
 }) {
   const applyCartSnapshot = useCartStore((s) => s.applyCartSnapshot);
   const items = useCartStore((s) => s.items);
   const cartTotals = useCartStore((s) => s.cartTotals);
+  const [eligibility, setEligibility] =
+    React.useState<CartPrescriptionEligibility>(initialEligibility);
 
   React.useEffect(() => {
     applyCartSnapshot(initialCart);
   }, [initialCart, applyCartSnapshot]);
+
+  const sig = items.map((i) => `${i.medicineId}:${i.quantity}`).join(",");
+  React.useEffect(() => {
+    if (items.length === 0) return;
+    let active = true;
+    const controller = new AbortController();
+    fetch("/api/cart/eligibility", { cache: "no-store", signal: controller.signal })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { eligibility?: CartPrescriptionEligibility } | null) => {
+        if (active && data?.eligibility) setEligibility(data.eligibility);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [sig, items.length]);
 
   const activeItems =
     items.length > 0 || initialCart.items.length === 0 ? items : initialCart.items;
@@ -35,32 +56,45 @@ export function CheckoutView({
   return (
     <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
       <div className="space-y-5 lg:col-span-7">
-        {/* Prescription Verification Gate Notice */}
+        {/* Server-Verified Prescription Gate Status */}
         <div
+          data-testid="checkout-eligibility-gate"
           className={`flex items-start gap-3 rounded-2xl border p-5 text-sm ${
-            hasRx
-              ? "border-amber-200 bg-amber-50/90 text-amber-950"
-              : "border-[#7DD3FC]/60 bg-[#DFF4FF]/65 text-[#14243D]"
+            !hasRx
+              ? "border-[#7DD3FC]/60 bg-[#DFF4FF]/65 text-[#14243D]"
+              : eligibility.eligibleForCheckout
+                ? "border-emerald-200 bg-emerald-50/90 text-emerald-950"
+                : "border-amber-200 bg-amber-50/90 text-amber-950"
           }`}
         >
-          {hasRx ? (
-            <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-amber-700" />
-          ) : (
+          {!hasRx ? (
             <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-[#2563EB]" />
+          ) : eligibility.eligibleForCheckout ? (
+            <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-700" />
+          ) : (
+            <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-amber-700" />
           )}
           <div>
             <p className="font-display font-semibold">
-              {hasRx
-                ? "Pharmacist Prescription Verification Required Before Payment"
-                : "Over-the-Counter Order Ready"}
+              {!hasRx
+                ? "Over-the-Counter Order Eligible"
+                : eligibility.eligibleForCheckout
+                  ? "Pharmacist Prescription Approval Verified"
+                  : "Pharmacist Prescription Verification Required Before Payment"}
             </p>
-            <p className="mt-1 text-xs leading-relaxed">
-              {hasRx
-                ? "Your cart includes prescription-required medicine(s). Payment unlocks strictly after a licensed pharmacist approves your uploaded prescription."
-                : "No prescription-only medicines detected in your cart."}
-            </p>
-            {hasRx && (
-              <Button asChild size="sm" variant="outline" className="mt-3">
+            <p className="mt-1 text-xs leading-relaxed">{eligibility.summaryMessage}</p>
+            {eligibility.rxItemsStatus.length > 0 && (
+              <ul className="mt-2 space-y-1 text-xs">
+                {eligibility.rxItemsStatus.map((row) => (
+                  <li key={row.medicineId}>
+                    <strong>{row.medicineName}</strong> ({row.requestedQuantity} requested):{" "}
+                    {row.reason}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {hasRx && !eligibility.eligibleForCheckout && (
+              <Button asChild size="sm" variant="outline" className="mt-3 bg-white">
                 <Link href="/prescriptions">Review / Upload Prescription</Link>
               </Button>
             )}
@@ -174,16 +208,21 @@ export function CheckoutView({
             <Button
               type="button"
               size="lg"
-              className="mt-6 w-full"
+              disabled={!eligibility.eligibleForCheckout}
+              className="mt-6 w-full disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500"
               onClick={() =>
-                toast.info("Checkout Flow Arrives Next", {
+                toast.info("Eligibility Confirmed — Payments Next Milestone", {
                   description: hasRx
-                    ? "Server will require an approved prescription before opening Razorpay Test Mode."
-                    : "Server will reserve FEFO stock and initiate Razorpay Test Mode in the upcoming milestone.",
+                    ? "Your pharmacist approval passed server verification. FEFO inventory reservation and Razorpay Test Mode arrive in the next milestone."
+                    : "OTC order passed eligibility checks. FEFO inventory reservation and Razorpay Test Mode arrive in the next milestone.",
                 })
               }
             >
-              {hasRx ? "Verify Prescription Status (Upcoming)" : "Continue to Payment (Upcoming)"}
+              {!eligibility.eligibleForCheckout
+                ? "Blocked Until Prescription Approval"
+                : hasRx
+                  ? "Prescription Verified (Payments Next Milestone)"
+                  : "Eligible for Payment (Next Milestone)"}
             </Button>
           </>
         )}

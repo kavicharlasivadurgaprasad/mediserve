@@ -158,3 +158,103 @@ export interface CustomerAddress {
   createdAt: string;
   updatedAt: string;
 }
+
+export type PrescriptionStatusValue =
+  "PENDING_REVIEW" | "UNDER_REVIEW" | "APPROVED" | "REJECTED" | "RESUBMISSION_REQUIRED" | "EXPIRED";
+
+export type DocumentScanStatusValue =
+  "PENDING_QUARANTINE_SCAN" | "VERIFIED_SIGNATURE" | "QUARANTINED";
+
+export interface PrescriptionDocumentItem {
+  id: string;
+  version: number;
+  originalFilename: string;
+  mimeType: string;
+  fileSizeBytes: number;
+  fileSha256: string;
+  scanStatus: DocumentScanStatusValue;
+  isActive: boolean;
+  createdAt: string;
+  streamUrl: string;
+}
+
+export interface PrescriptionReviewItem {
+  id: string;
+  reviewerName: string;
+  fromStatus: PrescriptionStatusValue;
+  toStatus: PrescriptionStatusValue;
+  feedback: string | null;
+  createdAt: string;
+}
+
+export interface PrescriptionApprovedMedicineItem {
+  id: string;
+  medicineId: string;
+  medicineSlug: string;
+  medicineName: string;
+  strength: string;
+  packSize: string;
+  approvedQuantity: number;
+  notes: string | null;
+}
+
+export interface PrescriptionView {
+  id: string;
+  referenceCode: string;
+  customerId: string;
+  customerName?: string;
+  customerEmail?: string;
+  patientName: string;
+  doctorName: string;
+  issuedAt: string;
+  expiresAt: string;
+  customerNotes: string | null;
+  status: PrescriptionStatusValue;
+  assignedPharmacistId: string | null;
+  assignedPharmacistName: string | null;
+  assignedAt: string | null;
+  reviewedByName: string | null;
+  reviewedAt: string | null;
+  reviewNotes: string | null;
+  version: number;
+  createdAt: string;
+  updatedAt: string;
+  documents: PrescriptionDocumentItem[];
+  reviews: PrescriptionReviewItem[];
+  approvedMedicines: PrescriptionApprovedMedicineItem[];
+}
+
+export interface CartRxMedicineEligibility {
+  medicineId: string;
+  medicineName: string;
+  medicineSlug: string;
+  requestedQuantity: number;
+  covered: boolean;
+  approvedQuantity: number;
+  approvedPrescriptionId: string | null;
+  approvedReferenceCode: string | null;
+  expiresAt: string | null;
+  reason: string;
+}
+
+export type CheckoutEligibilityCode =
+  | "CART_EMPTY"
+  | "OTC_ONLY_ELIGIBLE"
+  | "APPROVED_COVERAGE_COMPLETE"
+  | "MISSING_PRESCRIPTION"
+  | "PENDING_REVIEW"
+  | "RESUBMISSION_REQUIRED"
+  | "REJECTED_ONLY"
+  | "EXPIRED_ONLY"
+  | "MEDICINE_NOT_COVERED"
+  | "QUANTITY_EXCEEDS_APPROVED"
+  | "STOCK_UNAVAILABLE";
+
+export interface CartPrescriptionEligibility {
+  eligibleForCheckout: boolean;
+  requiresPrescription: boolean;
+  blockingReasonCode: CheckoutEligibilityCode;
+  summaryMessage: string;
+  rxItemsStatus: CartRxMedicineEligibility[];
+  matchedPrescriptionIds: string[];
+}

@@ -21,6 +21,7 @@
     "test:e2e": "playwright test"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1188.0",
     "@fontsource/jetbrains-mono": "^5.3.1",
     "@fontsource/manrope": "^5.3.2",
     "@fontsource/plus-jakarta-sans": "^5.3.1",

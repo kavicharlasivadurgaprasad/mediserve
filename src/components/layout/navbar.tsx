@@ -487,6 +487,15 @@ export function Navbar({
                         </Badge>
                       </div>
                       <div className="mt-2.5 space-y-1 text-xs">
+                        {customerRole === "PHARMACIST" && (
+                          <Link
+                            href="/pharmacist"
+                            onClick={() => setAccountOpen(false)}
+                            className="block rounded-lg bg-[#DFF4FF]/70 px-2.5 py-2 font-semibold text-[#14243D] hover:bg-[#DFF4FF]"
+                          >
+                            Pharmacist Review Queue
+                          </Link>
+                        )}
                         <Link
                           href="/profile"
                           onClick={() => setAccountOpen(false)}

@@ -26,11 +26,18 @@ enum MedicineForm {
 }
 
 enum PrescriptionStatus {
-  PENDING
+  PENDING_REVIEW
   UNDER_REVIEW
   APPROVED
   REJECTED
+  RESUBMISSION_REQUIRED
   EXPIRED
+}
+
+enum DocumentScanStatus {
+  PENDING_QUARANTINE_SCAN
+  VERIFIED_SIGNATURE
+  QUARANTINED
 }
 
 enum ReservationStatus {
@@ -84,9 +91,12 @@ model User {
   addresses             Address[]
   cart                  Cart?
   wishlistItems         WishlistItem[]
-  prescriptions         Prescription[]       @relation("CustomerPrescriptions")
-  reviewedPrescriptions Prescription[]       @relation("PharmacistReviews")
-  orders                Order[]              @relation("CustomerOrders")
+  prescriptions            Prescription[]         @relation("CustomerPrescriptions")
+  assignedPrescriptions    Prescription[]         @relation("AssignedPharmacist")
+  reviewedPrescriptions    Prescription[]         @relation("PharmacistReviews")
+  uploadedDocuments        PrescriptionDocument[] @relation("UploadedDocuments")
+  prescriptionReviewEvents PrescriptionReview[]   @relation("PrescriptionReviewEvents")
+  orders                   Order[]                @relation("CustomerOrders")
   deliveryAssignments   DeliveryAssignment[] @relation("PartnerAssignments")
   auditLogs             AuditLog[]           @relation("ActorAuditLogs")
 
@@ -158,9 +168,10 @@ model Medicine {
   category      Category         @relation(fields: [categoryId], references: [id], onDelete: Restrict)
   images        MedicineImage[]
   batches       InventoryBatch[]
-  cartItems     CartItem[]
-  wishlistItems WishlistItem[]
-  orderItems    OrderItem[]
+  cartItems             CartItem[]
+  wishlistItems         WishlistItem[]
+  orderItems            OrderItem[]
+  prescriptionApprovals PrescriptionMedicineApproval[]
 
   @@index([name])
   @@index([genericName])
@@ -259,30 +270,89 @@ model CartItem {
 }
 
 model Prescription {
+  id                   String             @id @default(cuid())
+  referenceCode        String             @unique
+  customerId           String
+  patientName          String
+  doctorName           String
+  issuedAt             DateTime
+  expiresAt            DateTime
+  customerNotes        String?
+  status               PrescriptionStatus @default(PENDING_REVIEW)
+  assignedPharmacistId String?
+  assignedAt           DateTime?
+  reviewedById         String?
+  reviewedAt           DateTime?
+  reviewNotes          String?
+  version              Int                @default(1)
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
+
+  customer           User                           @relation("CustomerPrescriptions", fields: [customerId], references: [id], onDelete: Cascade)
+  assignedPharmacist User?                          @relation("AssignedPharmacist", fields: [assignedPharmacistId], references: [id], onDelete: SetNull)
+  reviewedBy         User?                          @relation("PharmacistReviews", fields: [reviewedById], references: [id], onDelete: SetNull)
+  documents          PrescriptionDocument[]
+  reviews            PrescriptionReview[]
+  approvedMedicines  PrescriptionMedicineApproval[]
+  orders             Order[]
+
+  @@index([customerId, status])
+  @@index([status, createdAt])
+  @@index([assignedPharmacistId, status])
+}
+
+model PrescriptionDocument {
   id               String             @id @default(cuid())
-  customerId       String
-  storageKey       String
+  prescriptionId   String
+  uploadedById     String
+  version          Int                @default(1)
+  storageBucket    String
+  storageKey       String             @unique
   originalFilename String
   mimeType         String
   fileSizeBytes    Int
   fileSha256       String
-  patientName      String
-  doctorName       String
-  issuedAt         DateTime
-  expiresAt        DateTime
-  status           PrescriptionStatus @default(PENDING)
-  reviewedById     String?
-  reviewedAt       DateTime?
-  reviewNotes      String?
+  scanStatus       DocumentScanStatus @default(PENDING_QUARANTINE_SCAN)
+  isActive         Boolean            @default(true)
   createdAt        DateTime           @default(now())
-  updatedAt        DateTime           @updatedAt
 
-  customer   User    @relation("CustomerPrescriptions", fields: [customerId], references: [id], onDelete: Cascade)
-  reviewedBy User?   @relation("PharmacistReviews", fields: [reviewedById], references: [id], onDelete: SetNull)
-  orders     Order[]
+  prescription Prescription @relation(fields: [prescriptionId], references: [id], onDelete: Cascade)
+  uploadedBy   User         @relation("UploadedDocuments", fields: [uploadedById], references: [id], onDelete: Cascade)
 
-  @@index([customerId, status])
-  @@index([status, createdAt])
+  @@index([prescriptionId, version])
+  @@index([prescriptionId, isActive])
+}
+
+model PrescriptionReview {
+  id             String             @id @default(cuid())
+  prescriptionId String
+  reviewerId     String
+  fromStatus     PrescriptionStatus
+  toStatus       PrescriptionStatus
+  feedback       String?
+  internalNotes  String?
+  createdAt      DateTime           @default(now())
+
+  prescription Prescription @relation(fields: [prescriptionId], references: [id], onDelete: Cascade)
+  reviewer     User         @relation("PrescriptionReviewEvents", fields: [reviewerId], references: [id], onDelete: Restrict)
+
+  @@index([prescriptionId, createdAt])
+  @@index([reviewerId, createdAt])
+}
+
+model PrescriptionMedicineApproval {
+  id               String   @id @default(cuid())
+  prescriptionId   String
+  medicineId       String
+  approvedQuantity Int
+  notes            String?
+  createdAt        DateTime @default(now())
+
+  prescription Prescription @relation(fields: [prescriptionId], references: [id], onDelete: Cascade)
+  medicine     Medicine     @relation(fields: [medicineId], references: [id], onDelete: Restrict)
+
+  @@unique([prescriptionId, medicineId])
+  @@index([medicineId])
 }
 
 model Order {

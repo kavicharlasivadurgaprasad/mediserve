@@ -8,7 +8,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-mediserve_dev}
       POSTGRES_DB: ${POSTGRES_DB:-mediserve}
     ports:
-      - "${POSTGRES_PORT:-5433}:5432"
+      - "127.0.0.1:${POSTGRES_PORT:-5433}:5432"
     volumes:
       - mediserve_pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -18,5 +18,75 @@ services:
       retries: 10
       start_period: 10s
 
+  minio:
+    # Chainguard hardened Wolfi build of MinIO (RELEASE.2026-12-07T00-10-36Z, GNU AGPLv3)
+    image: cgr.dev/chainguard/minio@sha256:f0c756e741c11dc1f85618403c28c39915cd5618ce41437aac80dfdfc4579d6d
+    container_name: mediserve-minio
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-mediserve_minio_root}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-mediserve_minio_root_dev_change_me}
+    ports:
+      - "127.0.0.1:${MINIO_API_PORT:-9000}:9000"
+      - "127.0.0.1:${MINIO_CONSOLE_PORT:-9001}:9001"
+    volumes:
+      - mediserve_minio_data:/data
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "/bin/bash",
+          "-c",
+          'exec 3<>/dev/tcp/127.0.0.1/9000 && printf "GET /minio/health/live HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n" >&3 && IFS= read -r -t 3 line <&3 && [[ "$$line" == *"200"* ]]',
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
+  minio-init:
+    image: cgr.dev/chainguard/minio@sha256:f0c756e741c11dc1f85618403c28c39915cd5618ce41437aac80dfdfc4579d6d
+    container_name: mediserve-minio-init
+    depends_on:
+      minio:
+        condition: service_healthy
+    restart: "no"
+    entrypoint: ["/bin/bash", "-ec"]
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-mediserve_minio_root}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-mediserve_minio_root_dev_change_me}
+      S3_BUCKET: ${S3_BUCKET:-mediserve-prescriptions-dev}
+      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-mediserve_rx_app}
+      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-mediserve_rx_app_secret_dev}
+    command:
+      - |
+        MC="mc --config-dir /tmp/mc"
+        $$MC alias set local http://minio:9000 "$${MINIO_ROOT_USER}" "$${MINIO_ROOT_PASSWORD}"
+        $$MC mb --ignore-existing "local/$${S3_BUCKET}"
+        $$MC anonymous set none "local/$${S3_BUCKET}"
+        cat > /tmp/rx-policy.json <<EOF
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": ["s3:ListBucket"],
+              "Resource": ["arn:aws:s3:::$${S3_BUCKET}"]
+            },
+            {
+              "Effect": "Allow",
+              "Action": ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"],
+              "Resource": ["arn:aws:s3:::$${S3_BUCKET}/*"]
+            }
+          ]
+        }
+        EOF
+        $$MC admin policy create local mediserve-rx-policy /tmp/rx-policy.json || $$MC admin policy update local mediserve-rx-policy /tmp/rx-policy.json
+        $$MC admin user add local "$${S3_ACCESS_KEY_ID}" "$${S3_SECRET_ACCESS_KEY}" || true
+        $$MC admin policy attach local mediserve-rx-policy --user="$${S3_ACCESS_KEY_ID}"
+        echo "MinIO private bucket '$${S3_BUCKET}' and least-privilege user '$${S3_ACCESS_KEY_ID}' initialized."
+
 volumes:
   mediserve_pgdata:
+  mediserve_minio_data:

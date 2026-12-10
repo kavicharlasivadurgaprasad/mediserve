@@ -6,6 +6,8 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {
   AlertTriangle,
   ArrowRight,
+  CheckCircle2,
+  FileUp,
   Info,
   Minus,
   Plus,
@@ -20,9 +22,15 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { MedicinePackVisual } from "@/components/visuals/medicine-pack-visual";
 import { formatPaiseToINR } from "@/lib/utils";
 import { useCartStore } from "@/stores/cart-store";
-import type { CartSnapshot } from "@/types";
+import type { CartPrescriptionEligibility, CartSnapshot } from "@/types";
 
-export function CartPageView({ initialCart }: { initialCart: CartSnapshot }) {
+export function CartPageView({
+  initialCart,
+  initialEligibility,
+}: {
+  initialCart: CartSnapshot;
+  initialEligibility: CartPrescriptionEligibility;
+}) {
   const prefersReduced = useReducedMotion();
   const applyCartSnapshot = useCartStore((s) => s.applyCartSnapshot);
   const cartId = useCartStore((s) => s.cartId);
@@ -37,6 +45,12 @@ export function CartPageView({ initialCart }: { initialCart: CartSnapshot }) {
   const clearCart = useCartStore((s) => s.clearCart);
   const refreshCart = useCartStore((s) => s.refreshCart);
 
+  const initialSignature = React.useMemo(
+    () => initialCart.items.map((i) => `${i.medicineId}:${i.quantity}`).join(","),
+    [initialCart.items]
+  );
+  const [eligibility, setEligibility] =
+    React.useState<CartPrescriptionEligibility>(initialEligibility);
   const [confirmClear, setConfirmClear] = React.useState(false);
 
   React.useEffect(() => {
@@ -47,6 +61,32 @@ export function CartPageView({ initialCart }: { initialCart: CartSnapshot }) {
   const activeItems = propSynced ? items : initialCart.items;
   const activeTotals = propSynced ? cartTotals : initialCart;
   const activePriceChanges = propSynced ? hasPriceChanges : initialCart.hasPriceChanges;
+  const activeSignature = activeItems.map((i) => `${i.medicineId}:${i.quantity}`).join(",");
+  const isMutatingCart = Object.values(pendingIds).some(Boolean);
+  const lastVerifiedSignatureRef = React.useRef(initialSignature);
+
+  React.useEffect(() => {
+    if (isMutatingCart) return;
+    if (activeSignature === lastVerifiedSignatureRef.current) return;
+
+    let active = true;
+    const controller = new AbortController();
+    fetch("/api/cart/eligibility", { cache: "no-store", signal: controller.signal })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { eligibility?: CartPrescriptionEligibility } | null) => {
+        if (active && data?.eligibility) {
+          lastVerifiedSignatureRef.current = activeSignature;
+          setEligibility(data.eligibility);
+        }
+      })
+      .catch(() => {
+        // Retain prior eligibility banner on transient abort
+      });
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [isMutatingCart, activeSignature]);
 
   const handleQty = async (medicineId: string, nextQty: number) => {
     const res = await updateQuantity(medicineId, nextQty);
@@ -89,7 +129,7 @@ export function CartPageView({ initialCart }: { initialCart: CartSnapshot }) {
     );
   }
 
-  if (propSynced && isLoadingCart && activeItems.length === 0) {
+  if (propSynced && isLoadingCart && activeItems.length === 0 && initialCart.items.length === 0) {
     return (
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-12" aria-busy="true">
         <div className="space-y-4 lg:col-span-8">
@@ -129,12 +169,43 @@ export function CartPageView({ initialCart }: { initialCart: CartSnapshot }) {
     <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
       <div className="space-y-4 lg:col-span-8">
         {activeTotals.hasRxItems && (
-          <div className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50/90 p-4 text-xs text-amber-950">
-            <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
-            <p>
-              Prescription medicines are included in your cart. Pharmacist review is required before
-              payment can proceed.
-            </p>
+          <div
+            data-testid="cart-rx-eligibility-banner"
+            className={`flex flex-col gap-3 rounded-2xl border p-4 text-xs sm:flex-row sm:items-start sm:justify-between ${
+              eligibility.eligibleForCheckout
+                ? "border-emerald-200 bg-emerald-50/90 text-emerald-950"
+                : "border-amber-200 bg-amber-50/90 text-amber-950"
+            }`}
+          >
+            <div className="flex items-start gap-3">
+              {eligibility.eligibleForCheckout ? (
+                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />
+              ) : (
+                <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
+              )}
+              <div>
+                <p className="font-semibold">{eligibility.summaryMessage}</p>
+                {eligibility.rxItemsStatus.length > 0 && (
+                  <ul className="mt-2 space-y-1">
+                    {eligibility.rxItemsStatus.map((row) => (
+                      <li key={row.medicineId} className="text-[11px]">
+                        <strong>{row.medicineName}</strong> (qty {row.requestedQuantity}):{" "}
+                        {row.reason}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </div>
+
+            {!eligibility.eligibleForCheckout && (
+              <Button asChild size="sm" variant="outline" className="shrink-0 bg-white">
+                <Link href="/prescriptions">
+                  <FileUp className="h-3.5 w-3.5" />
+                  <span>Upload / Check Rx</span>
+                </Link>
+              </Button>
+            )}
           </div>
         )}
 
@@ -319,6 +390,18 @@ export function CartPageView({ initialCart }: { initialCart: CartSnapshot }) {
             <Button type="button" disabled size="lg" className="w-full">
               Resolve Unavailable Items First
             </Button>
+          ) : !eligibility.eligibleForCheckout && eligibility.requiresPrescription ? (
+            <div className="space-y-2">
+              <Button type="button" disabled size="lg" className="w-full">
+                Pharmacist Approval Required
+              </Button>
+              <Button asChild variant="outline" size="sm" className="w-full">
+                <Link href="/prescriptions">
+                  <FileUp className="h-3.5 w-3.5" />
+                  Manage Prescription Status
+                </Link>
+              </Button>
+            </div>
           ) : (
             <Button asChild className="w-full" size="lg">
               <Link href="/checkout">

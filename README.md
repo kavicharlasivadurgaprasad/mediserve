@@ -1,8 +1,8 @@
 # MediServe — Healthcare at Your Doorstep
 
-Academic Full-Stack, DevOps & Cloud Engineering medicine delivery platform built with Next.js App Router, TypeScript (`strict`), Tailwind CSS, Three.js / React Three Fiber, Motion, Prisma ORM, Auth.js, and PostgreSQL 16.
+Academic Full-Stack, DevOps & Cloud Engineering medicine delivery platform built with Next.js App Router, TypeScript (`strict`), Tailwind CSS, Three.js / React Three Fiber, Motion, Prisma ORM, Auth.js, PostgreSQL 16, and S3-compatible private object storage (MinIO).
 
-> **Synthetic Data Notice:** All medicines, prices (in INR paise), batch numbers, expiry dates, and healthcare stories in this repository are **synthetic** development fixtures. Do not enter real patient health information (PHI) or real payment credentials.
+> **Synthetic Data & Academic Notice:** All medicines, prices (in INR paise), batch numbers, expiry dates, uploaded test files, and clinical accounts in this repository are **synthetic** development fixtures. This platform is an academic prototype, not a production pharmacy. Do not enter real patient health information (PHI) or real payment credentials.
 
 ---
 
@@ -10,45 +10,50 @@ Academic Full-Stack, DevOps & Cloud Engineering medicine delivery platform built
 
 - **Node.js:** `24.23.0` LTS (`.nvmrc` pinned to `24`)
 - **Package Manager:** `npm` (`11.21.3`) with committed `package-lock.json`
-- **Database:** PostgreSQL 16 (`postgres:16-alpine` via Docker Compose on host port `5433`)
-- **Framework:** Next.js `16.5.1` + Prisma ORM `7.10.1` (`@prisma/adapter-pg`)
+- **Database:** PostgreSQL 16 (`postgres:16-alpine` via Docker Compose on `127.0.0.1:5433`)
+- **Private Object Storage:** Chainguard Wolfi MinIO (`cgr.dev/chainguard/minio`, compiled `RELEASE.2026-12-07T00-10-36Z`, pinned by SHA-256 digest in `compose.yml`, API on `127.0.0.1:9000`, Web Console on `127.0.0.1:9001`)
+- **Framework:** Next.js `16.5.1` + Prisma ORM `7.10.1` (`@prisma/adapter-pg`) + `@aws-sdk/client-s3`
 
 ---
 
 ## Implemented Scope
 
 - **Public 3D Experience (`/`):** Interactive WebGL Sapphire Studio capsule sequence (GSAP ScrollTrigger + Three.js / React Three Fiber) with reduced-motion fallback.
-- **Customer Authentication (`/login`, `/register`):** Real PostgreSQL user registration (`CUSTOMER` role enforced server-side, bcryptjs password hashing) and Auth.js credential sessions protecting `/shop`, `/wishlist`, `/prescriptions`, `/orders`, `/checkout`, and `/profile`.
+- **Customer Authentication (`/login`, `/register`):** Real PostgreSQL user registration (`CUSTOMER` role enforced server-side, bcryptjs password hashing) and Auth.js credential sessions protecting customer routes and `/pharmacist`.
 - **Database-Backed Medicine Catalogue (`/shop`, `/medicines`, `/medicines/[slug]`):**
   - `Category`, `Medicine`, `MedicineImage`, and `InventoryBatch` PostgreSQL models with non-negative `CHECK` constraints and FEFO (`expiryDate ASC`) indexing.
-  - Idempotent seed (`8` categories, `35` synthetic medicines, multi-batch items, expired batches excluded from sellable stock, reserved out-of-stock test items, and local custom SVG packaging in `public/images/medicines/`).
-  - Parameterized server queries and Zod-validated endpoints: `GET /api/categories`, `GET /api/medicines`, `GET /api/medicines/[slug]`.
-  - Search, category filtering, OTC/Rx filtering, INR price band filtering, `In Stock Only` filtering, sorting, pagination, and out-of-stock Add-to-Cart enforcement.
+  - 35 distinct WebP studio product assets + 8 category renders mapped in `public/images/asset-manifest.json`.
 - **Persistent Cart, Wishlist, Profile & Delivery Addresses (`/cart`, `/wishlist`, `/profile`, `/profile/addresses`):**
-  - Authenticated PostgreSQL `Cart` & `CartItem` persistence (`unitPricePaiseAtAdd`, server-calculated integer-paise totals, price-change notifications, FEFO non-expired stock checks, zero inventory deduction until checkout).
-  - Persistent `WishlistItem` toggle, duplicate protection, unavailable item handling, and atomic move-to-cart (`/api/wishlist/**`).
-  - Customer profile updates (`PATCH /api/profile` with Indian mobile validation) and transaction-safe single-default `Address` CRUD (`/api/addresses/**` with partial unique index and 6-digit Indian PIN code validation).
+  - Authenticated PostgreSQL `Cart` & `CartItem` persistence (`unitPricePaiseAtAdd`, server-calculated integer-paise totals), `WishlistItem`, profile updates, and transaction-safe single-default `Address` CRUD.
+- **Private Prescription Upload, Object Storage & Pharmacist Verification (`/prescriptions`, `/pharmacist`):**
+  - Private-by-default S3/MinIO object storage (`mediserve-prescriptions-dev`) using least-privilege application credentials (`mediserve-rx-policy`) and randomized UUID object keys.
+  - Strict binary magic-byte inspection (`PDF`, `JPEG`, `PNG`; rejecting SVG, HTML, executables, malformed/oversized uploads up to configurable `PRESCRIPTION_MAX_BYTES`, default `10 MB`) plus documented quarantine scan boundary (`VERIFIED_SIGNATURE` vs production antivirus scanning).
+  - Ownership + role-verified streaming (`/api/prescriptions/[id]/file`) with `nosniff`, `CSP: default-src 'none'; sandbox`, `Cache-Control: private, no-store`, and immutable `AuditLog` tracking.
+  - Manual Pharmacist Review Portal (`/pharmacist`) supporting `START_REVIEW` concurrency locks, manual medicine + quantity approval (`PrescriptionMedicineApproval`), rejection/resubmission with required feedback, review history (`PrescriptionReview`), and server-enforced Cart Rx Eligibility verification (`GET /api/cart/eligibility`).
 
 ---
 
 ## Local Development Setup
 
-### 1. Start PostgreSQL in Docker Compose
+### 1. Configure `.env`
 
-Run PostgreSQL 16 inside Docker (Next.js runs on the host machine to conserve memory):
+Copy `.env.example` to `.env` (never committed) and set local PostgreSQL, Auth.js, and MinIO credentials (`S3_ENDPOINT="http://127.0.0.1:9000"`, `S3_BUCKET="mediserve-prescriptions-dev"`, least-privilege `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY`, `MINIO_ROOT_USER` / `MINIO_ROOT_PASSWORD`, `PRESCRIPTION_MAX_BYTES="10485760"`).
+
+### 2. Start PostgreSQL & Private MinIO Services
+
+Run PostgreSQL and MinIO inside Docker Compose while Next.js runs directly on the host machine:
 
 ```bash
-docker compose up -d postgres
-docker compose ps
+docker compose up -d postgres minio minio-init
+docker compose ps -a
+docker compose logs minio-init
 ```
 
-Ensure `.env` exists locally (copied from `.env.example`, never committed) with:
+- **Storage Health Check:** `mediserve-minio` checks `/minio/health/live` cleanly (`docker inspect --format='{{.State.Health.Status}}' mediserve-minio`).
+- **Private Bucket Verification:** `minio-init` creates `mediserve-prescriptions-dev`, disables anonymous access (`private`), creates least-privilege IAM policy `mediserve-rx-policy`, and binds `S3_ACCESS_KEY_ID`.
+- **MinIO Web Console:** Bound to `http://127.0.0.1:9001` (sign in using `MINIO_ROOT_USER` / `MINIO_ROOT_PASSWORD` from `.env`).
 
-```env
-DATABASE_URL="postgresql://mediserve:mediserve_dev@127.0.0.1:5433/mediserve?schema=public"
-```
-
-### 2. Install Dependencies, Apply Migrations & Seed Catalogue
+### 3. Apply Migrations & Seed Synthetic Data
 
 ```bash
 npm install
@@ -57,15 +62,7 @@ npx prisma migrate deploy
 npx prisma db seed
 ```
 
-Verify migration status anytime with `npx prisma migrate status`. Never run `npx prisma migrate reset` against an active database with customer records — `npx prisma db seed` upserts catalogue categories/medicines idempotently while preserving all `User` accounts.
-
-### 3. Inspect Data with Prisma Studio
-
-```bash
-npx prisma studio
-```
-
-Opens at `http://localhost:5555`.
+- Verify migration status with `npx prisma migrate status`. Never run `npx prisma migrate reset` against an active database with customer records — `npx prisma db seed` idempotently upserts synthetic catalogue records and baseline role accounts (`patient.demo@mediserve.local`, `pharmacist.demo@mediserve.local`, `admin.demo@mediserve.local`, `delivery.demo@mediserve.local`; override local dev seed password via `SEED_DEMO_PASSWORD`) while preserving existing users.
 
 ### 4. Start the Application
 
@@ -73,25 +70,28 @@ Opens at `http://localhost:5555`.
 npm run dev
 ```
 
-Open `http://127.0.0.1:3000`.
+Open `http://127.0.0.1:3000`. Inspect PostgreSQL via `npx prisma studio` (`http://localhost:5555`).
+
+---
+
+## Production Retention & Deletion Boundary
+
+In a real healthcare production deployment (not this academic synthetic prototype), prescription files and `AuditLog` ledgers would require:
+
+1. Automated S3 lifecycle retention rules aligned with regional pharmacy law (e.g., encrypted archival + scheduled expiry purge after retention window).
+2. Asynchronous malware scanning (e.g., ClamAV / GuardDuty Malware Protection) in an isolated quarantine bucket before promoting documents to `VERIFIED_SCAN`.
+3. Redaction/anonymization policies for user erasure requests paired with immutable regulatory audit retention.
 
 ---
 
 ## Verification & Testing Commands
 
 ```bash
-# Code formatting, lint & strict TypeScript checks
 npm run format:check
 npm run lint
 npm run typecheck
-
-# Unit tests (environment validation, currency, inventory FEFO logic, validators, cart rules)
-npm run test
-
-# PostgreSQL integration tests (requires running Docker postgres container on port 5433)
-npm run test:integration
-
-# Production build & Playwright end-to-end tests
+npm run test               # Vitest unit tests
+npm run test:integration   # PostgreSQL + MinIO integration tests
 NEXT_DIST_DIR=.next-e2e npm run build
 PORT=3110 NEXT_DIST_DIR=.next-e2e npm run test:e2e
 ```

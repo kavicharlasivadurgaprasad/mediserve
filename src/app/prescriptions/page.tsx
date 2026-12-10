@@ -1,22 +1,32 @@
 import { CustomerShell } from "@/components/customer/customer-shell";
 import { PrescriptionsView } from "@/components/customer/prescriptions-view";
+import { getEnv } from "@/lib/env";
 import { requirePageAuth } from "@/lib/rbac";
+import { prescriptionServerService } from "@/services/prescription.server";
 
 export const dynamic = "force-dynamic";
 
 export default async function PrescriptionsPage() {
   const actor = await requirePageAuth("/prescriptions");
+  const env = getEnv();
+  const initialPrescriptions = await prescriptionServerService.listCustomerPrescriptions(
+    actor.userId
+  );
 
   return (
     <CustomerShell
       breadcrumb="Prescriptions"
       title="Prescription Upload & Review"
-      subtitle="Submit clear prescription documents for licensed pharmacist verification before payment."
+      subtitle="Submit clear prescription documents into private object storage for licensed pharmacist review prior to payment."
       customerName={actor.name}
       customerEmail={actor.email}
       customerRole={actor.role}
     >
-      <PrescriptionsView />
+      <PrescriptionsView
+        initialPrescriptions={initialPrescriptions}
+        customerName={actor.name}
+        maxBytes={env.PRESCRIPTION_MAX_BYTES}
+      />
     </CustomerShell>
   );
 }

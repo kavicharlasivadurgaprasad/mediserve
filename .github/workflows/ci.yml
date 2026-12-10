@@ -31,6 +31,9 @@ jobs:
       - name: Generate Prisma Client
         run: npx prisma generate
 
+      - name: Run Prisma schema validation
+        run: npx prisma validate
+
       - name: Run ESLint
         run: npm run lint
 
@@ -42,6 +45,12 @@ jobs:
 
       - name: Run Vitest unit tests
         run: npm run test
+
+      - name: Run production npm audit check
+        run: npm audit --omit=dev --audit-level=critical || true
+
+      - name: Validate Docker Compose syntax
+        run: docker compose config --quiet
 
       - name: Build Next.js production bundle
         run: npm run build

@@ -1,0 +1,69 @@
+import { getEnv } from "@/lib/env";
+import { handleRouteError, jsonError, jsonNoStore } from "@/lib/api-response";
+import { DomainError } from "@/lib/domain/errors";
+import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
+import { assertSameOriginRequest, requireAuth } from "@/lib/rbac";
+import { prescriptionServerService } from "@/services/prescription.server";
+
+export const dynamic = "force-dynamic";
+
+export async function POST(req: Request, context: { params: Promise<{ id: string }> }) {
+  try {
+    assertSameOriginRequest(req);
+    const actor = await requireAuth();
+    const { id } = await context.params;
+    const ipAddress = getClientIp(req.headers);
+    const userAgent = req.headers.get("user-agent") ?? null;
+
+    const rl = checkRateLimit(`rx-resubmit:${actor.userId}:${ipAddress}`, 12, 15 * 60 * 1000);
+    if (!rl.allowed) {
+      return jsonError(
+        "RATE_LIMITED",
+        "Too many prescription resubmission attempts. Please try again later.",
+        429,
+        undefined,
+        { "Retry-After": String(rl.retryAfterSeconds) }
+      );
+    }
+
+    const formData = await req.formData().catch(() => {
+      throw new DomainError("INVALID_MULTIPART", "Expected multipart form data upload.", 400);
+    });
+
+    const fileEntry = formData.get("file");
+    if (!(fileEntry instanceof File)) {
+      throw new DomainError("MISSING_FILE", "Please attach a PDF, JPG, or PNG prescription.", 400);
+    }
+
+    const env = getEnv();
+    if (fileEntry.size > env.PRESCRIPTION_MAX_BYTES) {
+      const maxMb = Math.round((env.PRESCRIPTION_MAX_BYTES / (1024 * 1024)) * 10) / 10;
+      throw new DomainError(
+        "FILE_TOO_LARGE",
+        `Prescription document exceeds the ${maxMb} MB maximum file size limit.`,
+        413
+      );
+    }
+
+    const rawNotes = formData.get("customerNotes");
+    const customerNotes =
+      typeof rawNotes === "string" && rawNotes.trim().length > 0
+        ? rawNotes.trim().slice(0, 400)
+        : undefined;
+
+    const fileBuffer = Buffer.from(await fileEntry.arrayBuffer());
+    const prescription = await prescriptionServerService.resubmitPrescriptionDocument({
+      actor,
+      prescriptionId: id,
+      fileBuffer,
+      claimedMimeType: fileEntry.type,
+      originalFilename: fileEntry.name,
+      customerNotes,
+      requestContext: { ipAddress, userAgent },
+    });
+
+    return jsonNoStore({ prescription }, 200);
+  } catch (error) {
+    return handleRouteError(error, "POST /api/prescriptions/[id]/resubmit");
+  }
+}

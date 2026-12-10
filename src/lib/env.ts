@@ -11,6 +11,18 @@ const serverEnvSchema = z
     AUTH_SECRET: z.string().min(16).optional(),
     AUTH_URL: z.string().url().optional(),
     AUTH_TRUST_HOST: z.enum(["true", "false"]).optional(),
+    S3_ENDPOINT: z.string().url().optional(),
+    S3_REGION: z.string().min(1).default("ap-south-1"),
+    S3_BUCKET: z.string().min(1).default("mediserve-prescriptions-dev"),
+    S3_ACCESS_KEY_ID: z.string().min(1).optional(),
+    S3_SECRET_ACCESS_KEY: z.string().min(1).optional(),
+    S3_FORCE_PATH_STYLE: z.enum(["true", "false"]).default("true"),
+    PRESCRIPTION_MAX_BYTES: z.coerce
+      .number()
+      .int()
+      .positive()
+      .max(25 * 1024 * 1024)
+      .default(10 * 1024 * 1024),
   })
   .superRefine((val, ctx) => {
     if (val.NEXT_PUBLIC_APP_MODE === "full-stack") {
@@ -45,6 +57,13 @@ export function parseEnv(input: Record<string, string | undefined>): ServerEnv {
     AUTH_SECRET: input.AUTH_SECRET || undefined,
     AUTH_URL: input.AUTH_URL || undefined,
     AUTH_TRUST_HOST: input.AUTH_TRUST_HOST || undefined,
+    S3_ENDPOINT: input.S3_ENDPOINT || undefined,
+    S3_REGION: input.S3_REGION || undefined,
+    S3_BUCKET: input.S3_BUCKET || undefined,
+    S3_ACCESS_KEY_ID: input.S3_ACCESS_KEY_ID || undefined,
+    S3_SECRET_ACCESS_KEY: input.S3_SECRET_ACCESS_KEY || undefined,
+    S3_FORCE_PATH_STYLE: input.S3_FORCE_PATH_STYLE || undefined,
+    PRESCRIPTION_MAX_BYTES: input.PRESCRIPTION_MAX_BYTES || undefined,
   });
 
   if (!parsed.success) {
