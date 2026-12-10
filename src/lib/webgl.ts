@@ -57,19 +57,20 @@ export function createSapphireStudioEnvironment(
   pmrem.compileEquirectangularShader();
 
   const studioScene = new THREE.Scene();
-  studioScene.background = new THREE.Color("#091326");
+  studioScene.background = new THREE.Color("#0D1B36");
 
-  // Smooth gradient studio sky sphere
+  // Smooth gradient studio sky sphere with bright upper silver-blue ceiling & slate floor bounce
   const skyCanvas = document.createElement("canvas");
   skyCanvas.width = 512;
   skyCanvas.height = 256;
   const sCtx = skyCanvas.getContext("2d");
   if (sCtx) {
     const skyGrad = sCtx.createLinearGradient(0, 0, 0, 256);
-    skyGrad.addColorStop(0, "#1E3A5F");
-    skyGrad.addColorStop(0.45, "#0B162C");
-    skyGrad.addColorStop(0.75, "#112240");
-    skyGrad.addColorStop(1, "#060B16");
+    skyGrad.addColorStop(0, "#2B4F82");
+    skyGrad.addColorStop(0.35, "#152B4F");
+    skyGrad.addColorStop(0.68, "#1A3561");
+    skyGrad.addColorStop(0.88, "#10203D");
+    skyGrad.addColorStop(1, "#0A1426");
     sCtx.fillStyle = skyGrad;
     sCtx.fillRect(0, 0, 512, 256);
   }
@@ -79,11 +80,11 @@ export function createSapphireStudioEnvironment(
   const skyMat = new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide });
   studioScene.add(new THREE.Mesh(skyGeo, skyMat));
 
-  // Curved soft-edge Gaussian discs & elongated specular ribbons
+  // Curved soft-edge Gaussian discs & elongated specular ribbons for sleek metal + glass highlights
   const whiteDisc = createSoftStudioDiscTexture("rgba(248, 250, 252, 1)");
   const iceDisc = createSoftStudioDiscTexture("rgba(125, 211, 252, 1)");
   const sapphireDisc = createSoftStudioDiscTexture("rgba(37, 99, 235, 1)");
-  const silverDisc = createSoftStudioDiscTexture("rgba(226, 232, 240, 0.85)");
+  const silverDisc = createSoftStudioDiscTexture("rgba(226, 232, 240, 0.95)");
 
   const planeGeo = new THREE.PlaneGeometry(1, 1);
 
@@ -109,16 +110,18 @@ export function createSapphireStudioEnvironment(
     studioScene.add(mesh);
   };
 
-  // Long thin curved-look overhead rim ribbon (creates sleek Apple-like edge streak, zero blockiness)
-  addSoftEmitter(whiteDisc, 2.8, [0, 9.5, 2.5], [Math.PI / 2.2, 0, 0.2], [18, 3.2, 1]);
+  // Overhead sleek studio specular ribbon (clean edge reflection on upper glass dome)
+  addSoftEmitter(whiteDisc, 3.2, [0, 9.2, 3.2], [Math.PI / 2.15, 0, 0.15], [19, 3.0, 1]);
+  // Front-left angled silver softbox ribbon (sculpts brushed titanium bevels & front shoulder)
+  addSoftEmitter(silverDisc, 2.4, [-6.5, 1.4, 6.2], [0.1, Math.PI / 4, 0], [5.2, 12.5, 1]);
   // Left Ice-Blue rim wrap
-  addSoftEmitter(iceDisc, 2.6, [-8.5, 2.0, 2.5], [0, Math.PI / 2.3, 0], [11, 4.5, 1]);
+  addSoftEmitter(iceDisc, 2.9, [-8.5, 2.0, 1.8], [0, Math.PI / 2.25, 0], [11, 4.6, 1]);
   // Right Sapphire rim wrap
-  addSoftEmitter(sapphireDisc, 2.7, [8.5, 1.5, -1.0], [0, -Math.PI / 2.2, 0], [12, 4.8, 1]);
-  // Soft low pearl-silver floor bounce
-  addSoftEmitter(silverDisc, 1.35, [0, -7.5, 3.5], [-Math.PI / 2.4, 0, 0], [14, 7.5, 1]);
+  addSoftEmitter(sapphireDisc, 3.1, [8.4, 1.6, -0.8], [0, -Math.PI / 2.18, 0], [12, 5.2, 1]);
+  // Low pearl-silver horizon fill so bottom titanium dome catches brushed sheen rather than pure black
+  addSoftEmitter(silverDisc, 1.95, [1.2, -6.8, 5.0], [-Math.PI / 2.3, 0, 0], [16, 8.5, 1]);
 
-  const envRT = pmrem.fromScene(studioScene, 0.045);
+  const envRT = pmrem.fromScene(studioScene, 0.038);
 
   skyGeo.dispose();
   skyTex.dispose();
@@ -149,12 +152,12 @@ export function createBrushedTitaniumRoughnessMap(): THREE.CanvasTexture {
   const ctx = canvas.getContext("2d");
 
   if (ctx) {
-    ctx.fillStyle = "rgb(142, 142, 142)";
+    ctx.fillStyle = "rgb(138, 138, 138)";
     ctx.fillRect(0, 0, size, size);
 
-    for (let y = 0; y < size; y += 2) {
-      const band = Math.sin(y * 0.42) * 18 + Math.cos(y * 1.13) * 12;
-      const v = Math.max(90, Math.min(200, Math.round(142 + band)));
+    for (let y = 0; y < size; y += 1) {
+      const band = Math.sin(y * 0.55) * 20 + Math.cos(y * 1.47) * 14 + Math.sin(y * 3.1) * 7;
+      const v = Math.max(82, Math.min(205, Math.round(138 + band)));
       ctx.fillStyle = `rgb(${v}, ${v}, ${v})`;
       ctx.fillRect(0, y, size, 1);
     }
@@ -163,55 +166,95 @@ export function createBrushedTitaniumRoughnessMap(): THREE.CanvasTexture {
   const texture = new THREE.CanvasTexture(canvas);
   texture.wrapS = THREE.RepeatWrapping;
   texture.wrapT = THREE.RepeatWrapping;
-  texture.repeat.set(2, 2);
+  texture.repeat.set(3, 3);
   texture.needsUpdate = true;
   return texture;
 }
 
 /**
- * Subtle transparent laser-etched MediServe crest & micro-collar line for the titanium capsule half.
+ * Fine circumferential anisotropic micro-grooves for tactile brushed titanium reflections.
+ */
+export function createBrushedTitaniumBumpMap(): THREE.CanvasTexture {
+  const size = 512;
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext("2d");
+
+  if (ctx) {
+    ctx.fillStyle = "rgb(128, 128, 128)";
+    ctx.fillRect(0, 0, size, size);
+
+    for (let y = 0; y < size; y += 1) {
+      const micro = Math.sin(y * 1.8) * 18 + Math.cos(y * 4.3) * 10;
+      const v = Math.max(85, Math.min(175, Math.round(128 + micro)));
+      ctx.fillStyle = `rgb(${v}, ${v}, ${v})`;
+      ctx.fillRect(0, y, size, 1);
+    }
+  }
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.wrapT = THREE.RepeatWrapping;
+  texture.repeat.set(3, 4);
+  texture.needsUpdate = true;
+  return texture;
+}
+
+/**
+ * Proportionally matched 8:1 cylindrical texture with subtle laser-etched MediServe emblem,
+ * hairline machined seam grooves, and micro-precision markings on the titanium half.
  */
 export function createTitaniumBrandTexture(): THREE.CanvasTexture {
   const canvas = document.createElement("canvas");
-  canvas.width = 1024;
-  canvas.height = 512;
+  canvas.width = 2048;
+  canvas.height = 256;
   const ctx = canvas.getContext("2d");
 
   if (ctx) {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-    // Subtle anodized seam accent near collar
-    ctx.fillStyle = "rgba(125, 211, 252, 0.42)";
-    ctx.fillRect(0, 48, canvas.width, 2);
-    ctx.fillStyle = "rgba(226, 232, 240, 0.28)";
-    ctx.fillRect(0, 56, canvas.width, 2);
+    // Precision machined hairline groove & subtle cyan reflection rim near collar
+    ctx.fillStyle = "rgba(186, 230, 253, 0.42)";
+    ctx.fillRect(0, 18, canvas.width, 2);
+    ctx.fillStyle = "rgba(226, 232, 240, 0.22)";
+    ctx.fillRect(0, 24, canvas.width, 1);
+    ctx.fillStyle = "rgba(148, 163, 184, 0.16)";
+    ctx.fillRect(0, 224, canvas.width, 1);
 
-    const cx = 512;
-    const cy = 248;
+    // Subtle precision micro-ticks along upper barrel edge
+    ctx.fillStyle = "rgba(186, 230, 253, 0.25)";
+    for (let x = 64; x < canvas.width; x += 48) {
+      const tickH = x % 192 === 0 ? 10 : 5;
+      ctx.fillRect(x, 28, 1.5, tickH);
+    }
 
-    // Minimalist etched healthcare cross mark
-    ctx.strokeStyle = "rgba(125, 211, 252, 0.85)";
-    ctx.lineWidth = 4;
+    const cx = 1024;
+    const cy = 128;
+
+    // Etched rounded clinical cross emblem (drawn in 1:1 pixel ratio matching 8:1 cylinder UV)
+    ctx.strokeStyle = "rgba(125, 211, 252, 0.86)";
+    ctx.lineWidth = 3.5;
     ctx.beginPath();
-    ctx.roundRect(cx - 134, cy - 22, 42, 42, 10);
+    ctx.roundRect(cx - 165, cy - 21, 42, 42, 10);
     ctx.stroke();
 
-    ctx.strokeStyle = "rgba(248, 250, 252, 0.9)";
-    ctx.lineWidth = 5;
+    ctx.strokeStyle = "rgba(248, 250, 252, 0.92)";
+    ctx.lineWidth = 4.5;
     ctx.lineCap = "round";
     ctx.beginPath();
-    ctx.moveTo(cx - 113, cy - 11);
-    ctx.lineTo(cx - 113, cy + 9);
-    ctx.moveTo(cx - 123, cy - 1);
-    ctx.lineTo(cx - 103, cy - 1);
+    ctx.moveTo(cx - 144, cy - 10);
+    ctx.lineTo(cx - 144, cy + 10);
+    ctx.moveTo(cx - 154, cy);
+    ctx.lineTo(cx - 134, cy);
     ctx.stroke();
 
-    // Laser-etched MediServe wordmark
-    ctx.fillStyle = "rgba(226, 232, 240, 0.92)";
-    ctx.font = "600 38px sans-serif";
+    // Subtle laser-etched MediServe wordmark
+    ctx.fillStyle = "rgba(226, 232, 240, 0.9)";
+    ctx.font = "600 42px sans-serif";
     ctx.textAlign = "left";
     ctx.textBaseline = "middle";
-    ctx.fillText("MediServe", cx - 76, cy - 1);
+    ctx.fillText("MediServe", cx - 106, cy + 1);
   }
 
   const texture = new THREE.CanvasTexture(canvas);

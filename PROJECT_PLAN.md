@@ -1,8 +1,8 @@
 # MediServe — Healthcare at Your Doorstep: Master Project & Architecture Plan
 
-> **Status:** Conditionally Approved — Revised Architecture (Ready for M0 Execution)  
+> **Status:** In Progress — Cash on Delivery (COD) Milestone Active (Razorpay Online Payments Deferred)  
 > **Scope:** Production-inspired Academic Full-Stack + DevOps + AWS Cloud Engineering Platform  
-> **Data Policy:** 100% synthetic clinical/catalogue data and Razorpay Test Mode transactions only. No real PHI/PII or live payments.
+> **Data Policy:** 100% synthetic clinical/catalogue data and Cash on Delivery (COD) academic test orders only. Online payment gateways (Razorpay) are deferred cleanly behind the extensible `Payment` model. No real PHI/PII or live payments.
 
 ---
 
@@ -12,7 +12,7 @@
 
 ### Core Engineering Principles
 
-1. **Safety-First Prescription Gate (Before Payment & Fulfillment):** Prescription-required (`Rx`) medicines **must** have a `PHARMACIST`-approved, unexpired `Prescription` **before** payment initiation (`POST /api/payments/razorpay/order`) and again before fulfillment (`CONFIRMED` -> `PACKING` -> `DELIVERED`). Rejected prescriptions are strictly blocked from checkout.
+1. **Safety-First Prescription Gate (Before Order Confirmation & Fulfillment):** Prescription-required (`Rx`) medicines **must** have a `PHARMACIST`-approved, unexpired `Prescription` with sufficient remaining approved quantity **before** checkout reservation, **before** COD order placement (`POST /api/orders`), and again **before** pharmacy fulfillment and dispatch (`CONFIRMED` -> `PROCESSING` -> `PACKED` -> `READY_FOR_DISPATCH` -> `OUT_FOR_DELIVERY`). Rejected or expired prescriptions are strictly blocked.
 2. **Zero-Trust Server Authorization & Revalidation:** Every API route handler and Server Action enforces authentication, role-based access control (RBAC), resource ownership checks, rate limiting, and Zod validation. Server checkout revalidates prescription approval, stock availability, batch expiry dates, and pricing directly from PostgreSQL—never trusting frontend state.
 3. **Transactional Concurrency & Expiring Reservations:** Concurrent checkout overselling is prevented via PostgreSQL row locking (`SELECT ... FOR UPDATE`), database `CHECK` constraints (`quantityAvailable >= 0`), and expiring `InventoryReservation` records.
 4. **Private-by-Default Document Storage & Immutable Auditing:** Prescription files (PDF/JPEG/PNG — SVGs/HTML rejected) are stored outside `public/` and streamed only through authenticated, ownership/role-verified endpoints. `AuditLog` immutability is enforced at both application and PostgreSQL permission/trigger levels.
@@ -44,19 +44,19 @@ Inspected `/home/rgukt/Music/medserve` prior to M0 initialization:
 
 ### Technology Stack
 
-| Layer                  | Technology                                                                                     | Rationale                                                                             |
-| :--------------------- | :--------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------ |
-| **Framework**          | Next.js 15 LTS / 16 stable (App Router, TypeScript `strict: true`, `standalone` output)        | SSR/RSC performance, unified Route Handlers & Server Actions, clean Docker deployment |
-| **Styling & UI**       | Tailwind CSS + shadcn/ui + Lucide React                                                        | Accessible Radix primitives, clinical tokens, zero-clutter styling                    |
-| **Motion & Micro-UI**  | Motion for React (`motion/react`) + selective Magic UI, Aceternity UI, React Bits              | Smooth clinical transitions with `<MotionConfig reducedMotion="user">`                |
-| **Forms & Validation** | React Hook Form + Zod (shared client/server schemas)                                           | Strict runtime validation across boundaries                                           |
-| **Auth & Security**    | Auth.js (NextAuth compatible release) + `bcryptjs` + rate limiting                             | Secure credentials auth, RBAC claims, brute-force protection                          |
-| **Database & ORM**     | PostgreSQL 16 (Docker) + Prisma ORM                                                            | ACID transactions, `FOR UPDATE` locking, `CHECK` constraints, SQL triggers            |
-| **Payments**           | Razorpay Node SDK + Checkout JS (Test Mode only)                                               | Order creation, `timingSafeEqual` HMAC-SHA256 verification, idempotent webhooks       |
-| **Object Storage**     | Storage Adapter: Local Private FS / MinIO (Docker S3) -> AWS S3                                | Local-to-cloud parity without exposing private prescriptions                          |
-| **Testing**            | Vitest + Testing Library + Playwright + ESLint + Prettier + `tsc`                              | Continuous unit, integration, API security, and visual E2E testing                    |
-| **Containers & CI/CD** | Docker Buildx (`amd64`/`arm64`), Docker Compose, GitHub Actions (OIDC), Trivy                  | Multi-arch images, passwordless AWS auth, automated security gates                    |
-| **Cloud & IaC**        | Terraform, AWS VPC, EC2 (`t4g.small`), RDS (`db.t4g.micro`), S3, ECR, IAM, CloudWatch, Budgets | Cost-efficient, tagged, auditable AWS portfolio infrastructure                        |
+| Layer                  | Technology                                                                                                                    | Rationale                                                                                                                                                  |
+| :--------------------- | :---------------------------------------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Framework**          | Next.js 15 LTS / 16 stable (App Router, TypeScript `strict: true`, `standalone` output)                                       | SSR/RSC performance, unified Route Handlers & Server Actions, clean Docker deployment                                                                      |
+| **Styling & UI**       | Tailwind CSS + shadcn/ui + Lucide React                                                                                       | Accessible Radix primitives, clinical tokens, zero-clutter styling                                                                                         |
+| **Motion & Micro-UI**  | Motion for React (`motion/react`) + selective Magic UI, Aceternity UI, React Bits                                             | Smooth clinical transitions with `<MotionConfig reducedMotion="user">`                                                                                     |
+| **Forms & Validation** | React Hook Form + Zod (shared client/server schemas)                                                                          | Strict runtime validation across boundaries                                                                                                                |
+| **Auth & Security**    | Auth.js (NextAuth compatible release) + `bcryptjs` + rate limiting                                                            | Secure credentials auth, RBAC claims, brute-force protection                                                                                               |
+| **Database & ORM**     | PostgreSQL 16 (Docker) + Prisma ORM                                                                                           | ACID transactions, `FOR UPDATE` locking, `CHECK` constraints, SQL triggers                                                                                 |
+| **Payments**           | Extensible `Payment` ledger: **Cash on Delivery (`CASH_ON_DELIVERY`) active first**; Razorpay deferred behind `PaymentMethod` | Separate `PaymentStatus` (`PENDING`/`COLLECTED`), `idempotencyKey`, and authorized COD collection + reconciliation without breaking future Razorpay parity |
+| **Object Storage**     | Storage Adapter: Local Private FS / MinIO (Docker S3) -> AWS S3                                                               | Local-to-cloud parity without exposing private prescriptions                                                                                               |
+| **Testing**            | Vitest + Testing Library + Playwright + ESLint + Prettier + `tsc`                                                             | Continuous unit, integration, API security, and visual E2E testing                                                                                         |
+| **Containers & CI/CD** | Docker Buildx (`amd64`/`arm64`), Docker Compose, GitHub Actions (OIDC), Trivy                                                 | Multi-arch images, passwordless AWS auth, automated security gates                                                                                         |
+| **Cloud & IaC**        | Terraform, AWS VPC, EC2 (`t4g.small`), RDS (`db.t4g.micro`), S3, ECR, IAM, CloudWatch, Budgets                                | Cost-efficient, tagged, auditable AWS portfolio infrastructure                                                                                             |
 
 ---
 
@@ -273,10 +273,14 @@ medserve/
 - **Deliverables:** Replace mock services with live PostgreSQL Route Handlers/Server Actions; `StorageProvider` (Local Private FS / MinIO S3 / AWS S3); rate-limited `/api/prescriptions` (magic-byte check, `<= 5 MB`, no SVG/HTML); auth-gated `/api/prescriptions/[id]/file`; Pharmacist approval workflow enforcing pre-payment Rx gate.
 - **Acceptance Criteria:** Direct public URL prescription access impossible; non-owner receives `403`; unapproved/rejected Rx blocked from payment.
 
-#### Milestone 6 (Backend): Concurrency-Safe Checkout, Razorpay Test Mode & Fulfillment APIs
+#### Milestone 6A (Backend — Active): Cash on Delivery Checkout, Order Placement, Lifecycle & Delivery Foundation
 
-- **Deliverables:** `SELECT ... FOR UPDATE` FEFO locking + 15-minute `InventoryReservation` expiration, server-side price/stock/expiry/Rx revalidation, Razorpay test-mode orders + `timingSafeEqual` HMAC verify + idempotent `WebhookEvent` handler, Delivery Partner PIN hashing (`deliveryPinHash` + max 5 retries + rate limit), Admin CRUD & Audit Explorer APIs.
-- **Acceptance Criteria:** Concurrent checkout tests never oversell; webhook replay is idempotent; 5 wrong delivery PINs lock delivery verification.
+- **Deliverables:** Concurrency-safe `POST /api/orders` converting active FEFO `StockReservation` (`ACTIVE` -> `COMMITTED`), revalidating Rx approvals/expiry/prices inside ACID PostgreSQL transactions, creating `Payment(method: CASH_ON_DELIVERY, status: PENDING)` and `Delivery(status: PENDING_ASSIGNMENT)`, clearing only purchased cart items, `/orders/confirmation/[id]`, `/orders`, `/orders/[id]` real-time DB tracking timeline, customer pre-dispatch cancellation (`CANCELLED` returning uncommitted stock safely), authorized staff lifecycle progression & post-dispatch physical inventory deduction (`READY_FOR_DISPATCH` -> `OUT_FOR_DELIVERY`), failed delivery/return inspection boundary, and authorized non-duplicate COD cash collection (`COLLECTED`). Online Razorpay integration is deferred cleanly behind the extensible `Payment` model.
+- **Acceptance Criteria:** Concurrent checkout/placement never oversells or double-deducts physical inventory; expiration sweeps never release `COMMITTED` stock; customers cannot mark orders paid or tamper with order/delivery states; cross-customer IDOR returns `403`.
+
+#### Milestone 6B (Future Deferred): Razorpay Test Mode & Full Staff Role Portals
+
+- **Deliverables:** Razorpay test-mode orders + `timingSafeEqual` HMAC verify + idempotent `WebhookEvent` handler, Delivery Partner PIN hashing (`deliveryPinHash` + max 5 retries + rate limit), and complete Pharmacist/Admin/Delivery dashboards.
 
 ---
 

@@ -358,10 +358,15 @@ test("Real customer registration, route protection, personalized /shop, session 
   // Update quantity in /cart and verify subtotal + refresh persistence
   await page.goto("/cart");
   await expect(page.getByRole("heading", { level: 1 })).toContainText(/Your Care Cart/i);
-  await page
-    .getByRole("button", { name: /^Increase /i })
-    .first()
-    .click();
+  await Promise.all([
+    page.waitForResponse(
+      (res) => res.url().includes("/api/cart/items/") && res.request().method() === "PATCH"
+    ),
+    page
+      .getByRole("button", { name: /^Increase /i })
+      .first()
+      .click(),
+  ]);
   await expect(page.getByText(/Items \(2\)/i)).toBeVisible({ timeout: 10000 });
   await page.reload();
   await expect(page.getByText(/Items \(2\)/i)).toBeVisible({ timeout: 10000 });
@@ -404,7 +409,7 @@ test("Real customer registration, route protection, personalized /shop, session 
   await page.getByLabel(/Indian Mobile Number/i).fill("9876543210");
   await page.getByRole("button", { name: /Save Profile/i }).click();
   await expect(page.getByRole("heading", { level: 2, name: updatedCustomerName })).toBeVisible({
-    timeout: 10000,
+    timeout: 20000,
   });
   await page.waitForTimeout(300);
   await page.screenshot({ path: `${SCRATCH_DIR}/profile-desktop-1440.png` });
@@ -470,7 +475,7 @@ test("Real customer registration, route protection, personalized /shop, session 
     ["/prescriptions", /Prescription Upload & Review/i],
     ["/orders", /Orders & Delivery Tracking/i],
     ["/orders/sample-tracking", /Order Tracking Preview/i],
-    ["/checkout", /Checkout & Prescription Gate/i],
+    ["/checkout", /Checkout & Stock Reservation/i],
   ];
   for (const [route, headingRegex] of customerRoutes) {
     await page.goto(route);

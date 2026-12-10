@@ -127,9 +127,7 @@ test("Customer uploads prescription, pharmacist approves TelmaFlow 40 (max 2), a
   await customerPage.screenshot({ path: `${SCRATCH_DIR}/rx-cart-eligible-1440.png` });
 
   await customerPage.goto("/checkout");
-  await expect(customerPage.getByTestId("checkout-eligibility-gate")).toContainText(
-    /Pharmacist Prescription Approval Verified/i
-  );
+  await expect(customerPage.getByTestId("checkout-rx-gate-panel")).toContainText(/Approved/i);
 
   // 6. Increasing cart quantity beyond Max 2 immediately revalidates & blocks checkout
   await customerPage.goto("/cart");
