@@ -3,14 +3,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
+import { useRouter } from "next/navigation";
 import { AnimatePresence, motion, MotionConfig } from "motion/react";
 import {
   AlertTriangle,
   ArrowRight,
+  Banknote,
   CalendarClock,
   CheckCircle2,
   Clock,
-  CreditCard,
   FileCheck2,
   Lock,
   MapPin,
@@ -101,7 +102,9 @@ export function CheckoutView({ initialContext }: CheckoutViewProps) {
   const [addressError, setAddressError] = useState<string | null>(null);
   const [savingAddress, setSavingAddress] = useState<boolean>(false);
 
+  const router = useRouter();
   const [submittingCheckout, setSubmittingCheckout] = useState<boolean>(false);
+  const [placingOrder, setPlacingOrder] = useState<boolean>(false);
   const [cancellingCheckout, setCancellingCheckout] = useState<boolean>(false);
   const [refreshingContext, setRefreshingContext] = useState<boolean>(false);
   const [checkoutError, setCheckoutError] = useState<{
@@ -113,8 +116,8 @@ export function CheckoutView({ initialContext }: CheckoutViewProps) {
     initialContext.activeSession?.remainingSeconds ?? 0
   );
 
-  // Stable per-attempt idempotency key so accidental double-clicks or retries replay safely.
   const idempotencyKeyRef = useRef<string>(generateClientIdempotencyKey());
+  const orderIdempotencyKeyRef = useRef<string>(`ord_${generateClientIdempotencyKey()}`);
   const applyCartSnapshot = useCartStore((s) => s.applyCartSnapshot);
 
   useEffect(() => {
@@ -316,6 +319,69 @@ export function CheckoutView({ initialContext }: CheckoutViewProps) {
     }
   };
 
+  const handlePlaceCodOrder = async () => {
+    if (!activeSession) return;
+    setPlacingOrder(true);
+    setCheckoutError(null);
+    try {
+      const orderKey = orderIdempotencyKeyRef.current;
+      const res = await fetch("/api/orders", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Idempotency-Key": orderKey,
+        },
+        body: JSON.stringify({
+          checkoutSessionId: activeSession.id,
+          paymentMethod: "CASH_ON_DELIVERY",
+          idempotencyKey: orderKey,
+        }),
+      });
+
+      const payload = (await res.json()) as {
+        order?: { id: string; orderNumber: string };
+        error?: { code?: string; message?: string };
+      };
+
+      if (!res.ok || !payload.order) {
+        setCheckoutError({
+          code: payload.error?.code,
+          message:
+            payload.error?.message ??
+            "Unable to confirm your order. Please verify stock and Rx status.",
+        });
+        toast.error("Order placement blocked", {
+          description: payload.error?.message,
+        });
+        await refreshCheckoutContext();
+        return;
+      }
+
+      // Sync remaining unpurchased cart items cleanly with navbar & drawer
+      try {
+        const cartRes = await fetch("/api/cart", { cache: "no-store" });
+        if (cartRes.ok) {
+          const cartData = (await cartRes.json()) as { cart?: CheckoutContextPayload["cart"] };
+          if (cartData.cart) {
+            applyCartSnapshot(cartData.cart);
+          }
+        }
+      } catch {
+        // Non-blocking UI cart refresh
+      }
+
+      toast.success(`Order ${payload.order.orderNumber} confirmed (Cash on Delivery)`);
+      router.push(`/orders/confirmation/${encodeURIComponent(payload.order.id)}`);
+    } catch {
+      setCheckoutError({
+        code: "NETWORK_ERROR",
+        message: "Network error while placing your COD order. Retry safely.",
+      });
+    } finally {
+      setPlacingOrder(false);
+    }
+  };
+
   const handleCancelCheckout = async () => {
     if (!activeSession) return;
     setCancellingCheckout(true);
@@ -390,8 +456,8 @@ export function CheckoutView({ initialContext }: CheckoutViewProps) {
               },
               {
                 step: 3,
-                title: "3. Payment Readiness",
-                subtitle: "15m reservation & order created",
+                title: "3. Cash on Delivery",
+                subtitle: "Confirm COD order securely",
               },
             ].map((item) => {
               const isDone = currentStep > item.step || (item.step === 3 && Boolean(activeSession));
@@ -767,34 +833,42 @@ export function CheckoutView({ initialContext }: CheckoutViewProps) {
                   </div>
                 </dl>
 
-                <div className="mt-5 rounded-2xl border border-blue-200 bg-blue-50/80 p-4 text-xs leading-relaxed text-slate-700">
-                  <p className="font-bold text-blue-950">Payment Gateway Readiness</p>
-                  <p className="mt-1">
-                    {activeSession.order?.paymentStepLabel ??
-                      "Ready for Razorpay payment integration (next milestone)."}
-                  </p>
-                  <p className="mt-1.5 text-[11px] text-slate-600">
-                    No test or real payment is processed in this milestone. Stock remains reserved
-                    for {formatCountdown(remainingSeconds)}.
+                <div
+                  className="mt-5 rounded-2xl border-2 border-[#2563EB] bg-blue-50/70 p-4 text-xs leading-relaxed text-slate-800"
+                  data-testid="cod-payment-option"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 font-bold text-[#0F172A]">
+                      <Banknote className="h-4 w-4 text-[#2563EB]" />
+                      <span>Cash on Delivery (COD)</span>
+                    </div>
+                    <span className="rounded-full bg-[#2563EB] px-2.5 py-0.5 text-[10px] font-bold tracking-wider text-white uppercase">
+                      Selected
+                    </span>
+                  </div>
+                  <p className="mt-2 text-slate-600">
+                    Pay cash on doorstep delivery verification. Payment starts as{" "}
+                    <strong className="text-slate-900">PENDING</strong>. Online payments (Razorpay /
+                    UPI / Cards) are deferred and unavailable.
                   </p>
                 </div>
 
                 <div className="mt-5 space-y-3">
                   <button
                     type="button"
-                    disabled
-                    aria-disabled="true"
-                    data-testid="payment-readiness-button"
-                    className="inline-flex min-h-[48px] w-full cursor-not-allowed items-center justify-center gap-2 rounded-2xl bg-slate-200 px-5 py-3 text-sm font-semibold text-slate-500"
+                    onClick={handlePlaceCodOrder}
+                    disabled={placingOrder || remainingSeconds <= 0}
+                    data-testid="place-cod-order-btn"
+                    className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-2xl bg-[#2563EB] px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-[#1D4ED8] disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500"
                   >
-                    <CreditCard className="h-4 w-4" />
-                    Proceed to Razorpay Payment (Next Milestone)
+                    <CheckCircle2 className="h-4 w-4" />
+                    {placingOrder ? "Confirming COD Order..." : "Place Order (Cash on Delivery)"}
                   </button>
 
                   <button
                     type="button"
                     onClick={handleCancelCheckout}
-                    disabled={cancellingCheckout}
+                    disabled={cancellingCheckout || placingOrder}
                     data-testid="cancel-checkout-button"
                     className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-2xl border border-rose-200 bg-rose-50 px-5 py-2.5 text-sm font-semibold text-rose-700 transition hover:bg-rose-100 disabled:opacity-60"
                   >

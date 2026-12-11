@@ -88,6 +88,12 @@ In a real healthcare production deployment (not this academic synthetic prototyp
 - In production AWS deployments, an **Amazon EventBridge Scheduler** rule (every 1–2 minutes) invokes an authenticated background task/worker running `npm run checkout:expire` so stale unpaid holds are released even when no customers visit `/checkout`.
 - Destructive & concurrent race integration tests run automatically against an isolated `mediserve_test` PostgreSQL database via `npm run test:integration` without modifying local development records.
 
+### Cash on Delivery (COD) Orders, Inventory & Delivery Lifecycle
+
+1. **Payment Architecture (COD First / Online Deferred):** Cash on Delivery (`CASH_ON_DELIVERY`) is the sole active checkout payment method (`POST /api/orders`); Razorpay/online gateways are deferred cleanly behind the extensible `Payment` ledger (`PaymentStatus.PENDING` at placement -> `COLLECTED` by authorized staff/partner only).
+2. **Order Placement & Inventory Consistency:** Confirming a COD order converts `StockReservation` from `ACTIVE` to `COMMITTED` (preventing expiration sweeps from releasing stock) and clears only purchased cart items. Physical `InventoryBatch.quantityAvailable` is deducted once idempotently at dispatch (`OUT_FOR_DELIVERY`).
+3. **Order Lifecycle & Cancellation Policy:** Authorized role progression runs `CONFIRMED -> PROCESSING -> PACKED -> READY_FOR_DISPATCH -> OUT_FOR_DELIVERY -> DELIVERED` (or `DELIVERY_FAILED` / `RETURNED`). Customers may cancel eligible orders prior to `READY_FOR_DISPATCH` (`POST /api/orders/[id]/cancel`), restoring committed reservations atomically. Post-dispatch failures require explicit authorized return inspection (`POST /api/delivery/[orderId]/return-inspection`) and never automatically restore sellable stock.
+
 ---
 
 ## Verification & Testing Commands
@@ -96,11 +102,12 @@ In a real healthcare production deployment (not this academic synthetic prototyp
 npm run format:check
 npm run lint
 npm run typecheck
+npx prisma migrate deploy  # Apply PostgreSQL migrations non-destructively
 npm run test               # Vitest unit tests
 npm run test:integration   # Isolated mediserve_test PostgreSQL + MinIO integration & concurrency tests
 npm run checkout:expire    # Expire stale temporary checkout reservations cleanly
-NEXT_DIST_DIR=.next-e2e npm run build
-PORT=3110 NEXT_DIST_DIR=.next-e2e npm run test:e2e
+npm run build
+PORT=3110 npm run test:e2e
 ```
 
 ---

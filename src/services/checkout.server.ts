@@ -244,7 +244,7 @@ async function buildCheckoutSessionViews(
             status: row.order.status,
             paymentReady: orderPaymentReady,
             paymentStepLabel: orderPaymentReady
-              ? "Ready for Razorpay payment integration (next milestone)"
+              ? "Ready to confirm with Cash on Delivery"
               : row.order.status === OrderStatus.CANCELLED
                 ? "Order cancelled & reserved stock released"
                 : row.order.status === OrderStatus.EXPIRED

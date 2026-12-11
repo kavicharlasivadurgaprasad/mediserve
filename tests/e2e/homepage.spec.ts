@@ -474,7 +474,6 @@ test("Real customer registration, route protection, personalized /shop, session 
   const customerRoutes: Array<[string, RegExp]> = [
     ["/prescriptions", /Prescription Upload & Review/i],
     ["/orders", /Orders & Delivery Tracking/i],
-    ["/orders/sample-tracking", /Order Tracking Preview/i],
     ["/checkout", /Checkout & Stock Reservation/i],
   ];
   for (const [route, headingRegex] of customerRoutes) {

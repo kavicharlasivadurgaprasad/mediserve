@@ -55,36 +55,56 @@ enum CheckoutStatus {
   COMPLETED
 }
 
+enum PaymentMethod {
+  CASH_ON_DELIVERY
+  RAZORPAY
+}
+
 enum OrderStatus {
   PENDING_PAYMENT
   AWAITING_PRESCRIPTION_APPROVAL
   READY_FOR_PAYMENT
   CONFIRMED
+  PROCESSING
   PACKING
+  PACKED
+  READY_FOR_DISPATCH
   ASSIGNED_FOR_DELIVERY
   OUT_FOR_DELIVERY
   DELIVERED
   CANCELLED
   CANCELLED_RX_REJECTED
+  DELIVERY_FAILED
+  RETURNED
   EXPIRED
   REFUNDED
 }
 
 enum PaymentStatus {
+  PENDING
   INITIATED
   AUTHORIZED
   CAPTURED
+  COLLECTED
+  COLLECTION_FAILED
   FAILED
+  CANCELLED
+  RECONCILIATION_REQUIRED
   REFUND_INITIATED
   REFUNDED
 }
 
 enum DeliveryStatus {
+  PENDING_ASSIGNMENT
   ASSIGNED
+  ACCEPTED
   PICKED_UP
   IN_TRANSIT
+  OUT_FOR_DELIVERY
   DELIVERED
   FAILED_ATTEMPT
+  FAILED
+  RETURNED
 }
 
 model User {
@@ -111,6 +131,8 @@ model User {
   prescriptionAllocations PrescriptionAllocation[] @relation("CustomerPrescriptionAllocations")
   orders                   Order[]                @relation("CustomerOrders")
   deliveryAssignments   DeliveryAssignment[] @relation("PartnerAssignments")
+  deliveries            Delivery[]           @relation("DeliveryPartnerDeliveries")
+  collectedPayments     Payment[]            @relation("CollectedPayments")
   auditLogs             AuditLog[]           @relation("ActorAuditLogs")
 
   @@index([role])
@@ -476,30 +498,38 @@ model PrescriptionAllocation {
 }
 
 model Order {
-  id                     String      @id @default(cuid())
-  orderNumber            String      @unique
+  id                     String         @id @default(cuid())
+  orderNumber            String         @unique
   customerId             String
-  checkoutSessionId      String?     @unique
+  idempotencyKey         String?
+  checkoutSessionId      String?        @unique
   stockReservationId     String?
   addressSnapshot        Json
   requiresPrescription   Boolean
   prescriptionId         String?
   prescriptionIds        Json?
   status                 OrderStatus
+  paymentMethod          PaymentMethod?
   subtotalPaise          Int
   deliveryFeePaise       Int
-  discountPaise          Int         @default(0)
-  taxPaise               Int         @default(0)
+  discountPaise          Int            @default(0)
+  taxPaise               Int            @default(0)
   totalPaise             Int
   deliveryPinHash        String?
   deliveryPinEncrypted   String?
-  deliveryPinAttempts    Int         @default(0)
+  deliveryPinAttempts    Int            @default(0)
   deliveryPinLockedUntil DateTime?
+  inventoryDeductedAt    DateTime?
+  confirmedAt            DateTime?
+  dispatchedAt           DateTime?
+  deliveredAt            DateTime?
   expiresAt              DateTime?
   cancelledAt            DateTime?
+  cancelledById          String?
+  cancellationReason     String?
   expiredAt              DateTime?
-  createdAt              DateTime    @default(now())
-  updatedAt              DateTime    @updatedAt
+  createdAt              DateTime       @default(now())
+  updatedAt              DateTime       @updatedAt
 
   customer           User                   @relation("CustomerOrders", fields: [customerId], references: [id], onDelete: Restrict)
   checkoutSession    CheckoutSession?       @relation(fields: [checkoutSessionId], references: [id], onDelete: SetNull)
@@ -509,8 +539,10 @@ model Order {
   reservations       InventoryReservation[]
   statusHistory      OrderStatusHistory[]
   payment            Payment?
+  delivery           Delivery?
   deliveryAssignment DeliveryAssignment?
 
+  @@unique([customerId, idempotencyKey])
   @@index([customerId, createdAt])
   @@index([status])
   @@index([stockReservationId])
@@ -548,20 +580,76 @@ model OrderStatusHistory {
 }
 
 model Payment {
-  id                String        @id @default(cuid())
-  orderId           String        @unique
-  provider          String        @default("RAZORPAY")
-  razorpayOrderId   String        @unique
-  razorpayPaymentId String?       @unique
-  razorpaySignature String?
-  amountPaise       Int
-  currency          String        @default("INR")
-  status            PaymentStatus @default(INITIATED)
-  idempotencyKey    String        @unique
-  createdAt         DateTime      @default(now())
-  updatedAt         DateTime      @updatedAt
+  id                   String        @id @default(cuid())
+  orderId              String        @unique
+  method               PaymentMethod @default(CASH_ON_DELIVERY)
+  provider             String        @default("COD")
+  razorpayOrderId      String?       @unique
+  razorpayPaymentId    String?       @unique
+  razorpaySignature    String?
+  amountPaise          Int
+  collectedAmountPaise Int?
+  collectedById        String?
+  collectedAt          DateTime?
+  collectionReference  String?       @unique
+  reconciliationStatus String        @default("NONE")
+  reconciliationNotes  String?
+  currency             String        @default("INR")
+  status               PaymentStatus @default(PENDING)
+  idempotencyKey       String        @unique
+  createdAt            DateTime      @default(now())
+  updatedAt            DateTime      @updatedAt
 
-  order Order @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  order       Order @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  collectedBy User? @relation("CollectedPayments", fields: [collectedById], references: [id], onDelete: SetNull)
+
+  @@index([method, status])
+}
+
+model Delivery {
+  id                       String         @id @default(cuid())
+  orderId                  String         @unique
+  partnerId                String?
+  assignedById             String?
+  status                   DeliveryStatus @default(PENDING_ASSIGNMENT)
+  codAmountPaise           Int
+  codCollected             Boolean        @default(false)
+  codCollectedAt           DateTime?
+  returnInspectionRequired Boolean        @default(false)
+  returnInspectionStatus   String?
+  failureReason            String?
+  deliveryNotes            String?
+  assignedAt               DateTime?
+  acceptedAt               DateTime?
+  pickedUpAt               DateTime?
+  outForDeliveryAt         DateTime?
+  deliveredAt              DateTime?
+  failedAt                 DateTime?
+  returnedAt               DateTime?
+  createdAt                DateTime       @default(now())
+  updatedAt                DateTime       @updatedAt
+
+  order         Order                   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  partner       User?                   @relation("DeliveryPartnerDeliveries", fields: [partnerId], references: [id], onDelete: SetNull)
+  statusHistory DeliveryStatusHistory[]
+
+  @@index([partnerId, status])
+  @@index([status])
+}
+
+model DeliveryStatusHistory {
+  id          String          @id @default(cuid())
+  deliveryId  String
+  fromStatus  DeliveryStatus?
+  toStatus    DeliveryStatus
+  changedById String
+  actorRole   UserRole
+  note        String?
+  createdAt   DateTime        @default(now())
+
+  delivery Delivery @relation(fields: [deliveryId], references: [id], onDelete: Cascade)
+
+  @@index([deliveryId, createdAt])
 }
 
 model WebhookEvent {

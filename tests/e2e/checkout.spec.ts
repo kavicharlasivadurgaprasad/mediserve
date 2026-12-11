@@ -76,7 +76,8 @@ test("Checkout enforces auth, supports inline address + FEFO reservation countdo
   await expect(page.getByTestId("checkout-status-badge")).toHaveText("READY_FOR_PAYMENT");
   await expect(page.getByTestId("order-status-badge")).toHaveText("PENDING_PAYMENT");
   await expect(page.getByTestId("reservation-countdown")).toContainText(/\d{2}:\d{2}/);
-  await expect(page.getByTestId("payment-readiness-button")).toBeDisabled();
+  await expect(page.getByTestId("cod-payment-option")).toBeVisible();
+  await expect(page.getByTestId("place-cod-order-btn")).toBeEnabled();
 
   await page.waitForTimeout(300);
   await page.screenshot({ path: `${SCRATCH_DIR}/checkout-reserved-1440.png` });
