@@ -125,7 +125,8 @@ export const deliveryServerService = {
 
       if (
         delivery.status !== DeliveryStatus.PENDING_ASSIGNMENT &&
-        delivery.status !== DeliveryStatus.ASSIGNED
+        delivery.status !== DeliveryStatus.ASSIGNED &&
+        delivery.status !== DeliveryStatus.ACCEPTED
       ) {
         throw new DomainError(
           "DELIVERY_ALREADY_DISPATCHED",
@@ -134,6 +135,7 @@ export const deliveryServerService = {
         );
       }
 
+      const previousPartnerId = delivery.partnerId;
       const nextStatus = DeliveryStatus.ASSIGNED;
       if (delivery.status === DeliveryStatus.PENDING_ASSIGNMENT) {
         assertValidDeliveryTransition(delivery.status, nextStatus);
@@ -146,9 +148,53 @@ export const deliveryServerService = {
           assignedById: actor.userId,
           status: nextStatus,
           assignedAt: now,
+          acceptedAt: null,
+          declineReason: null,
+          declinedAt: null,
           deliveryNotes: note,
         },
       });
+
+      if (
+        lockedOrder.status === OrderStatus.ASSIGNED_FOR_DELIVERY &&
+        previousPartnerId !== partner.id
+      ) {
+        assertValidOrderTransition(lockedOrder.status, OrderStatus.READY_FOR_DISPATCH);
+        await tx.order.update({
+          where: { id: lockedOrder.id },
+          data: {
+            status: OrderStatus.READY_FOR_DISPATCH,
+            deliveryPinHash: null,
+            deliveryPinEncrypted: null,
+            deliveryPinExpiresAt: null,
+            deliveryPinConsumedAt: null,
+            deliveryPinAttempts: 0,
+            deliveryPinLockedUntil: null,
+          },
+        });
+        await tx.orderStatusHistory.create({
+          data: {
+            orderId: lockedOrder.id,
+            fromStatus: OrderStatus.ASSIGNED_FOR_DELIVERY,
+            toStatus: OrderStatus.READY_FOR_DISPATCH,
+            changedById: actor.userId,
+            actorRole: actor.role,
+            note: `Reassigned to delivery partner ${partner.name}`,
+          },
+        });
+      } else {
+        await tx.order.update({
+          where: { id: lockedOrder.id },
+          data: {
+            deliveryPinHash: null,
+            deliveryPinEncrypted: null,
+            deliveryPinExpiresAt: null,
+            deliveryPinConsumedAt: null,
+            deliveryPinAttempts: 0,
+            deliveryPinLockedUntil: null,
+          },
+        });
+      }
 
       await tx.deliveryStatusHistory.create({
         data: {
@@ -158,6 +204,59 @@ export const deliveryServerService = {
           changedById: actor.userId,
           actorRole: actor.role,
           note: `${note} (${partner.name})`,
+        },
+      });
+
+      const orderSummary = await tx.order.findUnique({
+        where: { id: lockedOrder.id },
+        select: { orderNumber: true },
+      });
+
+      if (previousPartnerId && previousPartnerId !== partner.id) {
+        await tx.staffNotification.upsert({
+          where: {
+            eventKey: `delivery-partner:${previousPartnerId}:${lockedOrder.id}:reassigned`,
+          },
+          update: {
+            severity: "WARNING",
+            title: "Assignment Reassigned",
+            message: `Order ${orderSummary?.orderNumber ?? lockedOrder.id} was reassigned to another partner.`,
+            href: "/delivery/assigned",
+          },
+          create: {
+            eventKey: `delivery-partner:${previousPartnerId}:${lockedOrder.id}:reassigned`,
+            audienceRole: UserRole.DELIVERY_PARTNER,
+            type: "DELIVERY_REASSIGNED",
+            severity: "WARNING",
+            title: "Assignment Reassigned",
+            message: `Order ${orderSummary?.orderNumber ?? lockedOrder.id} was reassigned to another partner.`,
+            entityType: "Order",
+            entityId: lockedOrder.id,
+            href: "/delivery/assigned",
+          },
+        });
+      }
+
+      await tx.staffNotification.upsert({
+        where: {
+          eventKey: `delivery-partner:${partner.id}:${lockedOrder.id}:assigned`,
+        },
+        update: {
+          severity: "INFO",
+          title: "New Delivery Assigned",
+          message: `Order ${orderSummary?.orderNumber ?? lockedOrder.id} has been assigned to you.`,
+          href: `/delivery/orders/${lockedOrder.id}`,
+        },
+        create: {
+          eventKey: `delivery-partner:${partner.id}:${lockedOrder.id}:assigned`,
+          audienceRole: UserRole.DELIVERY_PARTNER,
+          type: "DELIVERY_ASSIGNED",
+          severity: "INFO",
+          title: "New Delivery Assigned",
+          message: `Order ${orderSummary?.orderNumber ?? lockedOrder.id} has been assigned to you.`,
+          entityType: "Order",
+          entityId: lockedOrder.id,
+          href: `/delivery/orders/${lockedOrder.id}`,
         },
       });
     });

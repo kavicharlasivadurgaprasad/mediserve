@@ -1870,6 +1870,7 @@ export const adminServerService = {
           email: true,
           phone: true,
           isActive: true,
+          deliveryAvailability: true,
           deliveries: { select: { status: true } },
         },
       }),
@@ -1917,6 +1918,7 @@ export const adminServerService = {
         email: p.email,
         phone: p.phone,
         isActive: p.isActive,
+        deliveryAvailability: p.deliveryAvailability,
         activeAssignedCount: p.deliveries.filter(
           (d) =>
             d.status === DeliveryStatus.ASSIGNED ||

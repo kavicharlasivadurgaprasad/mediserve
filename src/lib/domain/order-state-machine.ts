@@ -62,7 +62,11 @@ const ALLOWED_ORDER_TRANSITIONS: Record<OrderStatus, ReadonlyArray<OrderStatus>>
     OrderStatus.ASSIGNED_FOR_DELIVERY,
     OrderStatus.CANCELLED,
   ],
-  ASSIGNED_FOR_DELIVERY: [OrderStatus.OUT_FOR_DELIVERY, OrderStatus.CANCELLED],
+  ASSIGNED_FOR_DELIVERY: [
+    OrderStatus.OUT_FOR_DELIVERY,
+    OrderStatus.READY_FOR_DISPATCH,
+    OrderStatus.CANCELLED,
+  ],
   OUT_FOR_DELIVERY: [OrderStatus.DELIVERED, OrderStatus.DELIVERY_FAILED, OrderStatus.RETURNED],
   DELIVERY_FAILED: [OrderStatus.OUT_FOR_DELIVERY, OrderStatus.RETURNED],
   DELIVERED: [OrderStatus.RETURNED, OrderStatus.REFUNDED],
@@ -75,23 +79,43 @@ const ALLOWED_ORDER_TRANSITIONS: Record<OrderStatus, ReadonlyArray<OrderStatus>>
 
 const ALLOWED_DELIVERY_TRANSITIONS: Record<DeliveryStatus, ReadonlyArray<DeliveryStatus>> = {
   PENDING_ASSIGNMENT: [DeliveryStatus.ASSIGNED, DeliveryStatus.OUT_FOR_DELIVERY],
-  ASSIGNED: [DeliveryStatus.ACCEPTED, DeliveryStatus.PICKED_UP, DeliveryStatus.OUT_FOR_DELIVERY],
-  ACCEPTED: [DeliveryStatus.PICKED_UP, DeliveryStatus.OUT_FOR_DELIVERY],
-  PICKED_UP: [DeliveryStatus.IN_TRANSIT, DeliveryStatus.OUT_FOR_DELIVERY],
+  ASSIGNED: [
+    DeliveryStatus.ACCEPTED,
+    DeliveryStatus.PENDING_ASSIGNMENT,
+    DeliveryStatus.PICKED_UP,
+    DeliveryStatus.OUT_FOR_DELIVERY,
+  ],
+  ACCEPTED: [
+    DeliveryStatus.PICKED_UP,
+    DeliveryStatus.PENDING_ASSIGNMENT,
+    DeliveryStatus.OUT_FOR_DELIVERY,
+  ],
+  PICKED_UP: [
+    DeliveryStatus.IN_TRANSIT,
+    DeliveryStatus.OUT_FOR_DELIVERY,
+    DeliveryStatus.RETURN_PENDING,
+  ],
   IN_TRANSIT: [
     DeliveryStatus.DELIVERED,
     DeliveryStatus.FAILED,
     DeliveryStatus.FAILED_ATTEMPT,
+    DeliveryStatus.RETURN_PENDING,
     DeliveryStatus.RETURNED,
   ],
   OUT_FOR_DELIVERY: [
     DeliveryStatus.DELIVERED,
     DeliveryStatus.FAILED,
     DeliveryStatus.FAILED_ATTEMPT,
+    DeliveryStatus.RETURN_PENDING,
     DeliveryStatus.RETURNED,
   ],
-  FAILED_ATTEMPT: [DeliveryStatus.OUT_FOR_DELIVERY, DeliveryStatus.RETURNED],
-  FAILED: [DeliveryStatus.OUT_FOR_DELIVERY, DeliveryStatus.RETURNED],
+  FAILED_ATTEMPT: [
+    DeliveryStatus.OUT_FOR_DELIVERY,
+    DeliveryStatus.RETURN_PENDING,
+    DeliveryStatus.RETURNED,
+  ],
+  FAILED: [DeliveryStatus.OUT_FOR_DELIVERY, DeliveryStatus.RETURN_PENDING, DeliveryStatus.RETURNED],
+  RETURN_PENDING: [DeliveryStatus.RETURNED],
   DELIVERED: [DeliveryStatus.RETURNED],
   RETURNED: [],
 };

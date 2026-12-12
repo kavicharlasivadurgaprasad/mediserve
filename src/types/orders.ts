@@ -80,6 +80,16 @@ export interface OrderSummaryView {
   deliveredAt: string | null;
 }
 
+export interface CustomerDeliveryOtpView {
+  otp: string | null;
+  expiresAt: string | null;
+  isLocked: boolean;
+  lockedUntil: string | null;
+  consumed: boolean;
+  canView: boolean;
+  canRegenerate: boolean;
+}
+
 export interface OrderDetailView {
   id: string;
   orderNumber: string;
@@ -104,6 +114,7 @@ export interface OrderDetailView {
   items: OrderItemSnapshotView[];
   payment: OrderPaymentView | null;
   delivery: OrderDeliveryView | null;
+  customerOtp?: CustomerDeliveryOtpView | null;
   timeline: OrderStatusTimelineEntry[];
   canCancel: boolean;
   cancellationReason: string | null;

@@ -96,6 +96,17 @@ ADMIN_PROVISION_PASSWORD="<StrongAdminPass1!>" npm run staff:provision-admin -- 
   --name "Platform Administrator"
 ```
 
+### 7. Controlled Delivery Partner Provisioning (Development Only)
+
+Administrators can provision `DELIVERY_PARTNER` accounts from `/admin/staff`, or developers can provision/rotate a synthetic partner account safely from CLI:
+
+```bash
+DELIVERY_PROVISION_PASSWORD="<StrongCourierPass1!>" npm run staff:provision-delivery -- \
+  --email delivery.ops@mediserve.local \
+  --name "Arjun Menon" \
+  --phone "+919876500009"
+```
+
 ---
 
 ## Production Retention & Deletion Boundary
@@ -134,6 +145,13 @@ In a real healthcare production deployment (not this academic synthetic prototyp
 - **Transactional Inventory & Movement Ledger (`/admin/inventory`):** Receive FEFO batches, execute audited stock receipts/adjustments/damaged write-offs blocked against negative stock or reductions below protected reservations, and manage batch quarantine/recall flags tracked in `InventoryMovement`.
 - **Dispatch Assignment & COD Settlement (`/admin/deliveries`, `/admin/payments`):** Transaction-locked partner assignment on `READY_FOR_DISPATCH` orders and idempotent single-settlement `CodSettlement` ledger preventing duplicate settlements or settling uncollected COD orders.
 - **Rx Oversight, Read-Only Audit Logs & Settings (`/admin/prescriptions`, `/admin/audit-logs`, `/admin/settings`):** Aggregated prescription turnaround oversight (no access to private Rx document streams), redacted read-only `AuditLog` browsing, and platform thresholds without weakening prescription security invariants.
+
+### Delivery Partner Portal (`/delivery/**`)
+
+- **Mobile-First Courier Workspace (`/delivery`, `/delivery/assigned`, `/delivery/active`, `/delivery/orders/[id]`):** Live partner shift availability (`AVAILABLE | BUSY | OFFLINE` synchronized with Admin Dispatch Board), assignment accept/decline with immediate prior-partner access revocation, pharmacy pickup confirmation (strictly blocked until pharmacy stages `READY_FOR_DISPATCH`, without double stock deduction), and `OUT_FOR_DELIVERY` dispatch trigger.
+- **Cryptographic Doorstep OTP & Exact COD Collection:** Picking up a ready package issues a 6-digit OTP (`deliveryPinHash` HMAC-SHA256 bound to `orderId + customerId + partnerId`, AES-256-GCM customer display on `/orders/[id]`, 24h expiry, 5-attempt lockout, single-use consumption). Completing delivery verifies the customer OTP and exact server COD amount (`PaymentStatus.COLLECTED`); mismatched COD flags `RECONCILIATION_REQUIRED`. Delivery partners never see prescription documents, clinical notes, or plaintext OTP digests/secrets.
+- **COD Cash Wallet, Handover & Settlements (`/delivery/wallet`, `/delivery/settlements`):** Tracks today's cash, pending handover balances, and submitted handover batches (`handoverBatchRef`). Partners cannot self-settle payments — Administrator verification in `/admin/payments` remains mandatory.
+- **Delivery Exceptions, History & Notifications (`/delivery/history`, `/delivery/notifications`, `/delivery/profile`):** Failed-attempt and `RETURN_PENDING` exception reporting (never marking COD paid or auto-restocking inventory), privacy-masked completed delivery history, and per-partner deduplicated alerts.
 
 ---
 

@@ -1,14 +1,12 @@
 // @vitest-environment node
 import crypto from "node:crypto";
 import bcrypt from "bcryptjs";
-import { NextRequest } from "next/server";
 import {
   CodSettlementStatus,
   DeliveryStatus,
   MedicineForm,
   OrderStatus,
   PaymentMethod,
-  PaymentStatus,
   UserRole,
 } from "@prisma/client";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";

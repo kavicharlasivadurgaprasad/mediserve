@@ -209,6 +209,7 @@ export interface AdminDeliveryPartnerWorkload {
   email: string;
   phone: string | null;
   isActive: boolean;
+  deliveryAvailability: "AVAILABLE" | "BUSY" | "OFFLINE";
   activeAssignedCount: number;
   deliveredCount: number;
 }

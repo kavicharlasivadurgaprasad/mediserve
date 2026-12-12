@@ -105,7 +105,14 @@ enum DeliveryStatus {
   DELIVERED
   FAILED_ATTEMPT
   FAILED
+  RETURN_PENDING
   RETURNED
+}
+
+enum DeliveryPartnerAvailability {
+  AVAILABLE
+  BUSY
+  OFFLINE
 }
 
 enum InventoryMovementType {
@@ -134,8 +141,9 @@ model User {
   email        String   @unique
   phone        String?
   passwordHash String
-  role         UserRole @default(CUSTOMER)
-  isActive     Boolean  @default(true)
+  role                 UserRole                    @default(CUSTOMER)
+  deliveryAvailability DeliveryPartnerAvailability @default(AVAILABLE)
+  isActive             Boolean                     @default(true)
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
@@ -543,6 +551,8 @@ model Order {
   totalPaise             Int
   deliveryPinHash        String?
   deliveryPinEncrypted   String?
+  deliveryPinExpiresAt   DateTime?
+  deliveryPinConsumedAt  DateTime?
   deliveryPinAttempts    Int            @default(0)
   deliveryPinLockedUntil DateTime?
   inventoryDeductedAt    DateTime?
@@ -648,6 +658,10 @@ model Delivery {
   returnInspectionRequired Boolean        @default(false)
   returnInspectionStatus   String?
   failureReason            String?
+  declineReason            String?
+  declinedAt               DateTime?
+  handoverSubmittedAt      DateTime?
+  handoverBatchRef         String?
   deliveryNotes            String?
   assignedAt               DateTime?
   acceptedAt               DateTime?

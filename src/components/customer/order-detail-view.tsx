@@ -14,9 +14,11 @@ import {
   ClipboardCheck,
   FileCheck2,
   Headphones,
+  KeyRound,
   MapPin,
   PackageCheck,
   RefreshCw,
+  RotateCw,
   ShieldAlert,
   Truck,
   XCircle,
@@ -92,6 +94,7 @@ export function OrderDetailViewClient({ initialOrder }: { initialOrder: OrderDet
   const [cancelOpen, setCancelOpen] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [cancelError, setCancelError] = useState<string | null>(null);
+  const [regeneratingOtp, setRegeneratingOtp] = useState(false);
 
   const isActiveOrder =
     order.status === OrderStatus.CONFIRMED ||
@@ -117,6 +120,26 @@ export function OrderDetailViewClient({ initialOrder }: { initialOrder: OrderDet
       setRefreshing(false);
     }
   }, [order.id]);
+
+  const handleRegenerateOtp = useCallback(async () => {
+    setRegeneratingOtp(true);
+    try {
+      const res = await fetch(`/api/orders/${encodeURIComponent(order.id)}/delivery-otp`, {
+        method: "POST",
+      });
+      const data = (await res.json().catch(() => null)) as {
+        error?: { message?: string };
+      } | null;
+      if (!res.ok) {
+        toast.error(data?.error?.message ?? "Unable to regenerate delivery OTP right now.");
+        return;
+      }
+      await refreshOrder();
+      toast.success("Fresh 6-digit delivery verification OTP generated.");
+    } finally {
+      setRegeneratingOtp(false);
+    }
+  }, [order.id, refreshOrder]);
 
   // Lightweight periodic status refresh for active in-progress orders (never fake updates)
   useEffect(() => {
@@ -431,6 +454,84 @@ export function OrderDetailViewClient({ initialOrder }: { initialOrder: OrderDet
           </div>
 
           <aside className="space-y-6 lg:col-span-4">
+            {order.customerOtp && (
+              <div
+                className="rounded-3xl border border-[#7DD3FC] bg-gradient-to-br from-[#080D19] to-[#14243D] p-6 text-white shadow-sm"
+                data-testid="customer-delivery-otp-card"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 text-base font-bold">
+                    <KeyRound className="h-5 w-5 text-[#7DD3FC]" />
+                    <h3>Doorstep Verification OTP</h3>
+                  </div>
+                  <span className="rounded-full bg-[#2563EB]/30 px-2.5 py-0.5 text-[10px] font-semibold text-[#BAE6FD] uppercase">
+                    6-Digit PIN
+                  </span>
+                </div>
+
+                {order.delivery?.partnerName && (
+                  <p className="mt-2 text-xs text-slate-300">
+                    Assigned Partner:{" "}
+                    <strong className="text-white">{order.delivery.partnerName}</strong>
+                  </p>
+                )}
+
+                {order.customerOtp.isLocked ? (
+                  <div className="mt-4 rounded-2xl border border-rose-400/30 bg-rose-950/50 p-3.5 text-xs text-rose-100">
+                    OTP verification is temporarily locked due to repeated invalid attempts
+                    {order.customerOtp.lockedUntil
+                      ? ` until ${new Date(order.customerOtp.lockedUntil).toLocaleTimeString("en-IN")}`
+                      : ""}
+                    .
+                  </div>
+                ) : order.customerOtp.consumed ? (
+                  <div className="mt-4 rounded-2xl border border-emerald-400/30 bg-emerald-950/40 p-3.5 text-xs text-emerald-100">
+                    Delivery OTP verified and consumed at handover.
+                  </div>
+                ) : order.customerOtp.otp ? (
+                  <div className="mt-4 rounded-2xl border border-white/15 bg-white/10 px-4 py-3 text-center">
+                    <p className="text-[11px] font-medium tracking-wider text-[#BAE6FD] uppercase">
+                      Share Only Upon Delivery Arrival
+                    </p>
+                    <p
+                      className="mt-1 font-mono text-3xl font-extrabold tracking-[0.28em] text-white tabular-nums"
+                      data-testid="customer-delivery-otp"
+                    >
+                      {order.customerOtp.otp}
+                    </p>
+                    {order.customerOtp.expiresAt && (
+                      <p className="mt-1.5 text-[11px] text-slate-300 tabular-nums">
+                        Expires{" "}
+                        {new Date(order.customerOtp.expiresAt).toLocaleString("en-IN", {
+                          month: "short",
+                          day: "numeric",
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        })}
+                      </p>
+                    )}
+                  </div>
+                ) : (
+                  <div className="mt-4 rounded-2xl border border-amber-400/30 bg-amber-950/40 p-3.5 text-xs text-amber-100">
+                    Your delivery OTP expired. Generate a fresh OTP below before handover.
+                  </div>
+                )}
+
+                {order.customerOtp.canRegenerate && (
+                  <button
+                    type="button"
+                    disabled={regeneratingOtp}
+                    onClick={() => void handleRegenerateOtp()}
+                    data-testid="regenerate-delivery-otp-btn"
+                    className="mt-4 inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-2xl border border-white/20 bg-white/10 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-white/20 disabled:opacity-50"
+                  >
+                    <RotateCw className={`h-3.5 w-3.5 ${regeneratingOtp ? "animate-spin" : ""}`} />
+                    {regeneratingOtp ? "Generating Fresh OTP..." : "Regenerate OTP"}
+                  </button>
+                )}
+              </div>
+            )}
+
             <div className="rounded-3xl border border-[#DCE6F2] bg-white p-6 shadow-xs">
               <div className="flex items-center gap-2 text-base font-bold text-[#0F172A]">
                 <Banknote className="h-5 w-5 text-[#2563EB]" />

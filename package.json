@@ -21,7 +21,8 @@
     "test:e2e": "playwright test",
     "checkout:expire": "tsx scripts/expire-reservations.ts",
     "staff:provision-pharmacist": "tsx scripts/provision-pharmacist.ts",
-    "staff:provision-admin": "tsx scripts/provision-admin.ts"
+    "staff:provision-admin": "tsx scripts/provision-admin.ts",
+    "staff:provision-delivery": "tsx scripts/provision-delivery-partner.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1188.0",

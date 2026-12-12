@@ -13,6 +13,7 @@ import {
 import { recordAuditLog } from "@/lib/audit";
 import { prisma } from "@/lib/db";
 import { calculateServerCheckoutPricing } from "@/lib/domain/checkout-pricing";
+import { decryptDeliveryOtpForCustomer } from "@/lib/domain/delivery-otp";
 import { DomainError } from "@/lib/domain/errors";
 import { getFefoMinExpiryCutoff } from "@/lib/domain/fefo";
 import {
@@ -27,6 +28,7 @@ import { assertOwnerOrRole, AuthorizationError, type AuthenticatedActor } from "
 import { checkoutServerService, type RequestAuditMeta } from "@/services/checkout.server";
 import type { CheckoutAddressSnapshot } from "@/types/checkout";
 import type {
+  CustomerDeliveryOtpView,
   OrderDetailView,
   OrderItemSnapshotView,
   OrderSummaryView,
@@ -135,7 +137,50 @@ type OrderDetailRow = Prisma.OrderGetPayload<{
   include: typeof ORDER_DETAIL_INCLUDE;
 }>;
 
-async function buildOrderDetailView(row: OrderDetailRow): Promise<OrderDetailView> {
+function buildCustomerOtpView(
+  row: OrderDetailRow,
+  includeCustomerOtp: boolean
+): CustomerDeliveryOtpView | null {
+  if (!includeCustomerOtp) {
+    return null;
+  }
+
+  const deliveryStatus = row.delivery?.status;
+  const eligibleStage =
+    deliveryStatus === DeliveryStatus.PICKED_UP ||
+    deliveryStatus === DeliveryStatus.IN_TRANSIT ||
+    deliveryStatus === DeliveryStatus.OUT_FOR_DELIVERY ||
+    deliveryStatus === DeliveryStatus.FAILED_ATTEMPT;
+
+  if (!eligibleStage || !row.delivery?.partnerId) {
+    return null;
+  }
+
+  const now = new Date();
+  const isLocked = Boolean(row.deliveryPinLockedUntil && row.deliveryPinLockedUntil > now);
+  const consumed = Boolean(row.deliveryPinConsumedAt);
+  const expired = Boolean(row.deliveryPinExpiresAt && row.deliveryPinExpiresAt <= now);
+
+  let otp: string | null = null;
+  if (!consumed && !isLocked && !expired && row.deliveryPinEncrypted) {
+    otp = decryptDeliveryOtpForCustomer(row.deliveryPinEncrypted);
+  }
+
+  return {
+    otp,
+    expiresAt: row.deliveryPinExpiresAt ? row.deliveryPinExpiresAt.toISOString() : null,
+    isLocked,
+    lockedUntil: row.deliveryPinLockedUntil ? row.deliveryPinLockedUntil.toISOString() : null,
+    consumed,
+    canView: Boolean(otp),
+    canRegenerate: !consumed && !isLocked,
+  };
+}
+
+async function buildOrderDetailView(
+  row: OrderDetailRow,
+  options?: { includeCustomerOtp?: boolean }
+): Promise<OrderDetailView> {
   const rxIds = parseJsonStringArray(row.prescriptionIds);
   if (row.prescriptionId && !rxIds.includes(row.prescriptionId)) {
     rxIds.unshift(row.prescriptionId);
@@ -190,6 +235,7 @@ async function buildOrderDetailView(row: OrderDetailRow): Promise<OrderDetailVie
           currency: row.payment.currency,
         }
       : null,
+    customerOtp: buildCustomerOtpView(row, Boolean(options?.includeCustomerOtp)),
     delivery: row.delivery
       ? {
           id: row.delivery.id,
@@ -1243,7 +1289,9 @@ export const orderServerService = {
       assertOwnerOrRole(actor, row.customerId, [UserRole.ADMIN]);
     }
 
-    return buildOrderDetailView(row);
+    return buildOrderDetailView(row, {
+      includeCustomerOtp: actor.role === UserRole.CUSTOMER && row.customerId === actor.userId,
+    });
   },
 
   /**

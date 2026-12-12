@@ -161,11 +161,24 @@ export function DeliveriesAdminView({
         <div className="space-y-2.5 text-xs">
           {board.partners.map((p) => (
             <div key={p.id} className="rounded-2xl border border-[#DCE6F2] bg-[#F8FAFC] p-3.5">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="font-bold text-[#0F172A]">{p.name}</span>
-                <Badge variant={p.isActive ? "emerald" : "danger"}>
-                  {p.isActive ? "Active" : "Suspended"}
-                </Badge>
+                <div className="flex items-center gap-1.5">
+                  <Badge
+                    variant={
+                      p.deliveryAvailability === "AVAILABLE"
+                        ? "emerald"
+                        : p.deliveryAvailability === "BUSY"
+                          ? "rx"
+                          : "neutral"
+                    }
+                  >
+                    {p.deliveryAvailability}
+                  </Badge>
+                  <Badge variant={p.isActive ? "emerald" : "danger"}>
+                    {p.isActive ? "Active" : "Suspended"}
+                  </Badge>
+                </div>
               </div>
               <p className="mt-1 text-[11px] text-slate-500">{p.email}</p>
               <p className="mt-1.5 font-medium text-[#14243D] tabular-nums">
