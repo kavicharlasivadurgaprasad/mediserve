@@ -1,6 +1,7 @@
 import {
   CheckoutStatus,
   DeliveryStatus,
+  InventoryMovementType,
   OrderStatus,
   PaymentMethod,
   PaymentStatus,
@@ -471,17 +472,21 @@ export async function deductPhysicalInventoryOnceOnDispatchTx(
   const sortedBatchIds = Array.from(qtyByBatchId.keys()).sort();
   if (sortedBatchIds.length === 0) return true;
 
-  await tx.$queryRaw(
+  const batchRows = await tx.$queryRaw<
+    Array<{ id: string; medicineId: string; quantityAvailable: number }>
+  >(
     Prisma.sql`
-      SELECT id FROM "InventoryBatch"
+      SELECT id, "medicineId", "quantityAvailable" FROM "InventoryBatch"
       WHERE id IN (${Prisma.join(sortedBatchIds)})
       ORDER BY id ASC
       FOR UPDATE
     `
   );
+  const batchBeforeMap = new Map(batchRows.map((b) => [b.id, b]));
 
   for (const batchId of sortedBatchIds) {
     const deductQty = qtyByBatchId.get(batchId) ?? 0;
+    const before = batchBeforeMap.get(batchId);
     const updated = await tx.$executeRaw(
       Prisma.sql`
         UPDATE "InventoryBatch"
@@ -498,6 +503,22 @@ export async function deductPhysicalInventoryOnceOnDispatchTx(
         "Physical batch quantity guard blocked dispatch deduction.",
         409
       );
+    }
+
+    if (before) {
+      await tx.inventoryMovement.create({
+        data: {
+          batchId,
+          medicineId: before.medicineId,
+          movementType: InventoryMovementType.STOCK_FULFILLED,
+          previousQuantity: before.quantityAvailable,
+          quantityChange: -deductQty,
+          resultingQuantity: before.quantityAvailable - deductQty,
+          reason: `Dispatched for fulfillment on order ${orderId}`,
+          referenceType: "Order",
+          referenceId: orderId,
+        },
+      });
     }
   }
 
@@ -532,6 +553,17 @@ export const orderServerService = {
         "UNSUPPORTED_PAYMENT_METHOD",
         "Online payments are not enabled yet. Only Cash on Delivery is supported.",
         400
+      );
+    }
+
+    const platformSettings = await prisma.platformSettings.findUnique({
+      where: { id: "default" },
+    });
+    if (platformSettings && !platformSettings.codEnabled) {
+      throw new DomainError(
+        "COD_DISABLED",
+        "Cash on Delivery checkout is temporarily paused by pharmacy administration.",
+        409
       );
     }
 
@@ -1235,6 +1267,17 @@ export const orderServerService = {
 
     const now = new Date();
     const cleanReason = reason.trim();
+
+    const platformSettings = await prisma.platformSettings.findUnique({
+      where: { id: "default" },
+    });
+    if (platformSettings && !platformSettings.allowCustomerPreDispatchCancel) {
+      throw new DomainError(
+        "CANCELLATION_DISABLED",
+        "Self-service pre-dispatch order cancellation is disabled by platform policy. Contact pharmacy support.",
+        409
+      );
+    }
 
     const preCheck = await prisma.order.findUnique({
       where: { id: orderId },

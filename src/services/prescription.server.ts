@@ -608,10 +608,9 @@ export const prescriptionServerService = {
     }
 
     const isOwner = rx.customerId === params.actor.userId;
-    const isPharmacistOrAdmin =
-      params.actor.role === UserRole.PHARMACIST || params.actor.role === UserRole.ADMIN;
+    const isPharmacist = params.actor.role === UserRole.PHARMACIST;
 
-    if (!isOwner && !isPharmacistOrAdmin) {
+    if (!isOwner && !isPharmacist) {
       await recordAuditLog({
         actorId: params.actor.userId,
         actorRole: params.actor.role,

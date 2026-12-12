@@ -601,6 +601,15 @@ export const checkoutServerService = {
 
     try {
       const txResult = await prisma.$transaction(async (tx) => {
+        // Load platform settings so updated fees/thresholds/reservation policy govern new checkouts cleanly.
+        const platformSettings = await tx.platformSettings.findUnique({
+          where: { id: "default" },
+        });
+        const effectiveReservationMinutes =
+          platformSettings?.reservationMinutes ?? env.CHECKOUT_RESERVATION_MINUTES;
+        const effectiveMinShelfLifeDays =
+          platformSettings?.fefoMinShelfLifeDays ?? env.FEFO_MIN_SHELF_LIFE_DAYS;
+
         // Lock customer row to serialize concurrent idempotency / Rx consumption from the same account.
         await tx.$queryRaw(Prisma.sql`SELECT id FROM "User" WHERE id = ${actor.userId} FOR UPDATE`);
 
@@ -904,14 +913,14 @@ export const checkoutServerService = {
             cartItem.medicineId,
             cartItem.quantity,
             batchesByMed.get(cartItem.medicineId) ?? [],
-            { now, minShelfLifeDays: env.FEFO_MIN_SHELF_LIFE_DAYS }
+            { now, minShelfLifeDays: effectiveMinShelfLifeDays }
           );
 
           if (!allocation.ok) {
             throw new DomainError(
               allocation.code,
               allocation.totalAvailable === 0
-                ? `${cartItem.medicine.name} has no eligible non-expired stock remaining (minimum ${env.FEFO_MIN_SHELF_LIFE_DAYS} days shelf life required).`
+                ? `${cartItem.medicine.name} has no eligible non-expired stock remaining (minimum ${effectiveMinShelfLifeDays} days shelf life required).`
                 : `Only ${allocation.totalAvailable} eligible unit(s) available for ${cartItem.medicine.name} (requested ${allocation.requestedQuantity}).`,
               409,
               {
@@ -935,7 +944,7 @@ export const checkoutServerService = {
         // Reserve allocated batch quantities atomically inside the lock.
         for (const itemAlloc of itemAllocations) {
           for (const bAlloc of itemAlloc.batchAllocations) {
-            const minCutoff = getFefoMinExpiryCutoff(now, env.FEFO_MIN_SHELF_LIFE_DAYS);
+            const minCutoff = getFefoMinExpiryCutoff(now, effectiveMinShelfLifeDays);
             const updatedRows = await tx.$executeRaw(
               Prisma.sql`
                 UPDATE "InventoryBatch"
@@ -959,16 +968,22 @@ export const checkoutServerService = {
           }
         }
 
-        // Compute authoritative integer-paise totals exclusively from database prices.
+        // Compute authoritative integer-paise totals exclusively from database prices + active platform settings.
         const pricing = calculateServerCheckoutPricing(
           cart.items.map((item) => ({
             medicineId: item.medicineId,
             quantity: item.quantity,
             unitPricePaise: item.medicine.pricePaise,
-          }))
+          })),
+          platformSettings
+            ? {
+                deliveryFeePaise: platformSettings.deliveryFeePaise,
+                freeDeliveryThresholdPaise: platformSettings.freeDeliveryThresholdPaise,
+              }
+            : undefined
         );
 
-        const expiresAt = new Date(now.getTime() + env.CHECKOUT_RESERVATION_MINUTES * 60_000);
+        const expiresAt = new Date(now.getTime() + effectiveReservationMinutes * 60_000);
 
         const addressSnapshot: CheckoutAddressSnapshot = {
           addressId: address.id,

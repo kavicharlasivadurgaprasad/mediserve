@@ -28,7 +28,8 @@ export interface ServerCheckoutPricing {
  * Promotional discounts are not applied (`discountPaise = 0`).
  */
 export function calculateServerCheckoutPricing(
-  items: ReadonlyArray<CheckoutPricingInputItem>
+  items: ReadonlyArray<CheckoutPricingInputItem>,
+  overrides?: { deliveryFeePaise?: number; freeDeliveryThresholdPaise?: number }
 ): ServerCheckoutPricing {
   if (items.length === 0) {
     throw new DomainError("CART_EMPTY", "Cannot calculate pricing for an empty cart.", 400);
@@ -54,9 +55,11 @@ export function calculateServerCheckoutPricing(
     };
   });
 
+  const thresholdPaise = overrides?.freeDeliveryThresholdPaise ?? FREE_DELIVERY_THRESHOLD_PAISE;
+  const standardFeePaise = overrides?.deliveryFeePaise ?? STANDARD_DELIVERY_FEE_PAISE;
+
   const subtotalPaise = lineItems.reduce((sum, item) => sum + item.lineTotalPaise, 0);
-  const deliveryFeePaise =
-    subtotalPaise >= FREE_DELIVERY_THRESHOLD_PAISE ? 0 : STANDARD_DELIVERY_FEE_PAISE;
+  const deliveryFeePaise = subtotalPaise >= thresholdPaise ? 0 : standardFeePaise;
   const discountPaise = 0;
   const taxPaise = 0;
   const totalPaise = subtotalPaise + deliveryFeePaise + taxPaise - discountPaise;
@@ -68,7 +71,7 @@ export function calculateServerCheckoutPricing(
     discountPaise,
     taxPaise,
     totalPaise,
-    freeDeliveryThresholdPaise: FREE_DELIVERY_THRESHOLD_PAISE,
+    freeDeliveryThresholdPaise: thresholdPaise,
     lineItems,
   };
 }

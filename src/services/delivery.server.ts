@@ -1,9 +1,11 @@
 import crypto from "node:crypto";
 import {
   DeliveryStatus,
+  InventoryMovementType,
   OrderStatus,
   PaymentMethod,
   PaymentStatus,
+  PrescriptionStatus,
   Prisma,
   UserRole,
 } from "@prisma/client";
@@ -58,11 +60,55 @@ export const deliveryServerService = {
         );
       }
 
-      const deliveryRows = await tx.$queryRaw<
-        Array<{ id: string; status: DeliveryStatus; orderId: string }>
+      const orderRows = await tx.$queryRaw<
+        Array<{
+          id: string;
+          status: OrderStatus;
+          requiresPrescription: boolean;
+          prescriptionId: string | null;
+        }>
       >(
         Prisma.sql`
-          SELECT id, status, "orderId"
+          SELECT id, status, "requiresPrescription", "prescriptionId"
+          FROM "Order"
+          WHERE id = ${orderId}
+          FOR UPDATE
+        `
+      );
+      const lockedOrder = orderRows[0];
+      if (!lockedOrder) {
+        throw new DomainError("ORDER_NOT_FOUND", "Order not found.", 404);
+      }
+      if (
+        lockedOrder.status !== OrderStatus.READY_FOR_DISPATCH &&
+        lockedOrder.status !== OrderStatus.ASSIGNED_FOR_DELIVERY
+      ) {
+        throw new DomainError(
+          "ORDER_NOT_DISPATCH_READY",
+          `Order must be READY_FOR_DISPATCH before partner assignment (current status: ${lockedOrder.status}).`,
+          409
+        );
+      }
+
+      if (lockedOrder.requiresPrescription && lockedOrder.prescriptionId) {
+        const rx = await tx.prescription.findUnique({
+          where: { id: lockedOrder.prescriptionId },
+          select: { status: true, expiresAt: true },
+        });
+        if (!rx || rx.status !== PrescriptionStatus.APPROVED || rx.expiresAt <= now) {
+          throw new DomainError(
+            "RX_INVALIDATED_AT_ASSIGNMENT",
+            "Cannot assign delivery partner: linked prescription approval is expired or revoked.",
+            409
+          );
+        }
+      }
+
+      const deliveryRows = await tx.$queryRaw<
+        Array<{ id: string; status: DeliveryStatus; orderId: string; partnerId: string | null }>
+      >(
+        Prisma.sql`
+          SELECT id, status, "orderId", "partnerId"
           FROM "Delivery"
           WHERE "orderId" = ${orderId}
           FOR UPDATE
@@ -594,6 +640,8 @@ export const deliveryServerService = {
           const batches = await tx.$queryRaw<
             Array<{
               id: string;
+              medicineId: string;
+              quantityAvailable: number;
               expiryDate: Date;
               isActive: boolean;
               isQuarantined: boolean;
@@ -601,7 +649,7 @@ export const deliveryServerService = {
             }>
           >(
             Prisma.sql`
-              SELECT id, "expiryDate", "isActive", "isQuarantined", "isRecalled"
+              SELECT id, "medicineId", "quantityAvailable", "expiryDate", "isActive", "isQuarantined", "isRecalled"
               FROM "InventoryBatch"
               WHERE id IN (${Prisma.join(batchIds)})
               ORDER BY id ASC
@@ -627,6 +675,22 @@ export const deliveryServerService = {
                 WHERE id = ${b.id}
               `
             );
+            await tx.inventoryMovement.create({
+              data: {
+                batchId: b.id,
+                medicineId: b.medicineId,
+                movementType: InventoryMovementType.AUTHORIZED_RETURN_RESTOCK,
+                previousQuantity: b.quantityAvailable,
+                quantityChange: item.quantity,
+                resultingQuantity: b.quantityAvailable + item.quantity,
+                reason: input.notes,
+                referenceType: "Order",
+                referenceId: order.id,
+                actorId: actor.userId,
+                actorRole: actor.role,
+              },
+            });
+            b.quantityAvailable += item.quantity;
             restockedUnits += item.quantity;
           }
         }

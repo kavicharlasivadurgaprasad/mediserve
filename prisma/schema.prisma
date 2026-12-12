@@ -108,6 +108,26 @@ enum DeliveryStatus {
   RETURNED
 }
 
+enum InventoryMovementType {
+  STOCK_RECEIVED
+  STOCK_RESERVED
+  RESERVATION_RELEASED
+  STOCK_COMMITTED
+  STOCK_FULFILLED
+  STOCK_QUARANTINED
+  QUARANTINE_CLEARED
+  STOCK_RECALLED
+  DAMAGED_WRITE_OFF
+  AUTHORIZED_RETURN_RESTOCK
+  MANUAL_ADJUSTMENT
+}
+
+enum CodSettlementStatus {
+  SETTLED
+  DISCREPANCY_OPEN
+  DISCREPANCY_RESOLVED
+}
+
 model User {
   id           String   @id @default(cuid())
   name         String
@@ -136,6 +156,8 @@ model User {
   collectedPayments       Payment[]                @relation("CollectedPayments")
   auditLogs               AuditLog[]               @relation("ActorAuditLogs")
   staffNotificationReads  StaffNotificationRead[]  @relation("UserStaffNotificationReads")
+  inventoryMovements      InventoryMovement[]      @relation("InventoryMovementActor")
+  codSettlements          CodSettlement[]          @relation("CodSettlementActor")
 
   @@index([role])
 }
@@ -212,6 +234,7 @@ model Medicine {
   stockReservationItems StockReservationItem[]
   prescriptionApprovals PrescriptionMedicineApproval[]
   prescriptionAllocations PrescriptionAllocation[]
+  inventoryMovements    InventoryMovement[]
 
   @@index([name])
   @@index([genericName])
@@ -251,6 +274,7 @@ model InventoryBatch {
   reservations          InventoryReservation[]
   stockReservationItems StockReservationItem[]
   orderItems            OrderItem[]
+  movements             InventoryMovement[]
 
   @@unique([medicineId, batchNumber])
   @@index([medicineId, expiryDate])
@@ -545,6 +569,7 @@ model Order {
   payment            Payment?
   delivery           Delivery?
   deliveryAssignment DeliveryAssignment?
+  codSettlement      CodSettlement?
 
   @@unique([customerId, idempotencyKey])
   @@index([customerId, createdAt])
@@ -606,6 +631,7 @@ model Payment {
 
   order       Order @relation(fields: [orderId], references: [id], onDelete: Restrict)
   collectedBy User? @relation("CollectedPayments", fields: [collectedById], references: [id], onDelete: SetNull)
+  codSettlement CodSettlement?
 
   @@index([method, status])
 }
@@ -731,4 +757,67 @@ model StaffNotificationRead {
 
   @@unique([notificationId, userId])
   @@index([userId, readAt])
+}
+
+model InventoryMovement {
+  id                String                @id @default(cuid())
+  batchId           String
+  medicineId        String
+  movementType      InventoryMovementType
+  previousQuantity  Int
+  quantityChange    Int
+  resultingQuantity Int
+  reason            String
+  referenceType     String?
+  referenceId       String?
+  actorId           String?
+  actorRole         UserRole?
+  createdAt         DateTime              @default(now())
+
+  batch    InventoryBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  medicine Medicine       @relation(fields: [medicineId], references: [id], onDelete: Cascade)
+  actor    User?          @relation("InventoryMovementActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([batchId, createdAt])
+  @@index([medicineId, createdAt])
+  @@index([movementType, createdAt])
+}
+
+model CodSettlement {
+  id                   String              @id @default(cuid())
+  orderId              String              @unique
+  paymentId            String              @unique
+  status               CodSettlementStatus @default(SETTLED)
+  expectedAmountPaise  Int
+  collectedAmountPaise Int
+  settledAmountPaise   Int
+  settlementReference  String              @unique
+  notes                String?
+  settledById          String
+  settledAt            DateTime            @default(now())
+  createdAt            DateTime            @default(now())
+  updatedAt            DateTime            @updatedAt
+
+  order     Order   @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  payment   Payment @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  settledBy User    @relation("CodSettlementActor", fields: [settledById], references: [id], onDelete: Restrict)
+
+  @@index([status, settledAt])
+  @@index([settledById, settledAt])
+}
+
+model PlatformSettings {
+  id                              String   @id @default("default")
+  deliveryFeePaise                Int      @default(4900)
+  freeDeliveryThresholdPaise      Int      @default(49900)
+  reservationMinutes              Int      @default(15)
+  fefoMinShelfLifeDays            Int      @default(7)
+  lowStockThreshold               Int      @default(15)
+  nearExpiryDaysPrimary           Int      @default(30)
+  nearExpiryDaysSecondary         Int      @default(60)
+  nearExpiryDaysTertiary          Int      @default(90)
+  allowCustomerPreDispatchCancel  Boolean  @default(true)
+  codEnabled                      Boolean  @default(true)
+  updatedById                     String?
+  updatedAt                       DateTime @updatedAt
 }

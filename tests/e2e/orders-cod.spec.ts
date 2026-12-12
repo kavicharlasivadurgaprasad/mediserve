@@ -118,7 +118,7 @@ test("Full Cash on Delivery journey: checkout placement, confirmation, cart part
     .getByLabel(/^Password$/i)
     .fill(process.env.SEED_DEMO_PASSWORD ?? "MediServe@2026");
   await staffPage.getByRole("button", { name: /^Sign in$/i }).click();
-  await expect(staffPage).toHaveURL(/\/shop$/, { timeout: 20000 });
+  await expect(staffPage).toHaveURL(/\/admin$/, { timeout: 20000 });
 
   const transitionStatuses = ["PROCESSING", "PACKED", "READY_FOR_DISPATCH", "OUT_FOR_DELIVERY"];
   for (const nextStatus of transitionStatuses) {

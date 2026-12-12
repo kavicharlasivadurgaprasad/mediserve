@@ -82,8 +82,14 @@ export function assertOwnerOrRole(
 }
 
 export function getDefaultHomeForRole(role: UserRole): string {
+  if (role === UserRole.ADMIN) {
+    return "/admin";
+  }
   if (role === UserRole.PHARMACIST) {
     return "/pharmacist";
+  }
+  if (role === UserRole.DELIVERY_PARTNER) {
+    return "/delivery";
   }
   return "/shop";
 }

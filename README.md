@@ -84,7 +84,17 @@ PHARMACIST_PROVISION_PASSWORD="<StrongLocalPassword1!>" npm run staff:provision-
   --name "Dr. Ananya Rao"
 ```
 
-After login at `/login`, `PHARMACIST` accounts redirect automatically to `/pharmacist` via server-verified session role checks, while `CUSTOMER` accounts redirect to `/shop`.
+After login at `/login`, `PHARMACIST` accounts redirect automatically to `/pharmacist`, `ADMIN` accounts redirect to `/admin`, `DELIVERY_PARTNER` accounts redirect to `/delivery`, and `CUSTOMER` accounts redirect to `/shop` via server-verified session role checks.
+
+### 6. Controlled Administrator Provisioning (Development Only)
+
+Public registration (`/register`) and `/admin/staff` never create `ADMIN` accounts. To provision or rotate an administrator safely from CLI:
+
+```bash
+ADMIN_PROVISION_PASSWORD="<StrongAdminPass1!>" npm run staff:provision-admin -- \
+  --email admin.ops@mediserve.local \
+  --name "Platform Administrator"
+```
 
 ---
 
@@ -115,6 +125,15 @@ In a real healthcare production deployment (not this academic synthetic prototyp
 - **Order Fulfillment & Preparation (`/pharmacist/orders`, `/pharmacist/orders/[id]`):** Filter/sort queue with minimized recipient labels, FEFO batch allocation inspection, live prescription & batch revalidation, persistent medicine preparation checklist, and pharmacist lifecycle actions (`PROCESSING`, `PACKED`, `READY_FOR_DISPATCH`, `FULFILLMENT_BLOCKED`, `CANCELLED_RX_REJECTED`). Pharmacists cannot mark orders delivered or collect COD cash.
 - **Inventory Ledger & Batch Details (`/pharmacist/inventory`, `/pharmacist/inventory/[slug]`):** Uses the exact checkout FEFO availability computation (`isActive && !isQuarantined && !isRecalled && expiryDate > now`), showing active temporary holds, committed orders, and batch audit trails. Product pricing and stock mutation controls remain restricted to `ADMIN`.
 - **Alerts & Deduplicated Notifications (`/pharmacist/alerts`, `/pharmacist/notifications`):** Development thresholds (`<= 15` low stock; `30 / 60 / 90` day expiry windows) and event-key deduplicated `StaffNotification` + per-pharmacist `StaffNotificationRead` tracking.
+
+### Administrator Platform Control Center (`/admin/**`)
+
+- **Overview & Real Analytics (`/admin`, `/admin/analytics`):** PostgreSQL-backed KPIs separating Gross Order Value, COD Outstanding (unpaid), COD Cash Collected, and Reconciled Settlements, plus date-range filters and formula-injection-safe CSV exports (`/api/admin/analytics?format=csv`).
+- **Customer & Staff Governance (`/admin/customers`, `/admin/staff`):** Account search/suspension (immediately invalidating active JWT sessions via DB `isActive` check), last-admin protection, and staff provisioning strictly scoped to `PHARMACIST` and `DELIVERY_PARTNER`.
+- **Catalogue & Isolated Product Assets (`/admin/medicines`, `/admin/categories`):** Create/edit SKUs and categories with integer-paise pricing (historical order snapshots preserved), audited `requiresPrescription` changes, and WebP/PNG/JPEG product image uploads stored in the separate `PRODUCT_ASSETS_BUCKET` MinIO bucket (`mediserve-product-assets-dev`) cleanly isolated from private prescription files.
+- **Transactional Inventory & Movement Ledger (`/admin/inventory`):** Receive FEFO batches, execute audited stock receipts/adjustments/damaged write-offs blocked against negative stock or reductions below protected reservations, and manage batch quarantine/recall flags tracked in `InventoryMovement`.
+- **Dispatch Assignment & COD Settlement (`/admin/deliveries`, `/admin/payments`):** Transaction-locked partner assignment on `READY_FOR_DISPATCH` orders and idempotent single-settlement `CodSettlement` ledger preventing duplicate settlements or settling uncollected COD orders.
+- **Rx Oversight, Read-Only Audit Logs & Settings (`/admin/prescriptions`, `/admin/audit-logs`, `/admin/settings`):** Aggregated prescription turnaround oversight (no access to private Rx document streams), redacted read-only `AuditLog` browsing, and platform thresholds without weakening prescription security invariants.
 
 ---
 
