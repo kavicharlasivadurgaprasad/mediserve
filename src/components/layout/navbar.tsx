@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { signOut } from "next-auth/react";
@@ -42,6 +43,11 @@ const NAV_LINKS = [
   { label: "Prescriptions", href: "/prescriptions" },
   { label: "Orders", href: "/orders" },
 ];
+
+const DynamicCartDrawer = dynamic(
+  () => import("@/components/cart/cart-drawer").then((mod) => mod.CartDrawer),
+  { ssr: false }
+);
 
 export function Navbar({
   customerName,
@@ -698,6 +704,7 @@ export function Navbar({
           </div>
         </SheetContent>
       </Sheet>
+      <DynamicCartDrawer />
     </header>
   );
 }

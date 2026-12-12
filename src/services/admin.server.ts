@@ -13,6 +13,7 @@ import {
   UserRole,
 } from "@prisma/client";
 import { recordAuditLog } from "@/lib/audit";
+import { clearSyncTask, invalidateCacheTags, shouldRunSyncTask } from "@/lib/cache";
 import { prisma } from "@/lib/db";
 import {
   assertValidBatchAdjustment,
@@ -91,6 +92,9 @@ async function getThresholds() {
 }
 
 async function syncAdminNotificationsTx(now: Date): Promise<void> {
+  if (!shouldRunSyncTask("sync:admin-alerts", 20_000)) {
+    return;
+  }
   const thresholds = await getThresholds();
   const inTertiary = new Date(now.getTime() + thresholds.nearTertiary * 86_400_000);
   const candidates: Array<{
@@ -1093,6 +1097,10 @@ export const adminServerService = {
       userAgent: meta?.userAgent ?? null,
     });
 
+    invalidateCacheTags(["catalogue:categories"]);
+    clearSyncTask("sync:admin-alerts");
+    clearSyncTask("sync:pharmacist-alerts");
+
     return {
       id: created.id,
       slug: created.slug,
@@ -1247,6 +1255,10 @@ export const adminServerService = {
       userAgent: meta?.userAgent ?? null,
     });
 
+    invalidateCacheTags(["catalogue:categories"]);
+    clearSyncTask("sync:admin-alerts");
+    clearSyncTask("sync:pharmacist-alerts");
+
     return updated;
   },
 
@@ -1314,6 +1326,7 @@ export const adminServerService = {
       userAgent: meta?.userAgent ?? null,
     });
 
+    invalidateCacheTags(["catalogue:categories"]);
     return { ...created, medicineCount: 0 };
   },
 
@@ -1359,6 +1372,8 @@ export const adminServerService = {
       ipAddress: meta?.ipAddress ?? null,
       userAgent: meta?.userAgent ?? null,
     });
+
+    invalidateCacheTags(["catalogue:categories"]);
 
     return {
       id: updated.id,
@@ -1543,6 +1558,9 @@ export const adminServerService = {
       userAgent: meta?.userAgent ?? null,
     });
 
+    clearSyncTask("sync:admin-alerts");
+    clearSyncTask("sync:pharmacist-alerts");
+
     return batch;
   },
 
@@ -1641,6 +1659,9 @@ export const adminServerService = {
       userAgent: meta?.userAgent ?? null,
     });
 
+    clearSyncTask("sync:admin-alerts");
+    clearSyncTask("sync:pharmacist-alerts");
+
     return outcome;
   },
 
@@ -1727,6 +1748,9 @@ export const adminServerService = {
       ipAddress: meta?.ipAddress ?? null,
       userAgent: meta?.userAgent ?? null,
     });
+
+    clearSyncTask("sync:admin-alerts");
+    clearSyncTask("sync:pharmacist-alerts");
 
     return updated;
   },

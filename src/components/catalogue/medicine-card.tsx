@@ -19,7 +19,7 @@ interface MedicineCardProps {
   index?: number;
 }
 
-export function MedicineCard({ medicine, index = 0 }: MedicineCardProps) {
+function MedicineCardInner({ medicine, index = 0 }: MedicineCardProps) {
   const prefersReduced = useReducedMotion();
   const [justAdded, setJustAdded] = React.useState(false);
   const items = useCartStore((s) => s.items);
@@ -276,6 +276,8 @@ export function MedicineCard({ medicine, index = 0 }: MedicineCardProps) {
     </motion.article>
   );
 }
+
+export const MedicineCard = React.memo(MedicineCardInner);
 
 export function MedicineCardSkeleton() {
   return (

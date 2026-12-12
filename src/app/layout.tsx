@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
 import { Toaster } from "sonner";
-import { CartDrawer } from "@/components/cart/cart-drawer";
 import { MotionProvider } from "@/components/motion/primitives";
 import "./globals.css";
 
@@ -90,7 +89,6 @@ export default function RootLayout({
       <body className="min-h-screen bg-[#EEF4F8] text-[#0F172A] selection:bg-[#7DD3FC]/35 selection:text-[#080D19]">
         <MotionProvider>
           {children}
-          <CartDrawer />
           <Toaster
             position="bottom-right"
             richColors

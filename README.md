@@ -176,3 +176,5 @@ PORT=3110 npm run test:e2e
 - Architecture, Prisma Schema & Milestones: [PROJECT_PLAN.md](./PROJECT_PLAN.md)
 - Visual Tokens & Component Guidelines: [DESIGN_SYSTEM.md](./DESIGN_SYSTEM.md)
 - Security & Engineering Guardrails: [AGENTS.md](./AGENTS.md)
+- Security Audit & Threat Model: [docs/SECURITY_AUDIT.md](./docs/SECURITY_AUDIT.md), [docs/THREAT_MODEL.md](./docs/THREAT_MODEL.md)
+- Performance Baseline, Caching & Load Testing (`scripts/perf-measure.mjs`, `scripts/perf-load-test.mjs`): [docs/PERFORMANCE_REPORT.md](./docs/PERFORMANCE_REPORT.md), [docs/CACHING_STRATEGY.md](./docs/CACHING_STRATEGY.md), [docs/LOAD_TEST_REPORT.md](./docs/LOAD_TEST_REPORT.md)

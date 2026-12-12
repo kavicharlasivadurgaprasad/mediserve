@@ -50,7 +50,7 @@ interface MoleculeClusterSpec {
  */
 function createTitaniumHalfGeometry(radialSegments: number): THREE.LatheGeometry {
   const points: THREE.Vector2[] = [];
-  const domeSteps = 32;
+  const domeSteps = 22;
   const r = 0.72;
   const wall = 0.056;
 
@@ -88,7 +88,7 @@ function createTitaniumHalfGeometry(radialSegments: number): THREE.LatheGeometry
  */
 function createCrystalHalfGeometry(radialSegments: number): THREE.LatheGeometry {
   const points: THREE.Vector2[] = [];
-  const domeSteps = 32;
+  const domeSteps = 22;
   const r = 0.726;
   const wall = 0.044;
 
@@ -406,8 +406,8 @@ export function SapphireCapsuleRig({
   const floorGridRef = React.useRef<THREE.Mesh>(null);
   const heroGlowRef = React.useRef<THREE.Mesh>(null);
   const gatewayGroupRef = React.useRef<THREE.Group>(null);
-  const gatewayOuterMatRef = React.useRef<THREE.MeshPhysicalMaterial>(null);
-  const gatewayInnerMatRef = React.useRef<THREE.MeshPhysicalMaterial>(null);
+  const gatewayOuterMatRef = React.useRef<THREE.MeshStandardMaterial>(null);
+  const gatewayInnerMatRef = React.useRef<THREE.MeshStandardMaterial>(null);
   const gatewayAuraRef = React.useRef<THREE.Mesh>(null);
 
   const particlesGroupRef = React.useRef<THREE.Group>(null);
@@ -429,10 +429,10 @@ export function SapphireCapsuleRig({
   const bgColorRef = React.useRef<THREE.Color>(new THREE.Color("#060B16"));
   const dampedProgressRef = React.useRef<number>(0);
 
-  const radialSegments = isMobile ? 36 : 56;
-  const pearlCount = isMobile ? 24 : 46;
-  const sapphireCount = isMobile ? 28 : 54;
-  const glowCount = isMobile ? 96 : 196;
+  const radialSegments = isMobile ? 28 : 40;
+  const pearlCount = isMobile ? 20 : 38;
+  const sapphireCount = isMobile ? 24 : 44;
+  const glowCount = isMobile ? 84 : 164;
 
   const envRT = React.useMemo(() => createSapphireStudioEnvironment(gl), [gl]);
 
@@ -1107,12 +1107,10 @@ export function SapphireCapsuleRig({
 
         {/* Layer A: Pearl-White Sustained-Release Pharmaceutical Microgranules */}
         <instancedMesh ref={pearlGranulesRef} args={[undefined, undefined, pearlCount]}>
-          <icosahedronGeometry args={[1, 1]} />
-          <meshPhysicalMaterial
+          <icosahedronGeometry args={[1, 0]} />
+          <meshStandardMaterial
             roughness={0.22}
-            metalness={0.06}
-            clearcoat={0.88}
-            clearcoatRoughness={0.12}
+            metalness={0.08}
             emissive="#BAE6FD"
             emissiveIntensity={0.14}
             envMapIntensity={1.45}
@@ -1121,12 +1119,10 @@ export function SapphireCapsuleRig({
 
         {/* Layer B: Sapphire-Blue Crystal Microgranules */}
         <instancedMesh ref={sapphireGranulesRef} args={[undefined, undefined, sapphireCount]}>
-          <octahedronGeometry args={[1, 1]} />
-          <meshPhysicalMaterial
-            roughness={0.12}
-            metalness={0.25}
-            clearcoat={1}
-            clearcoatRoughness={0.05}
+          <octahedronGeometry args={[1, 0]} />
+          <meshStandardMaterial
+            roughness={0.14}
+            metalness={0.28}
             emissive="#38BDF8"
             emissiveIntensity={0.38}
             envMapIntensity={1.65}
@@ -1135,11 +1131,10 @@ export function SapphireCapsuleRig({
 
         {/* Layer C: Compact 3D Molecular Structures (Atoms + Covalent Bonds) */}
         <instancedMesh ref={moleculeAtomsRef} args={[undefined, undefined, totalMoleculeNodes]}>
-          <sphereGeometry args={[1, 12, 12]} />
-          <meshPhysicalMaterial
-            roughness={0.15}
-            metalness={0.3}
-            clearcoat={0.9}
+          <sphereGeometry args={[1, 8, 8]} />
+          <meshStandardMaterial
+            roughness={0.16}
+            metalness={0.32}
             emissive="#7DD3FC"
             emissiveIntensity={0.35}
             envMapIntensity={1.55}
@@ -1183,11 +1178,10 @@ export function SapphireCapsuleRig({
         </mesh>
         <mesh position={[0, -0.06, 0]}>
           <cylinderGeometry args={[1.65, 1.85, 0.1, radialSegments]} />
-          <meshPhysicalMaterial
+          <meshStandardMaterial
             color="#0B1528"
             metalness={0.78}
             roughness={0.28}
-            clearcoat={0.5}
             envMapIntensity={1.25}
           />
         </mesh>
@@ -1224,16 +1218,14 @@ export function SapphireCapsuleRig({
         </mesh>
 
         <mesh>
-          <torusGeometry args={[1.44, 0.032, 20, radialSegments * 2]} />
-          <meshPhysicalMaterial
+          <torusGeometry args={[1.44, 0.032, 16, radialSegments * 2]} />
+          <meshStandardMaterial
             ref={gatewayOuterMatRef}
             color="#1E40AF"
             emissive="#2563EB"
             emissiveIntensity={0.42}
             metalness={0.78}
             roughness={0.16}
-            clearcoat={1}
-            clearcoatRoughness={0.08}
             transparent
             opacity={0}
             envMapIntensity={1.65}
@@ -1241,8 +1233,8 @@ export function SapphireCapsuleRig({
         </mesh>
 
         <mesh position={[0, 0, -0.05]}>
-          <torusGeometry args={[1.04, 0.015, 16, radialSegments * 2]} />
-          <meshPhysicalMaterial
+          <torusGeometry args={[1.04, 0.015, 12, radialSegments * 2]} />
+          <meshStandardMaterial
             ref={gatewayInnerMatRef}
             color="#CBD5E1"
             emissive="#7DD3FC"

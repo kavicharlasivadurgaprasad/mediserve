@@ -124,13 +124,18 @@ export default function Hero3DCanvas({
     >
       <CanvasErrorBoundary fallback={<WebGLFallbackScene reason="WebGL Safe View" />}>
         <Canvas
-          dpr={isMobile ? [1, 1.25] : [1, 1.5]}
+          dpr={isMobile ? [1, 1.15] : [1, 1.25]}
           frameloop={shouldRenderLoop ? "always" : "demand"}
           camera={{ position: [-0.95, 0.34, 6.65], fov: 38, near: 0.1, far: 45 }}
-          gl={{ antialias: true, powerPreference: "high-performance", alpha: false }}
+          gl={{
+            antialias: true,
+            powerPreference: "high-performance",
+            alpha: false,
+            stencil: false,
+          }}
           onCreated={(state) => {
-            // Crisp internal capsule crystal clarity while keeping Ryzen 3 3250U frame rate smooth
-            state.gl.transmissionResolutionScale = isMobile ? 0.45 : 0.72;
+            // Balanced crystal clarity tuned for low-power integrated GPUs and Ryzen 3 3250U
+            state.gl.transmissionResolutionScale = isMobile ? 0.32 : 0.45;
             state.gl.toneMappingExposure = 1.08;
           }}
         >

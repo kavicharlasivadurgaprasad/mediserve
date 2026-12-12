@@ -1,4 +1,5 @@
 import { Prisma } from "@prisma/client";
+import { getOrSetCached } from "@/lib/cache";
 import { prisma } from "@/lib/db";
 import { computeAvailableInventory } from "@/lib/domain/inventory";
 import {
@@ -205,34 +206,41 @@ function buildWhereClause(
 
 export const catalogueServerService = {
   async listCategories(): Promise<Category[]> {
-    const rows = await prisma.category.findMany({
-      where: { isActive: true },
-      orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
-      select: {
-        id: true,
-        slug: true,
-        name: true,
-        description: true,
-        iconName: true,
-        _count: {
+    return getOrSetCached(
+      "catalogue:categories:active",
+      30_000,
+      ["catalogue:categories"],
+      async () => {
+        const rows = await prisma.category.findMany({
+          where: { isActive: true },
+          orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
           select: {
-            medicines: {
-              where: { isActive: true },
+            id: true,
+            slug: true,
+            name: true,
+            description: true,
+            iconName: true,
+            _count: {
+              select: {
+                medicines: {
+                  where: { isActive: true },
+                },
+              },
             },
           },
-        },
-      },
-    });
+        });
 
-    return rows.map((row) => ({
-      id: row.id,
-      slug: row.slug,
-      name: row.name,
-      tagline: row.description ?? "",
-      medicineCount: row._count.medicines,
-      imageUrl: `/images/categories/${row.slug}.webp`,
-      iconKey: resolveCategoryIconKey(row.iconName),
-    }));
+        return rows.map((row) => ({
+          id: row.id,
+          slug: row.slug,
+          name: row.name,
+          tagline: row.description ?? "",
+          medicineCount: row._count.medicines,
+          imageUrl: `/images/categories/${row.slug}.webp`,
+          iconKey: resolveCategoryIconKey(row.iconName),
+        }));
+      }
+    );
   },
 
   async queryMedicines(rawInput: MedicineQueryInput = {}): Promise<PaginatedMedicinesResponse> {

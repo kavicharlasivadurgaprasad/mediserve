@@ -42,10 +42,7 @@ describe("Portal workspace enforcement, create-only CLI provisioning, and forced
   const suffix = crypto.randomBytes(4).toString("hex");
 
   let adminId = "";
-  let pharmacistId = "";
   let customerId = "";
-  let partnerId = "";
-  let inactiveCustomerId = "";
 
   const adminEmail = `portal.adm.${suffix}@mediserve.test`;
   const pharmEmail = `portal.pharm.${suffix}@mediserve.test`;
@@ -62,7 +59,7 @@ describe("Portal workspace enforcement, create-only CLI provisioning, and forced
     resetRateLimitStore();
     const hash = await bcrypt.hash(commonPass, 10);
 
-    const [admin, pharm, cust, partner, inactive] = await Promise.all([
+    const [admin, , cust] = await Promise.all([
       prisma.user.create({
         data: {
           name: "Portal Admin",
@@ -111,10 +108,7 @@ describe("Portal workspace enforcement, create-only CLI provisioning, and forced
     ]);
 
     adminId = admin.id;
-    pharmacistId = pharm.id;
     customerId = cust.id;
-    partnerId = partner.id;
-    inactiveCustomerId = inactive.id;
   });
 
   beforeEach(() => {

@@ -25,6 +25,7 @@ const serverEnvSchema = z
       .positive()
       .max(25 * 1024 * 1024)
       .default(10 * 1024 * 1024),
+    PG_POOL_MAX: z.coerce.number().int().min(2).max(50).default(10),
     CHECKOUT_RESERVATION_MINUTES: z.coerce.number().int().min(1).max(60).default(15),
     FEFO_MIN_SHELF_LIFE_DAYS: z.coerce.number().int().min(0).max(90).default(7),
   })
@@ -76,6 +77,7 @@ export function parseEnv(input: Record<string, string | undefined>): ServerEnv {
     S3_SECRET_ACCESS_KEY: input.S3_SECRET_ACCESS_KEY || undefined,
     S3_FORCE_PATH_STYLE: input.S3_FORCE_PATH_STYLE || undefined,
     PRESCRIPTION_MAX_BYTES: input.PRESCRIPTION_MAX_BYTES || undefined,
+    PG_POOL_MAX: input.PG_POOL_MAX || undefined,
     CHECKOUT_RESERVATION_MINUTES: input.CHECKOUT_RESERVATION_MINUTES || undefined,
     FEFO_MIN_SHELF_LIFE_DAYS: input.FEFO_MIN_SHELF_LIFE_DAYS || undefined,
   });

@@ -20,6 +20,7 @@ const Hero3DCanvas = dynamic(() => import("@/components/landing/hero-3d-canvas")
 
 export function LandingExperience({ forceFallback = false }: { forceFallback?: boolean }) {
   const rootRef = React.useRef<HTMLDivElement>(null);
+  const progressBarRef = React.useRef<HTMLDivElement>(null);
   const scrollRef = React.useRef<SceneScrollState>({
     progress: 0,
     dragYaw: 0,
@@ -27,7 +28,7 @@ export function LandingExperience({ forceFallback = false }: { forceFallback?: b
   });
 
   const [reducedMotion, setReducedMotion] = React.useState(false);
-  const [scrollPercent, setScrollPercent] = React.useState(0);
+  const [isPearlStage, setIsPearlStage] = React.useState(false);
 
   React.useEffect(() => {
     const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -45,7 +46,11 @@ export function LandingExperience({ forceFallback = false }: { forceFallback?: b
         const progress = Math.min(1, Math.max(0, window.scrollY / maxScroll));
         scrollRef.current.progress = progress;
         scrollRef.current.invalidate?.();
-        setScrollPercent(Math.round(progress * 100));
+        if (progressBarRef.current) {
+          progressBarRef.current.style.width = `${Math.round(progress * 100)}%`;
+        }
+        const nextPearl = progress >= 0.8;
+        setIsPearlStage((prev) => (prev === nextPearl ? prev : nextPearl));
       };
 
       window.addEventListener("scroll", syncScrollProgress, { passive: true });
@@ -93,8 +98,6 @@ export function LandingExperience({ forceFallback = false }: { forceFallback?: b
   );
 
   // Smooth transition to bright Pearl White header & editorial contrast in Scene 05 (80-100%)
-  const isPearlStage = scrollPercent >= 80;
-
   return (
     <div
       ref={rootRef}
@@ -204,9 +207,10 @@ export function LandingExperience({ forceFallback = false }: { forceFallback?: b
           className={isPearlStage ? "h-[2px] w-full bg-slate-200" : "h-[2px] w-full bg-white/10"}
         >
           <div
+            ref={progressBarRef}
             data-testid="scroll-progress-bar"
             className="h-full bg-gradient-to-r from-[#2563EB] to-[#7DD3FC] transition-[width] duration-75"
-            style={{ width: `${scrollPercent}%` }}
+            style={{ width: "0%" }}
           />
         </div>
       </header>

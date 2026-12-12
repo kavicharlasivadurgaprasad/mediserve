@@ -5,6 +5,7 @@ import {
   ReservationStatus,
   UserRole,
 } from "@prisma/client";
+import { shouldRunSyncTask } from "@/lib/cache";
 import { recordAuditLog } from "@/lib/audit";
 import { prisma } from "@/lib/db";
 import { DomainError } from "@/lib/domain/errors";
@@ -436,6 +437,9 @@ function mapQueueOrderRow(
 }
 
 async function syncOperationalNotificationsTx(now: Date): Promise<void> {
+  if (!shouldRunSyncTask("sync:pharmacist-alerts", 20_000)) {
+    return;
+  }
   const candidates: Array<{
     eventKey: string;
     type: string;

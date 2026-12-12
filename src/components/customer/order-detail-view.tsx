@@ -141,13 +141,20 @@ export function OrderDetailViewClient({ initialOrder }: { initialOrder: OrderDet
     }
   }, [order.id, refreshOrder]);
 
-  // Lightweight periodic status refresh for active in-progress orders (never fake updates)
+  // Lightweight visibility-aware periodic status refresh for active orders (paused in hidden tabs)
   useEffect(() => {
     if (!isActiveOrder) return;
-    const interval = window.setInterval(() => {
-      void refreshOrder();
-    }, 12_000);
-    return () => window.clearInterval(interval);
+    const refreshIfVisible = () => {
+      if (typeof document === "undefined" || document.visibilityState === "visible") {
+        void refreshOrder();
+      }
+    };
+    const interval = window.setInterval(refreshIfVisible, 15_000);
+    document.addEventListener("visibilitychange", refreshIfVisible);
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", refreshIfVisible);
+    };
   }, [isActiveOrder, refreshOrder]);
 
   const currentStageIndex = useMemo(() => {

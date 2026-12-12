@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
-import { BlurFade, ClinicalSpotlight, SplitText } from "@/components/motion/primitives";
+import { BlurFade, ClinicalSpotlight } from "@/components/motion/primitives";
 import { DELIVERY_LOCATIONS } from "@/data/homepage";
 import { formatPaiseToINR } from "@/lib/utils";
 import { medicineService } from "@/services/medicine.service";
@@ -138,15 +138,13 @@ export function HeroSection({ customerName }: { customerName?: string | null }) 
           </BlurFade>
 
           <h1 className="font-display mt-5 text-3xl leading-[1.1] font-bold tracking-tight text-[#0F172A] sm:text-4xl lg:text-[3.1rem]">
-            <SplitText text="Everyday healthcare, thoughtfully delivered." />
+            Everyday healthcare, thoughtfully delivered.
           </h1>
 
-          <BlurFade trigger="mount" delay={0.09}>
-            <p className="mt-4 max-w-xl text-base leading-relaxed text-slate-600 sm:text-lg">
-              Shop curated wellness products, home health monitors, and prescription-verified
-              medicines from non-expired pharmacy batches in one calm storefront.
-            </p>
-          </BlurFade>
+          <p className="mt-4 max-w-xl text-base leading-relaxed text-slate-600 sm:text-lg">
+            Shop curated wellness products, home health monitors, and prescription-verified
+            medicines from non-expired pharmacy batches in one calm storefront.
+          </p>
 
           {/* Primary Storefront CTAs */}
           <BlurFade trigger="mount" delay={0.11}>
@@ -333,93 +331,92 @@ export function HeroSection({ customerName }: { customerName?: string | null }) 
           </BlurFade>
         </div>
 
-        {/* Right Hero Studio Visual Composition */}
+        {/* Right Hero Studio Visual Composition (Immediate LCP without opacity:0 blur gate) */}
         <div className="lg:col-span-6">
-          <BlurFade trigger="mount" delay={0.1} yOffset={14}>
-            <div className="relative mx-auto max-w-xl">
-              {/* Main Sapphire-Framed Studio Composition */}
-              <div className="relative overflow-hidden rounded-[2rem] border border-white/80 bg-gradient-to-br from-[#0F1C32] via-[#14243D] to-[#1E3A5F] p-2.5 shadow-[0_30px_70px_-24px_rgba(15,23,42,0.45)]">
-                <div className="relative aspect-[16/10] w-full overflow-hidden rounded-[1.5rem] bg-[#E8F2FC]">
-                  <Image
-                    src="/images/marketplace/hero-care-composition.webp"
-                    alt="MediServe curated healthcare boxes, vitamin bottles, and clinical packaging composition"
-                    fill
-                    priority
-                    sizes="(max-width: 1024px) 100vw, 560px"
-                    className="object-cover object-center"
-                  />
-                  <div
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#080D19]/55 via-transparent to-transparent"
-                  />
-                  <div className="absolute right-4 bottom-4 left-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/25 bg-[#080D19]/65 px-4 py-2.5 text-white backdrop-blur-md">
-                    <div className="flex items-center gap-2">
-                      <Sparkles className="h-4 w-4 text-[#7DD3FC]" />
-                      <span className="text-xs font-semibold">
-                        Verified Batch Inventory · Synthetic Catalogue
-                      </span>
-                    </div>
-                    <span className="font-mono text-[11px] text-[#BAE6FD]">
-                      {activeLocation.city} · {activeLocation.pincode}
+          <div className="relative mx-auto max-w-xl">
+            {/* Main Sapphire-Framed Studio Composition */}
+            <div className="relative overflow-hidden rounded-[2rem] border border-white/80 bg-gradient-to-br from-[#0F1C32] via-[#14243D] to-[#1E3A5F] p-2.5 shadow-[0_30px_70px_-24px_rgba(15,23,42,0.45)]">
+              <div className="relative aspect-[16/10] w-full overflow-hidden rounded-[1.5rem] bg-[#E8F2FC]">
+                <Image
+                  src="/images/marketplace/hero-care-composition.webp"
+                  alt="MediServe curated healthcare boxes, vitamin bottles, and clinical packaging composition"
+                  fill
+                  priority
+                  fetchPriority="high"
+                  sizes="(max-width: 1024px) 100vw, 560px"
+                  className="object-cover object-center"
+                />
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#080D19]/55 via-transparent to-transparent"
+                />
+                <div className="absolute right-4 bottom-4 left-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/25 bg-[#080D19]/65 px-4 py-2.5 text-white backdrop-blur-md">
+                  <div className="flex items-center gap-2">
+                    <Sparkles className="h-4 w-4 text-[#7DD3FC]" />
+                    <span className="text-xs font-semibold">
+                      Verified Batch Inventory · Synthetic Catalogue
                     </span>
                   </div>
+                  <span className="font-mono text-[11px] text-[#BAE6FD]">
+                    {activeLocation.city} · {activeLocation.pincode}
+                  </span>
                 </div>
               </div>
-
-              {/* Floating Micro-Product Cards (GPU float animation, respects reduced motion) */}
-              <motion.div
-                animate={
-                  prefersReduced
-                    ? undefined
-                    : {
-                        y: [0, -6, 0],
-                      }
-                }
-                transition={{ duration: 4.4, repeat: Infinity, ease: "easeInOut" }}
-                className="pointer-events-none absolute -top-4 -left-3 hidden items-center gap-2.5 rounded-2xl border border-[#DCE6F2] bg-white/95 p-2 pr-3.5 shadow-[0_14px_32px_-12px_rgba(15,23,42,0.22)] backdrop-blur-sm sm:flex"
-              >
-                <div className="relative h-11 w-11 overflow-hidden rounded-xl bg-[#FFF4EB]">
-                  <Image
-                    src="/images/medicines/calciwell-d3-60k-softgels.webp"
-                    alt="CalciWell D3 60K studio thumbnail"
-                    fill
-                    sizes="44px"
-                    className="object-cover"
-                  />
-                </div>
-                <div>
-                  <p className="text-xs font-bold text-[#0F172A]">Daily Vitamins</p>
-                  <p className="text-[11px] text-slate-500">Curated wellness packs</p>
-                </div>
-              </motion.div>
-
-              <motion.div
-                animate={
-                  prefersReduced
-                    ? undefined
-                    : {
-                        y: [0, 6, 0],
-                      }
-                }
-                transition={{ duration: 5.0, repeat: Infinity, ease: "easeInOut", delay: 0.4 }}
-                className="pointer-events-none absolute -right-3 -bottom-5 hidden items-center gap-2.5 rounded-2xl border border-[#DCE6F2] bg-white/95 p-2 pr-3.5 shadow-[0_14px_32px_-12px_rgba(15,23,42,0.22)] backdrop-blur-sm sm:flex"
-              >
-                <div className="relative h-11 w-11 overflow-hidden rounded-xl bg-[#EFF4FA]">
-                  <Image
-                    src="/images/medicines/pulsecheck-digital-bp-monitor.webp"
-                    alt="PulseCheck Digital Monitor studio thumbnail"
-                    fill
-                    sizes="44px"
-                    className="object-cover"
-                  />
-                </div>
-                <div>
-                  <p className="text-xs font-bold text-[#0F172A]">Home Diagnostics</p>
-                  <p className="text-[11px] text-slate-500">BP, oximeters &amp; kits</p>
-                </div>
-              </motion.div>
             </div>
-          </BlurFade>
+
+            {/* Floating Micro-Product Cards (GPU float animation, respects reduced motion) */}
+            <motion.div
+              animate={
+                prefersReduced
+                  ? undefined
+                  : {
+                      y: [0, -6, 0],
+                    }
+              }
+              transition={{ duration: 4.4, repeat: Infinity, ease: "easeInOut" }}
+              className="pointer-events-none absolute -top-4 -left-3 hidden items-center gap-2.5 rounded-2xl border border-[#DCE6F2] bg-white/95 p-2 pr-3.5 shadow-[0_14px_32px_-12px_rgba(15,23,42,0.22)] backdrop-blur-sm sm:flex"
+            >
+              <div className="relative h-11 w-11 overflow-hidden rounded-xl bg-[#FFF4EB]">
+                <Image
+                  src="/images/medicines/calciwell-d3-60k-softgels.webp"
+                  alt="CalciWell D3 60K studio thumbnail"
+                  fill
+                  sizes="44px"
+                  className="object-cover"
+                />
+              </div>
+              <div>
+                <p className="text-xs font-bold text-[#0F172A]">Daily Vitamins</p>
+                <p className="text-[11px] text-slate-500">Curated wellness packs</p>
+              </div>
+            </motion.div>
+
+            <motion.div
+              animate={
+                prefersReduced
+                  ? undefined
+                  : {
+                      y: [0, 6, 0],
+                    }
+              }
+              transition={{ duration: 5.0, repeat: Infinity, ease: "easeInOut", delay: 0.4 }}
+              className="pointer-events-none absolute -right-3 -bottom-5 hidden items-center gap-2.5 rounded-2xl border border-[#DCE6F2] bg-white/95 p-2 pr-3.5 shadow-[0_14px_32px_-12px_rgba(15,23,42,0.22)] backdrop-blur-sm sm:flex"
+            >
+              <div className="relative h-11 w-11 overflow-hidden rounded-xl bg-[#EFF4FA]">
+                <Image
+                  src="/images/medicines/pulsecheck-digital-bp-monitor.webp"
+                  alt="PulseCheck Digital Monitor studio thumbnail"
+                  fill
+                  sizes="44px"
+                  className="object-cover"
+                />
+              </div>
+              <div>
+                <p className="text-xs font-bold text-[#0F172A]">Home Diagnostics</p>
+                <p className="text-[11px] text-slate-500">BP, oximeters &amp; kits</p>
+              </div>
+            </motion.div>
+          </div>
         </div>
       </div>
     </section>

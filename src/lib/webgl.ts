@@ -24,7 +24,7 @@ function createSoftStudioDiscTexture(
   innerHex: string,
   outerHex = "rgba(8,13,25,0)"
 ): THREE.CanvasTexture {
-  const size = 256;
+  const size = 128;
   const canvas = document.createElement("canvas");
   canvas.width = size;
   canvas.height = size;
@@ -61,18 +61,18 @@ export function createSapphireStudioEnvironment(
 
   // Smooth gradient studio sky sphere with bright upper silver-blue ceiling & slate floor bounce
   const skyCanvas = document.createElement("canvas");
-  skyCanvas.width = 512;
-  skyCanvas.height = 256;
+  skyCanvas.width = 256;
+  skyCanvas.height = 128;
   const sCtx = skyCanvas.getContext("2d");
   if (sCtx) {
-    const skyGrad = sCtx.createLinearGradient(0, 0, 0, 256);
+    const skyGrad = sCtx.createLinearGradient(0, 0, 0, 128);
     skyGrad.addColorStop(0, "#2B4F82");
     skyGrad.addColorStop(0.35, "#152B4F");
     skyGrad.addColorStop(0.68, "#1A3561");
     skyGrad.addColorStop(0.88, "#10203D");
     skyGrad.addColorStop(1, "#0A1426");
     sCtx.fillStyle = skyGrad;
-    sCtx.fillRect(0, 0, 512, 256);
+    sCtx.fillRect(0, 0, 256, 128);
   }
   const skyTex = new THREE.CanvasTexture(skyCanvas);
   skyTex.colorSpace = THREE.SRGBColorSpace;
@@ -145,7 +145,7 @@ export function createSapphireStudioEnvironment(
  * looks like anodized dark sapphire titanium rather than flat glossy plastic.
  */
 export function createBrushedTitaniumRoughnessMap(): THREE.CanvasTexture {
-  const size = 512;
+  const size = 256;
   const canvas = document.createElement("canvas");
   canvas.width = size;
   canvas.height = size;
@@ -175,7 +175,7 @@ export function createBrushedTitaniumRoughnessMap(): THREE.CanvasTexture {
  * Fine circumferential anisotropic micro-grooves for tactile brushed titanium reflections.
  */
 export function createBrushedTitaniumBumpMap(): THREE.CanvasTexture {
-  const size = 512;
+  const size = 256;
   const canvas = document.createElement("canvas");
   canvas.width = size;
   canvas.height = size;
@@ -207,24 +207,25 @@ export function createBrushedTitaniumBumpMap(): THREE.CanvasTexture {
  */
 export function createTitaniumBrandTexture(): THREE.CanvasTexture {
   const canvas = document.createElement("canvas");
-  canvas.width = 2048;
-  canvas.height = 256;
+  canvas.width = 1024;
+  canvas.height = 128;
   const ctx = canvas.getContext("2d");
 
   if (ctx) {
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.scale(0.5, 0.5);
+    ctx.clearRect(0, 0, 2048, 256);
 
     // Precision machined hairline groove & subtle cyan reflection rim near collar
     ctx.fillStyle = "rgba(186, 230, 253, 0.42)";
-    ctx.fillRect(0, 18, canvas.width, 2);
+    ctx.fillRect(0, 18, 2048, 2);
     ctx.fillStyle = "rgba(226, 232, 240, 0.22)";
-    ctx.fillRect(0, 24, canvas.width, 1);
+    ctx.fillRect(0, 24, 2048, 1);
     ctx.fillStyle = "rgba(148, 163, 184, 0.16)";
-    ctx.fillRect(0, 224, canvas.width, 1);
+    ctx.fillRect(0, 224, 2048, 1);
 
     // Subtle precision micro-ticks along upper barrel edge
     ctx.fillStyle = "rgba(186, 230, 253, 0.25)";
-    for (let x = 64; x < canvas.width; x += 48) {
+    for (let x = 64; x < 2048; x += 48) {
       const tickH = x % 192 === 0 ? 10 : 5;
       ctx.fillRect(x, 28, 1.5, tickH);
     }
