@@ -116,8 +116,8 @@ export function Footer() {
             </h3>
             <ul className="mt-4 space-y-2.5 text-sm text-slate-300">
               <li>
-                <Link href="/login" className="transition-colors hover:text-[#7DD3FC]">
-                  Sign In
+                <Link href="/portal" className="transition-colors hover:text-[#7DD3FC]">
+                  Sign In / Portals
                 </Link>
               </li>
               <li>

@@ -180,7 +180,7 @@ export function LandingExperience({ forceFallback = false }: { forceFallback?: b
 
           <div className="flex items-center gap-2 sm:gap-2.5">
             <Link
-              href="/login"
+              href="/portal"
               className={`inline-flex h-10 items-center rounded-full border px-4 text-xs font-semibold transition-colors ${
                 isPearlStage
                   ? "border-slate-300 bg-white/90 text-[#0F172A] hover:border-[#2563EB] hover:text-[#2563EB]"
@@ -249,7 +249,7 @@ export function LandingExperience({ forceFallback = false }: { forceFallback?: b
                 <ArrowRight className="h-4 w-4" />
               </Link>
               <Link
-                href="/login"
+                href="/portal"
                 className="inline-flex h-11 items-center rounded-full border border-white/25 bg-[#060B16]/45 px-5 text-sm font-semibold text-[#F8FAFC] backdrop-blur-md transition-colors hover:border-[#7DD3FC]"
               >
                 Login
@@ -384,7 +384,7 @@ export function LandingExperience({ forceFallback = false }: { forceFallback?: b
                 whileTap={{ scale: 0.98 }}
               >
                 <Link
-                  href="/login"
+                  href="/portal"
                   className="inline-flex h-12 items-center rounded-full border border-[#94A3B8]/50 bg-[#F8FAFC]/90 px-6 text-sm font-semibold text-[#0F172A] shadow-sm transition-colors hover:border-[#2563EB] hover:text-[#2563EB]"
                 >
                   Login

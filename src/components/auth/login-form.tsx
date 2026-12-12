@@ -5,17 +5,29 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { signIn } from "next-auth/react";
 import { motion, useReducedMotion } from "motion/react";
-import { AlertCircle, Eye, EyeOff, Loader2, Lock, Mail } from "lucide-react";
+import {
+  AlertCircle,
+  ArrowLeft,
+  Eye,
+  EyeOff,
+  Loader2,
+  Lock,
+  LockKeyhole,
+  Mail,
+} from "lucide-react";
 import { toast } from "sonner";
 import { AuthShell } from "@/components/auth/auth-shell";
+import { WORKSPACE_CONFIG, type AuthWorkspace } from "@/lib/auth-portal";
 import { loginSchema } from "@/lib/validators/auth";
 
 export function LoginForm({
   callbackUrl,
   hasExplicitCallback = false,
+  workspace,
 }: {
   callbackUrl: string;
   hasExplicitCallback?: boolean;
+  workspace?: AuthWorkspace;
 }) {
   const router = useRouter();
   const prefersReduced = useReducedMotion();
@@ -26,6 +38,9 @@ export function LoginForm({
   const [errors, setErrors] = React.useState<{ email?: string; password?: string }>({});
   const [formError, setFormError] = React.useState<string | null>(null);
   const [submitting, setSubmitting] = React.useState(false);
+
+  const meta = workspace ? WORKSPACE_CONFIG[workspace] : WORKSPACE_CONFIG.patient;
+  const isEmployeeWorkspace = workspace !== undefined && workspace !== "patient";
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -49,35 +64,50 @@ export function LoginForm({
       const result = await signIn("credentials", {
         email: parsed.data.email,
         password: parsed.data.password,
+        ...(workspace ? { workspace } : {}),
         redirect: false,
       });
 
       if (!result || result.error || !result.ok) {
-        setFormError("Invalid email or password. Please check your credentials and try again.");
-        toast.error("Sign in failed", {
-          description: "Invalid email or password.",
-        });
+        if (result?.code === "WORKSPACE_MISMATCH") {
+          const mismatchMsg = `Your account role is not authorized for the ${meta.badge}. Please select your assigned portal or workspace.`;
+          setFormError(mismatchMsg);
+          toast.error("Incorrect workspace", { description: mismatchMsg });
+        } else if (result?.code === "ACCOUNT_SUSPENDED") {
+          const suspendedMsg =
+            "This account is suspended or inactive. Contact your MediServe Administrator.";
+          setFormError(suspendedMsg);
+          toast.error("Account suspended", { description: suspendedMsg });
+        } else {
+          setFormError("Invalid email or password. Please check your credentials and try again.");
+          toast.error("Sign in failed", {
+            description: "Invalid email or password.",
+          });
+        }
         setSubmitting(false);
         return;
       }
 
-      toast.success("Signed in to MediServe");
+      toast.success(`Signed in to ${workspace ? meta.badge : "MediServe"}`);
       let destination = callbackUrl;
-      if (!hasExplicitCallback) {
-        try {
-          const meRes = await fetch("/api/auth/me", { cache: "no-store" });
-          if (meRes.ok) {
-            const meData = (await meRes.json()) as {
-              user?: { defaultRedirect?: string };
-            };
-            if (meData.user?.defaultRedirect) {
-              destination = meData.user.defaultRedirect;
-            }
+      let mustChangePassword = false;
+      try {
+        const meRes = await fetch("/api/auth/me", { cache: "no-store" });
+        if (meRes.ok) {
+          const meData = (await meRes.json()) as {
+            user?: { defaultRedirect?: string; mustChangePassword?: boolean };
+          };
+          mustChangePassword = Boolean(meData.user?.mustChangePassword);
+          if (mustChangePassword) {
+            destination = "/change-password";
+          } else if (!hasExplicitCallback && meData.user?.defaultRedirect) {
+            destination = meData.user.defaultRedirect;
           }
-        } catch {
-          // Fall back safely to server-enforced default
         }
+      } catch {
+        // Fall back safely to server-enforced redirect guards
       }
+
       router.replace(destination);
       router.refresh();
     } catch {
@@ -88,13 +118,36 @@ export function LoginForm({
 
   return (
     <AuthShell
-      modeLabel="Patient Account"
-      title="Welcome back to MediServe."
-      subtitle="Sign in to view saved prescriptions, manage delivery addresses, and track medicine orders."
+      modeLabel={workspace ? meta.badge : "MediServe Account"}
+      title={meta.title}
+      subtitle={meta.subtitle}
+      highlights={meta.highlights}
     >
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="font-display text-2xl font-bold text-[#F8FAFC]">Sign in</h2>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <Link
+          href={isEmployeeWorkspace ? "/portal?view=employee" : "/portal"}
+          data-testid="back-to-portal-link"
+          className="inline-flex min-h-[36px] items-center gap-1.5 text-xs font-semibold text-[#7DD3FC] transition-colors hover:text-white"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" />
+          <span>{isEmployeeWorkspace ? "All Employee Workspaces" : "Choose Portal"}</span>
+        </Link>
+        {workspace && (
+          <span
+            data-testid="active-workspace-badge"
+            className="inline-flex items-center gap-1.5 rounded-full border border-[#7DD3FC]/30 bg-[#2563EB]/20 px-2.5 py-1 text-[11px] font-semibold text-[#7DD3FC]"
+          >
+            {isEmployeeWorkspace && <LockKeyhole className="h-3 w-3" />}
+            <span>{meta.shortTitle}</span>
+          </span>
+        )}
+      </div>
+
+      <div className="mt-4">
+        <h2 className="font-display text-2xl font-bold text-[#F8FAFC]">
+          {workspace ? `${meta.shortTitle} Sign In` : "Sign in"}
+        </h2>
+        {!isEmployeeWorkspace ? (
           <p className="mt-1 text-xs text-slate-300">
             New to MediServe?{" "}
             <Link
@@ -104,12 +157,20 @@ export function LoginForm({
               Create an account
             </Link>
           </p>
-        </div>
+        ) : (
+          <p
+            data-testid="employee-provisioning-notice"
+            className="mt-1.5 text-xs leading-relaxed text-slate-300"
+          >
+            Staff accounts are provisioned strictly by MediServe Administrators.
+          </p>
+        )}
       </div>
 
       {formError && (
         <div
           role="alert"
+          data-testid="login-form-error"
           className="mt-5 flex items-start gap-2.5 rounded-2xl border border-rose-400/35 bg-rose-950/50 p-3.5 text-xs text-rose-200"
         >
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-300" />

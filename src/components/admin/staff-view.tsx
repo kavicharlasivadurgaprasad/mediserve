@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { UserRole } from "@prisma/client";
-import { Loader2, ShieldAlert, UserCheck, UserPlus, UserX } from "lucide-react";
+import { Eye, EyeOff, Loader2, ShieldAlert, UserCheck, UserPlus, UserX } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -22,6 +22,9 @@ export function StaffViewClient({
   const [phone, setPhone] = React.useState("");
   const [role, setRole] = React.useState<"PHARMACIST" | "DELIVERY_PARTNER">("PHARMACIST");
   const [password, setPassword] = React.useState("");
+  const [showPassword, setShowPassword] = React.useState(false);
+  const [isActive, setIsActive] = React.useState(true);
+  const [mustChangePassword, setMustChangePassword] = React.useState(true);
   const [creating, setCreating] = React.useState(false);
   const [reason, setReason] = React.useState("");
 
@@ -46,6 +49,8 @@ export function StaffViewClient({
           phone: phone.trim() || undefined,
           role,
           password,
+          isActive,
+          mustChangePassword,
         }),
       });
       const json = (await res.json()) as { error?: { message?: string } };
@@ -58,6 +63,8 @@ export function StaffViewClient({
       setEmail("");
       setPhone("");
       setPassword("");
+      setIsActive(true);
+      setMustChangePassword(true);
       await reload();
     } finally {
       setCreating(false);
@@ -154,14 +161,47 @@ export function StaffViewClient({
             <label htmlFor="staff-password" className="block text-xs font-semibold text-[#14243D]">
               Initial Password (Min 10 chars, upper/lower/digit/symbol)
             </label>
-            <Input
-              id="staff-password"
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-              className="mt-1 bg-[#F8FAFC]"
-            />
+            <div className="relative mt-1">
+              <Input
+                id="staff-password"
+                type={showPassword ? "text" : "password"}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+                className="bg-[#F8FAFC] pr-10"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                aria-label={showPassword ? "Hide initial password" : "Show initial password"}
+                className="absolute top-1.5 right-1.5 inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-slate-500 hover:bg-slate-200/70 hover:text-slate-900"
+              >
+                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            </div>
+          </div>
+
+          <div className="space-y-2 rounded-2xl border border-[#DCE6F2] bg-[#F8FAFC] p-3">
+            <label className="flex min-h-[36px] cursor-pointer items-center gap-2.5 text-xs font-medium text-[#14243D]">
+              <input
+                type="checkbox"
+                checked={isActive}
+                onChange={(e) => setIsActive(e.target.checked)}
+                data-testid="staff-is-active-checkbox"
+                className="h-4 w-4 rounded border-slate-300 text-[#2563EB] focus:ring-[#2563EB]"
+              />
+              <span>Activate account immediately</span>
+            </label>
+            <label className="flex min-h-[36px] cursor-pointer items-center gap-2.5 text-xs font-medium text-[#14243D]">
+              <input
+                type="checkbox"
+                checked={mustChangePassword}
+                onChange={(e) => setMustChangePassword(e.target.checked)}
+                data-testid="staff-must-change-password-checkbox"
+                className="h-4 w-4 rounded border-slate-300 text-[#2563EB] focus:ring-[#2563EB]"
+              />
+              <span>Require password change on first login</span>
+            </label>
           </div>
           <Button
             type="submit"
@@ -207,6 +247,7 @@ export function StaffViewClient({
                   <Badge variant={m.isActive ? "emerald" : "danger"}>
                     {m.isActive ? "Active" : "Suspended"}
                   </Badge>
+                  {m.mustChangePassword && <Badge variant="rx">Password Init Pending</Badge>}
                 </div>
                 <p className="mt-0.5 text-xs text-slate-600">
                   {m.email} · {m.reviewedPrescriptionsCount} Rx reviewed ·{" "}

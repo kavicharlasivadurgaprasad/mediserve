@@ -19,7 +19,7 @@ Academic Full-Stack, DevOps & Cloud Engineering medicine delivery platform built
 ## Implemented Scope
 
 - **Public 3D Experience (`/`):** Interactive WebGL Sapphire Studio capsule sequence (GSAP ScrollTrigger + Three.js / React Three Fiber) with reduced-motion fallback.
-- **Customer Authentication (`/login`, `/register`):** Real PostgreSQL user registration (`CUSTOMER` role enforced server-side, bcryptjs password hashing) and Auth.js credential sessions protecting customer routes and `/pharmacist`.
+- **Patient & Employee Access Portals (`/portal`, `/login`, `/register`, `/change-password`):** Dedicated Portal Gateway separating Patient Login/Registration from Employee Workspaces (`Administrator`, `Pharmacist`, `Delivery Partner`), enforcing workspace-to-role authorization in PostgreSQL inside `Credentials.authorize` plus optional forced first-login password setup (`POST /api/profile/password`). Public `/register` strictly assigns `CUSTOMER` role.
 - **Database-Backed Medicine Catalogue (`/shop`, `/medicines`, `/medicines/[slug]`):**
   - `Category`, `Medicine`, `MedicineImage`, and `InventoryBatch` PostgreSQL models with non-negative `CHECK` constraints and FEFO (`expiryDate ASC`) indexing.
   - 35 distinct WebP studio product assets + 8 category renders mapped in `public/images/asset-manifest.json`.
@@ -76,7 +76,7 @@ Open `http://127.0.0.1:3000`. Inspect PostgreSQL via `npx prisma studio` (`http:
 
 Public registration (`/register`) always assigns `CUSTOMER`. Never assign privileged roles through public forms or publish default staff credentials in UI screens.
 
-To provision or rotate a synthetic `PHARMACIST` account safely from CLI:
+To create a new synthetic `PHARMACIST` account safely from CLI (create-only; existing emails are rejected cleanly without overwriting or promoting existing accounts):
 
 ```bash
 PHARMACIST_PROVISION_PASSWORD="<StrongLocalPassword1!>" npm run staff:provision-pharmacist -- \
@@ -84,11 +84,11 @@ PHARMACIST_PROVISION_PASSWORD="<StrongLocalPassword1!>" npm run staff:provision-
   --name "Dr. Ananya Rao"
 ```
 
-After login at `/login`, `PHARMACIST` accounts redirect automatically to `/pharmacist`, `ADMIN` accounts redirect to `/admin`, `DELIVERY_PARTNER` accounts redirect to `/delivery`, and `CUSTOMER` accounts redirect to `/shop` via server-verified session role checks.
+After workspace sign-in via `/portal` (`?portal=patient` or `?portal=employee&workspace=admin|pharmacist|delivery`), `PHARMACIST` accounts redirect to `/pharmacist`, `ADMIN` accounts redirect to `/admin`, `DELIVERY_PARTNER` accounts redirect to `/delivery`, and `CUSTOMER` accounts redirect to `/shop` (or `/change-password` when first-login password setup is required).
 
 ### 6. Controlled Administrator Provisioning (Development Only)
 
-Public registration (`/register`) and `/admin/staff` never create `ADMIN` accounts. To provision or rotate an administrator safely from CLI:
+Public registration (`/register`) and `/admin/staff` never create `ADMIN` accounts. To create a new administrator safely from CLI (create-only; refuses to overwrite existing accounts):
 
 ```bash
 ADMIN_PROVISION_PASSWORD="<StrongAdminPass1!>" npm run staff:provision-admin -- \
@@ -98,7 +98,7 @@ ADMIN_PROVISION_PASSWORD="<StrongAdminPass1!>" npm run staff:provision-admin -- 
 
 ### 7. Controlled Delivery Partner Provisioning (Development Only)
 
-Administrators can provision `DELIVERY_PARTNER` accounts from `/admin/staff`, or developers can provision/rotate a synthetic partner account safely from CLI:
+Administrators can provision `PHARMACIST` and `DELIVERY_PARTNER` accounts from `/admin/staff` (with activation control and mandatory first-login password change), or developers can create a new synthetic partner account safely from CLI (create-only):
 
 ```bash
 DELIVERY_PROVISION_PASSWORD="<StrongCourierPass1!>" npm run staff:provision-delivery -- \

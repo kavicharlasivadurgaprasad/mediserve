@@ -10,6 +10,7 @@ export interface AuthenticatedActor {
   name: string;
   email: string;
   role: UserRole;
+  mustChangePassword?: boolean;
 }
 
 export class AuthorizationError extends Error {
@@ -36,6 +37,7 @@ export const getOptionalActor = cache(async (): Promise<AuthenticatedActor | nul
       email: true,
       role: true,
       isActive: true,
+      mustChangePassword: true,
     },
   });
 
@@ -48,6 +50,7 @@ export const getOptionalActor = cache(async (): Promise<AuthenticatedActor | nul
     name: user.name,
     email: user.email,
     role: user.role,
+    mustChangePassword: user.mustChangePassword,
   };
 });
 
@@ -101,6 +104,9 @@ export async function requirePageAuth(
   const actor = await getOptionalActor();
   if (!actor) {
     redirect(`/login?callbackUrl=${encodeURIComponent(callbackPath)}`);
+  }
+  if (actor.mustChangePassword && callbackPath !== "/change-password") {
+    redirect("/change-password");
   }
   if (allowedRoles && !allowedRoles.includes(actor.role)) {
     redirect(getDefaultHomeForRole(actor.role));

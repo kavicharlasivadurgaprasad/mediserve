@@ -45,6 +45,8 @@ export const adminStaffCreateSchema = z
       .regex(/[a-z]/, "Must contain a lowercase letter")
       .regex(/[0-9]/, "Must contain a digit")
       .regex(/[^A-Za-z0-9]/, "Must contain a symbol"),
+    isActive: z.boolean().default(true),
+    mustChangePassword: z.boolean().default(true),
   })
   .strict();
 

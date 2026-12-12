@@ -105,7 +105,7 @@ export function RegisterForm() {
         <p className="mt-1 text-xs text-slate-300">
           Already registered?{" "}
           <Link
-            href="/login"
+            href="/login?portal=patient"
             className="font-semibold text-[#7DD3FC] transition-colors hover:text-white hover:underline"
           >
             Sign in instead

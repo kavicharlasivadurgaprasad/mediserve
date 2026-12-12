@@ -548,7 +548,7 @@ export function Navbar({
                       </p>
                       <div className="mt-3 grid grid-cols-2 gap-2">
                         <Link
-                          href="/login"
+                          href="/portal"
                           onClick={() => setAccountOpen(false)}
                           className="inline-flex h-9 items-center justify-center rounded-lg bg-[#2563EB] text-xs font-semibold text-white hover:bg-[#1D4ED8]"
                         >
@@ -669,7 +669,7 @@ export function Navbar({
                 </button>
               ) : (
                 <Link
-                  href="/login"
+                  href="/portal"
                   onClick={() => setMobileOpen(false)}
                   className="flex h-11 items-center rounded-xl px-3.5 text-sm font-semibold text-[#2563EB] hover:bg-[#DFF4FF]/60"
                 >

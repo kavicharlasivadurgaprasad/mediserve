@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import bcrypt from "bcryptjs";
 import {
   CodSettlementStatus,
+  DeliveryPartnerAvailability,
   DeliveryStatus,
   InventoryMovementType,
   OrderStatus,
@@ -815,6 +816,7 @@ export const adminServerService = {
         phone: true,
         role: true,
         isActive: true,
+        mustChangePassword: true,
         createdAt: true,
         updatedAt: true,
         _count: {
@@ -833,6 +835,7 @@ export const adminServerService = {
       phone: u.phone,
       role: u.role,
       isActive: u.isActive,
+      mustChangePassword: u.mustChangePassword,
       createdAt: u.createdAt.toISOString(),
       updatedAt: u.updatedAt.toISOString(),
       assignedDeliveriesCount: u._count.deliveries,
@@ -848,6 +851,8 @@ export const adminServerService = {
       phone?: string;
       role: "PHARMACIST" | "DELIVERY_PARTNER";
       password: string;
+      isActive?: boolean;
+      mustChangePassword?: boolean;
     },
     meta?: RequestAuditMeta
   ): Promise<AdminStaffRow> {
@@ -860,8 +865,12 @@ export const adminServerService = {
       );
     }
 
+    const normalizedEmail = input.email.toLowerCase();
+    const isActive = input.isActive ?? true;
+    const mustChangePassword = input.mustChangePassword ?? true;
+
     const existing = await prisma.user.findUnique({
-      where: { email: input.email.toLowerCase() },
+      where: { email: normalizedEmail },
       select: { id: true },
     });
     if (existing) {
@@ -873,40 +882,61 @@ export const adminServerService = {
     }
 
     const passwordHash = await bcrypt.hash(input.password, 12);
-    const created = await prisma.user.create({
-      data: {
-        name: input.name,
-        email: input.email.toLowerCase(),
-        phone: input.phone?.trim() || null,
-        passwordHash,
-        role: input.role,
-        isActive: true,
-      },
-      select: {
-        id: true,
-        name: true,
-        email: true,
-        phone: true,
-        role: true,
-        isActive: true,
-        createdAt: true,
-        updatedAt: true,
-      },
+    const created = await prisma.$transaction(async (tx) => {
+      const user = await tx.user.create({
+        data: {
+          name: input.name,
+          email: normalizedEmail,
+          phone: input.phone?.trim() || null,
+          passwordHash,
+          role: input.role,
+          ...(input.role === UserRole.DELIVERY_PARTNER
+            ? { deliveryAvailability: DeliveryPartnerAvailability.AVAILABLE }
+            : {}),
+          isActive,
+          mustChangePassword,
+        },
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          phone: true,
+          role: true,
+          isActive: true,
+          mustChangePassword: true,
+          createdAt: true,
+          updatedAt: true,
+        },
+      });
+
+      await tx.auditLog.create({
+        data: {
+          actorId: actor.userId,
+          actorRole: actor.role,
+          action: "STAFF_ACCOUNT_PROVISIONED",
+          entityType: "User",
+          entityId: user.id,
+          metadata: {
+            assignedRole: user.role,
+            email: user.email,
+            isActive: user.isActive,
+            mustChangePassword: user.mustChangePassword,
+          },
+          ipAddress: meta?.ipAddress ?? null,
+          userAgent: meta?.userAgent ?? null,
+        },
+      });
+
+      return user;
     });
 
-    await recordAuditLog({
-      actorId: actor.userId,
-      actorRole: actor.role,
-      action: "STAFF_ACCOUNT_PROVISIONED",
-      entityType: "User",
-      entityId: created.id,
-      metadata: {
-        assignedRole: created.role,
-        email: created.email,
-      },
-      ipAddress: meta?.ipAddress ?? null,
-      userAgent: meta?.userAgent ?? null,
-    });
+    return {
+      ...created,
+      createdAt: created.createdAt.toISOString(),
+      updatedAt: created.updatedAt.toISOString(),
+      assignedDeliveriesCount: 0,
+      reviewedPrescriptionsCount: 0,
+    };
 
     return {
       ...created,

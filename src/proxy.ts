@@ -18,6 +18,7 @@ const PROTECTED_PATHS = [
   "/orders",
   "/profile",
   "/checkout",
+  "/change-password",
 ];
 
 function isProtectedPath(pathname: string): boolean {
@@ -65,5 +66,6 @@ export const config = {
     "/orders/:path*",
     "/profile/:path*",
     "/checkout/:path*",
+    "/change-password/:path*",
   ],
 };

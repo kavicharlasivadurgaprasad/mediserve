@@ -30,6 +30,32 @@ export const registerFormSchema = registerRequestSchema
     path: ["confirmPassword"],
   });
 
+export const changePasswordSchema = z
+  .object({
+    currentPassword: z
+      .string()
+      .min(8, "Current password must be at least 8 characters")
+      .max(128, "Password must be at most 128 characters"),
+    newPassword: z
+      .string()
+      .min(10, "New password must be at least 10 characters")
+      .max(128, "Password must be at most 128 characters")
+      .regex(/[A-Z]/, "New password must contain an uppercase letter")
+      .regex(/[a-z]/, "New password must contain a lowercase letter")
+      .regex(/[0-9]/, "New password must contain a digit")
+      .regex(/[^A-Za-z0-9]/, "New password must contain a symbol"),
+    confirmNewPassword: z.string(),
+  })
+  .refine((data) => data.newPassword === data.confirmNewPassword, {
+    message: "New passwords do not match",
+    path: ["confirmNewPassword"],
+  })
+  .refine((data) => data.newPassword !== data.currentPassword, {
+    message: "New password must differ from your current temporary password",
+    path: ["newPassword"],
+  });
+
 export type LoginInput = z.infer<typeof loginSchema>;
 export type RegisterRequestInput = z.infer<typeof registerRequestSchema>;
 export type RegisterFormInput = z.infer<typeof registerFormSchema>;
+export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;

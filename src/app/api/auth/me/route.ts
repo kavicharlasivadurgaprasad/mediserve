@@ -11,7 +11,10 @@ export async function GET() {
           name: actor.name,
           email: actor.email,
           role: actor.role,
-          defaultRedirect: getDefaultHomeForRole(actor.role),
+          mustChangePassword: actor.mustChangePassword,
+          defaultRedirect: actor.mustChangePassword
+            ? "/change-password"
+            : getDefaultHomeForRole(actor.role),
         },
       },
       {

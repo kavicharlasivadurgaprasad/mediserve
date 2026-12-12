@@ -110,6 +110,7 @@ export interface AdminStaffRow {
   phone: string | null;
   role: UserRole;
   isActive: boolean;
+  mustChangePassword: boolean;
   createdAt: string;
   updatedAt: string;
   assignedDeliveriesCount: number;

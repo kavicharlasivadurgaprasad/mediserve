@@ -10,11 +10,13 @@ export function AuthShell({
   modeLabel,
   title,
   subtitle,
+  highlights,
   children,
 }: {
   modeLabel: string;
   title: string;
   subtitle: string;
+  highlights?: string[];
   children: React.ReactNode;
 }) {
   const prefersReduced = useReducedMotion();
@@ -106,12 +108,14 @@ export function AuthShell({
           <p className="mt-3 max-w-md text-sm leading-relaxed text-slate-300">{subtitle}</p>
 
           <ul className="mt-8 grid w-full max-w-md grid-cols-1 gap-2.5 text-xs sm:grid-cols-2">
-            {[
-              "Everyday Medicine Catalogue",
-              "Pharmacist Rx Verification",
-              "Real-Time Order Tracking",
-              "Private Prescription Storage",
-            ].map((item) => (
+            {(
+              highlights ?? [
+                "Everyday Medicine Catalogue",
+                "Pharmacist Rx Verification",
+                "Real-Time Order Tracking",
+                "Private Prescription Storage",
+              ]
+            ).map((item) => (
               <li
                 key={item}
                 className="flex items-center gap-2 rounded-xl border border-[#7DD3FC]/15 bg-[#080D19]/55 px-3 py-2.5 text-[#E2E8F0]"
