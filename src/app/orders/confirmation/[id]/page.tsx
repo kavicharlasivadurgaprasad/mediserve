@@ -1,3 +1,4 @@
+import { UserRole } from "@prisma/client";
 import { notFound } from "next/navigation";
 import { CustomerShell } from "@/components/customer/customer-shell";
 import { OrderConfirmationView } from "@/components/customer/order-confirmation-view";
@@ -13,7 +14,7 @@ export default async function OrderConfirmationPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const actor = await requirePageAuth(`/orders/confirmation/${id}`);
+  const actor = await requirePageAuth(`/orders/confirmation/${id}`, [UserRole.CUSTOMER]);
 
   let order;
   try {

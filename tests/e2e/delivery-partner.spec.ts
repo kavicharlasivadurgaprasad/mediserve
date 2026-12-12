@@ -101,9 +101,7 @@ test("Delivery Partner 4-role integration: RBAC gate, availability, accept, phar
   const selectBox = adminPage.getByLabel(`Select delivery partner for ${orderNumber}`);
   const demoOptionValue = await selectBox.evaluate((el) => {
     const sel = el as HTMLSelectElement;
-    const match = Array.from(sel.options).find((o) =>
-      o.text.toLowerCase().includes("vikram rao")
-    );
+    const match = Array.from(sel.options).find((o) => o.text.toLowerCase().includes("vikram rao"));
     return match?.value ?? sel.options[1]?.value ?? "";
   });
   await selectBox.selectOption(demoOptionValue);

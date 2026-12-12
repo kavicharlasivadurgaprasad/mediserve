@@ -1,3 +1,4 @@
+import { UserRole } from "@prisma/client";
 import { notFound } from "next/navigation";
 import { CustomerShell } from "@/components/customer/customer-shell";
 import { OrderDetailViewClient } from "@/components/customer/order-detail-view";
@@ -9,7 +10,7 @@ export const dynamic = "force-dynamic";
 
 export default async function OrderDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const actor = await requirePageAuth(`/orders/${id}`);
+  const actor = await requirePageAuth(`/orders/${id}`, [UserRole.CUSTOMER]);
 
   let order;
   try {

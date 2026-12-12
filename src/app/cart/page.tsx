@@ -1,3 +1,4 @@
+import { UserRole } from "@prisma/client";
 import { CartPageView } from "@/components/customer/cart-page-view";
 import { CustomerShell } from "@/components/customer/customer-shell";
 import { requirePageAuth } from "@/lib/rbac";
@@ -7,7 +8,7 @@ import { prescriptionServerService } from "@/services/prescription.server";
 export const dynamic = "force-dynamic";
 
 export default async function CartPage() {
-  const actor = await requirePageAuth("/cart");
+  const actor = await requirePageAuth("/cart", [UserRole.CUSTOMER]);
   const initialCart = await cartServerService.getCart(actor.userId);
   const initialEligibility = await prescriptionServerService.evaluateCartPrescriptionEligibility(
     actor.userId,

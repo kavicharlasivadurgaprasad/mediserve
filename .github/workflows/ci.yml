@@ -57,7 +57,93 @@ jobs:
         env:
           NEXT_PUBLIC_APP_NAME: MediServe
           NEXT_PUBLIC_APP_URL: http://127.0.0.1:3000
-          NEXT_PUBLIC_APP_MODE: frontend-preview
+          NEXT_PUBLIC_APP_MODE: full-stack-cod
           LOG_LEVEL: info
           CHECKOUT_RESERVATION_MINUTES: "15"
           FEFO_MIN_SHELF_LIFE_DAYS: "7"
+
+  integration-tests:
+    name: Isolated PostgreSQL & MinIO Integration Tests
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: mediserve_ci
+          POSTGRES_PASSWORD: mediserve_ci_password
+          POSTGRES_DB: mediserve_test
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U mediserve_ci -d mediserve_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      minio:
+        image: cgr.dev/chainguard/minio@sha256:f0c756e741c11dc1f85618403c28c39915cd5618ce41437aac80dfdfc4579d6d
+        env:
+          MINIO_ROOT_USER: ci_minio_root
+          MINIO_ROOT_PASSWORD: ci_minio_root_password_123
+        ports:
+          - 9000:9000
+        options: >-
+          server /data
+
+    env:
+      DATABASE_URL: postgresql://mediserve_ci:mediserve_ci_password@127.0.0.1:5433/mediserve_test?schema=public
+      AUTH_SECRET: ci-only-ephemeral-auth-secret-32chars-min
+      AUTH_TRUST_HOST: "true"
+      AUTH_URL: http://127.0.0.1:3000
+      NEXTAUTH_URL: http://127.0.0.1:3000
+      NEXT_PUBLIC_APP_NAME: MediServe
+      NEXT_PUBLIC_APP_URL: http://127.0.0.1:3000
+      S3_ENDPOINT: http://127.0.0.1:9000
+      S3_REGION: ap-south-1
+      S3_BUCKET: mediserve-prescriptions-ci
+      PRODUCT_ASSETS_BUCKET: mediserve-product-assets-ci
+      S3_ACCESS_KEY_ID: ci_minio_root
+      S3_SECRET_ACCESS_KEY: ci_minio_root_password_123
+      S3_FORCE_PATH_STYLE: "true"
+      CI: "true"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 24 LTS
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Generate Prisma Client & deploy test migrations
+        run: |
+          npx prisma generate
+          npx prisma migrate deploy
+          npx prisma db seed
+
+      - name: Initialize private CI S3 buckets
+        run: |
+          node -e '
+            const { S3Client, CreateBucketCommand } = require("@aws-sdk/client-s3");
+            const s3 = new S3Client({
+              endpoint: process.env.S3_ENDPOINT,
+              region: process.env.S3_REGION,
+              forcePathStyle: true,
+              credentials: {
+                accessKeyId: process.env.S3_ACCESS_KEY_ID,
+                secretAccessKey: process.env.S3_SECRET_ACCESS_KEY,
+              },
+            });
+            (async () => {
+              for (const b of [process.env.S3_BUCKET, process.env.PRODUCT_ASSETS_BUCKET]) {
+                try { await s3.send(new CreateBucketCommand({ Bucket: b })); } catch (e) {}
+              }
+            })();
+          '
+
+      - name: Run PostgreSQL & MinIO integration suites
+        run: npm run test:integration

@@ -1,3 +1,4 @@
+import { UserRole } from "@prisma/client";
 import { CustomerShell } from "@/components/customer/customer-shell";
 import { WishlistPageView } from "@/components/customer/wishlist-page-view";
 import { requirePageAuth } from "@/lib/rbac";
@@ -6,7 +7,7 @@ import { wishlistServerService } from "@/services/wishlist.server";
 export const dynamic = "force-dynamic";
 
 export default async function WishlistPage() {
-  const actor = await requirePageAuth("/wishlist");
+  const actor = await requirePageAuth("/wishlist", [UserRole.CUSTOMER]);
   const initialWishlist = await wishlistServerService.listWishlist(actor.userId);
 
   return (

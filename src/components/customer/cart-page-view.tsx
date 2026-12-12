@@ -241,7 +241,7 @@ export function CartPageView({
               <motion.article
                 key={medicine.id}
                 layout={!prefersReduced}
-                initial={prefersReduced ? false : { opacity: 0, y: 10 }}
+                initial={false}
                 animate={{ opacity: 1, y: 0 }}
                 exit={prefersReduced ? undefined : { opacity: 0, x: 24 }}
                 transition={{ duration: 0.2 }}

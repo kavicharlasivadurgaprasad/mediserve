@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { UserRole } from "@prisma/client";
 import { ArrowLeft } from "lucide-react";
 import { AddressesView } from "@/components/customer/addresses-view";
 import { CustomerShell } from "@/components/customer/customer-shell";
@@ -8,7 +9,7 @@ import { accountServerService } from "@/services/account.server";
 export const dynamic = "force-dynamic";
 
 export default async function AddressesPage() {
-  const actor = await requirePageAuth("/profile/addresses");
+  const actor = await requirePageAuth("/profile/addresses", [UserRole.CUSTOMER]);
   const initialAddresses = await accountServerService.listAddresses(actor.userId);
 
   return (

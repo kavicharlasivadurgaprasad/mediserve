@@ -1,3 +1,4 @@
+import { UserRole } from "@prisma/client";
 import { CheckoutView } from "@/components/customer/checkout-view";
 import { CustomerShell } from "@/components/customer/customer-shell";
 import { requirePageAuth } from "@/lib/rbac";
@@ -6,7 +7,7 @@ import { checkoutServerService } from "@/services/checkout.server";
 export const dynamic = "force-dynamic";
 
 export default async function CheckoutPage() {
-  const actor = await requirePageAuth("/checkout");
+  const actor = await requirePageAuth("/checkout", [UserRole.CUSTOMER]);
   const initialContext = await checkoutServerService.getCustomerCheckoutContext(actor.userId);
 
   return (

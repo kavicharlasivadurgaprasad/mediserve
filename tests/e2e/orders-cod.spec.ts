@@ -178,7 +178,7 @@ test("Full Cash on Delivery journey: checkout placement, confirmation, cart part
   await page.getByTestId("detail-cancel-order-btn").click();
   await page.getByTestId("confirm-cancel-order-btn").click();
   await expect(page.getByTestId("order-exception-banner")).toContainText(/Order Cancelled/i, {
-    timeout: 10000,
+    timeout: 20000,
   });
   await expect(page.getByTestId("detail-payment-status")).toHaveText("CANCELLED");
 

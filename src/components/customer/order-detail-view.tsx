@@ -249,7 +249,7 @@ export function OrderDetailViewClient({ initialOrder }: { initialOrder: OrderDet
         {/* Exception Banner (Cancelled / Delivery Failed / Returned) */}
         {isTerminalProblem && (
           <motion.div
-            initial={{ opacity: 0, y: -6 }}
+            initial={false}
             animate={{ opacity: 1, y: 0 }}
             data-testid="order-exception-banner"
             className="flex items-start gap-3 rounded-3xl border border-rose-200 bg-rose-50/90 p-5 text-rose-950"

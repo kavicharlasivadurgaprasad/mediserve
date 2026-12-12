@@ -293,6 +293,17 @@ export const deliveryServerService = {
       );
     }
 
+    if (
+      actor.role === UserRole.DELIVERY_PARTNER &&
+      (input.toStatus === DeliveryStatus.DELIVERED || input.toStatus === DeliveryStatus.RETURNED)
+    ) {
+      throw new AuthorizationError(
+        "OTP_VERIFICATION_REQUIRED",
+        "Doorstep delivery completion requires customer OTP and exact COD verification.",
+        403
+      );
+    }
+
     const now = new Date();
     const note = input.note?.trim() || null;
 
@@ -519,10 +530,12 @@ export const deliveryServerService = {
     input: { collectedAmountPaise: number; collectionReference?: string; notes?: string },
     meta?: RequestAuditMeta
   ): Promise<OrderDetailView> {
-    if (actor.role !== UserRole.ADMIN && actor.role !== UserRole.DELIVERY_PARTNER) {
+    if (actor.role !== UserRole.ADMIN) {
       throw new AuthorizationError(
-        "FORBIDDEN",
-        "Customers and unauthorized roles cannot record Cash on Delivery collection.",
+        actor.role === UserRole.DELIVERY_PARTNER ? "OTP_VERIFICATION_REQUIRED" : "FORBIDDEN",
+        actor.role === UserRole.DELIVERY_PARTNER
+          ? "Delivery partners must verify the customer delivery OTP together with COD collection."
+          : "Customers and unauthorized roles cannot record Cash on Delivery collection.",
         403
       );
     }
@@ -532,7 +545,7 @@ export const deliveryServerService = {
       input.collectionReference?.trim() ||
       `COD-${Date.now()}-${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
 
-    await prisma.$transaction(async (tx) => {
+    const mismatch = await prisma.$transaction(async (tx) => {
       const orderRows = await tx.$queryRaw<
         Array<{ id: string; status: OrderStatus; totalPaise: number }>
       >(Prisma.sql`SELECT id, status, "totalPaise" FROM "Order" WHERE id = ${orderId} FOR UPDATE`);
@@ -572,14 +585,6 @@ export const deliveryServerService = {
       const delivery = deliveryRows[0];
       if (!delivery) {
         throw new DomainError("DELIVERY_NOT_FOUND", "Delivery record missing.", 404);
-      }
-
-      if (actor.role === UserRole.DELIVERY_PARTNER && delivery.partnerId !== actor.userId) {
-        throw new AuthorizationError(
-          "FORBIDDEN",
-          "Delivery partner can collect cash only for their assigned delivery.",
-          403
-        );
       }
 
       const paymentRows = await tx.$queryRaw<
@@ -622,11 +627,7 @@ export const deliveryServerService = {
               `Expected ${payment.amountPaise} paise, reported ${input.collectedAmountPaise} paise. ${input.notes ?? ""}`.trim(),
           },
         });
-        throw new DomainError(
-          "COD_AMOUNT_MISMATCH",
-          `Collected amount (${input.collectedAmountPaise} paise) does not match order payable amount (${payment.amountPaise} paise); flagged for reconciliation.`,
-          409
-        );
+        return { expectedAmountPaise: payment.amountPaise };
       }
 
       await tx.payment.update({
@@ -652,7 +653,17 @@ export const deliveryServerService = {
           codCollectedAt: now,
         },
       });
+
+      return null;
     });
+
+    if (mismatch) {
+      throw new DomainError(
+        "COD_AMOUNT_MISMATCH",
+        `Collected amount (${input.collectedAmountPaise} paise) does not match order payable amount (${mismatch.expectedAmountPaise} paise); flagged for reconciliation.`,
+        409
+      );
+    }
 
     await recordAuditLog({
       actorId: actor.userId,

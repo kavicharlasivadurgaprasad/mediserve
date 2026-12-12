@@ -1,3 +1,4 @@
+import { UserRole } from "@prisma/client";
 import { CustomerShell } from "@/components/customer/customer-shell";
 import { OrdersHistoryView } from "@/components/customer/orders-history-view";
 import { requirePageAuth } from "@/lib/rbac";
@@ -6,7 +7,7 @@ import { orderServerService } from "@/services/order.server";
 export const dynamic = "force-dynamic";
 
 export default async function OrdersPage() {
-  const actor = await requirePageAuth("/orders");
+  const actor = await requirePageAuth("/orders", [UserRole.CUSTOMER]);
   const initialData = await orderServerService.listCustomerOrders(actor.userId, {
     page: 1,
     pageSize: 10,

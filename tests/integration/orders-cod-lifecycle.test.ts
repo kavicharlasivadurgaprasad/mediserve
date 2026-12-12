@@ -20,6 +20,7 @@ import { POST as codCollectPost } from "@/app/api/delivery/[orderId]/cod-collect
 import { prisma } from "@/lib/db";
 import { resetRateLimitStore } from "@/lib/rate-limit";
 import { checkoutServerService } from "@/services/checkout.server";
+import { deliveryPartnerService } from "@/services/delivery-partner.server";
 import { deliveryServerService } from "@/services/delivery.server";
 import { orderServerService } from "@/services/order.server";
 
@@ -574,20 +575,29 @@ describe("Cash on Delivery order placement, inventory consistency, Rx revalidati
     const bAfterRetry = await prisma.inventoryBatch.findUniqueOrThrow({ where: { id: batch.id } });
     expect(bAfterRetry.quantityAvailable).toBe(8);
 
-    // Complete delivery & record COD cash collection once; reject duplicate collection
-    await deliveryServerService.updateDeliveryStatus(
-      {
-        userId: deliveryPartner.id,
-        email: deliveryPartner.email,
-        name: deliveryPartner.name,
-        role: UserRole.DELIVERY_PARTNER,
-      },
-      placed.order.id,
-      { toStatus: DeliveryStatus.DELIVERED }
-    );
+    // Complete delivery & record COD cash collection via cryptographic OTP verification;
+    // verify direct OTP-less legacy completion/collection bypasses are strictly rejected!
+    const dpActor = {
+      userId: deliveryPartner.id,
+      email: deliveryPartner.email,
+      name: deliveryPartner.name,
+      role: UserRole.DELIVERY_PARTNER,
+    };
+
+    await expect(
+      deliveryServerService.updateDeliveryStatus(dpActor, placed.order.id, {
+        toStatus: DeliveryStatus.DELIVERED,
+      })
+    ).rejects.toMatchObject({ code: "OTP_VERIFICATION_REQUIRED", status: 403 });
+
+    await expect(
+      orderServerService.transitionOrderStatus(dpActor, placed.order.id, {
+        toStatus: OrderStatus.DELIVERED,
+      })
+    ).rejects.toMatchObject({ code: "FORBIDDEN", status: 403 });
 
     setActor(deliveryPartner);
-    const collect1 = await codCollectPost(
+    const bypassCollect = await codCollectPost(
       new NextRequest(`http://localhost:3000/api/delivery/${placed.order.id}/cod-collect`, {
         method: "POST",
         headers: { "Content-Type": "application/json", origin: "http://localhost:3000" },
@@ -595,22 +605,30 @@ describe("Cash on Delivery order placement, inventory consistency, Rx revalidati
       }),
       { params: Promise.resolve({ orderId: placed.order.id }) }
     );
-    expect(collect1.status).toBe(200);
-    const collectedJson = (await collect1.json()) as {
-      order: { payment: { status: PaymentStatus; reconciliationStatus: string } };
-    };
-    expect(collectedJson.order.payment.status).toBe(PaymentStatus.COLLECTED);
-    expect(collectedJson.order.payment.reconciliationStatus).toBe("RECONCILED");
+    expect(bypassCollect.status).toBe(403);
 
-    const collectDuplicate = await codCollectPost(
-      new NextRequest(`http://localhost:3000/api/delivery/${placed.order.id}/cod-collect`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", origin: "http://localhost:3000" },
-        body: JSON.stringify({ collectedAmountPaise: placed.order.pricing.totalPaise }),
-      }),
-      { params: Promise.resolve({ orderId: placed.order.id }) }
+    // Issue fresh customer OTP cleanly and complete delivery with exact COD
+    const custOtp = await deliveryPartnerService.regenerateCustomerDeliveryOtp(
+      { userId: user.id, email: user.email, name: user.name, role: UserRole.CUSTOMER },
+      placed.order.id
     );
-    expect(collectDuplicate.status).toBe(409);
+    const completed = await deliveryPartnerService.completeDeliveryWithOtpAndCod(
+      dpActor,
+      placed.order.id,
+      {
+        otp: custOtp.otp,
+        collectedAmountPaise: placed.order.pricing.totalPaise,
+      }
+    );
+    expect(completed.deliveryStatus).toBe("DELIVERED");
+    expect(completed.paymentStatus).toBe(PaymentStatus.COLLECTED);
+
+    await expect(
+      deliveryPartnerService.completeDeliveryWithOtpAndCod(dpActor, placed.order.id, {
+        otp: custOtp.otp,
+        collectedAmountPaise: placed.order.pricing.totalPaise,
+      })
+    ).rejects.toMatchObject({ code: "DUPLICATE_DELIVERY_COMPLETION", status: 409 });
   });
 
   it("handles concurrent cancellation vs fulfillment dispatch race safely and releases cancelled stock atomically", async () => {

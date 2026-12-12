@@ -1,3 +1,4 @@
+import { UserRole } from "@prisma/client";
 import { CustomerShell } from "@/components/customer/customer-shell";
 import { PrescriptionsView } from "@/components/customer/prescriptions-view";
 import { getEnv } from "@/lib/env";
@@ -7,7 +8,7 @@ import { prescriptionServerService } from "@/services/prescription.server";
 export const dynamic = "force-dynamic";
 
 export default async function PrescriptionsPage() {
-  const actor = await requirePageAuth("/prescriptions");
+  const actor = await requirePageAuth("/prescriptions", [UserRole.CUSTOMER]);
   const env = getEnv();
   const initialPrescriptions = await prescriptionServerService.listCustomerPrescriptions(
     actor.userId

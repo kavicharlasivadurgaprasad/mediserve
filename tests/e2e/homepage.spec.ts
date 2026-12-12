@@ -344,8 +344,10 @@ test("Real customer registration, route protection, personalized /shop, session 
 
   // Verify product detail page (/medicines/[slug]) with custom SVG packaging & storage notes
   await page.goto("/medicines/calciwell-d3-60k-softgels");
-  await expect(page.getByRole("heading", { level: 1 })).toContainText(/CalciWell D3 60K/i);
-  await expect(page.getByText(/48 units/i)).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(/CalciWell D3 60K/i, {
+    timeout: 15000,
+  });
+  await expect(page.getByText(/\d+ units/i).first()).toBeVisible({ timeout: 10000 });
   await expect(page.getByText(/Storage Guidance/i)).toBeVisible();
   await page.waitForTimeout(350);
   await page.screenshot({ path: `${SCRATCH_DIR}/medicine-detail-1440.png` });

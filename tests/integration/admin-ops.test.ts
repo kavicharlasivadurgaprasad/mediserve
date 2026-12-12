@@ -3,7 +3,6 @@ import crypto from "node:crypto";
 import bcrypt from "bcryptjs";
 import {
   CodSettlementStatus,
-  DeliveryStatus,
   MedicineForm,
   OrderStatus,
   PaymentMethod,
@@ -31,7 +30,7 @@ import { GET as cartGet } from "@/app/api/cart/route";
 import { prisma } from "@/lib/db";
 import { resetRateLimitStore } from "@/lib/rate-limit";
 import { checkoutServerService } from "@/services/checkout.server";
-import { deliveryServerService } from "@/services/delivery.server";
+import { deliveryPartnerService } from "@/services/delivery-partner.server";
 import { orderServerService } from "@/services/order.server";
 
 const mockAuth = vi.fn();
@@ -460,20 +459,19 @@ describe("Administrator control center RBAC, catalogue preservation, transaction
     );
     expect(premSettle.status).toBe(409);
 
-    // Partner dispatches, delivers & collects COD
+    // Partner accepts, confirms pickup, goes OUT_FOR_DELIVERY, verifies customer OTP & collects COD
     const dpActor = {
       userId: partnerId,
       name: "Partner Mani",
       email: "adm.test.dp@mediserve.test",
       role: UserRole.DELIVERY_PARTNER,
     };
-    await deliveryServerService.updateDeliveryStatus(dpActor, createdOrderId, {
-      toStatus: DeliveryStatus.OUT_FOR_DELIVERY,
-    });
-    await deliveryServerService.updateDeliveryStatus(dpActor, createdOrderId, {
-      toStatus: DeliveryStatus.DELIVERED,
-    });
-    await deliveryServerService.recordCodCollection(dpActor, createdOrderId, {
+    await deliveryPartnerService.acceptAssignment(dpActor, createdOrderId);
+    await deliveryPartnerService.confirmPharmacyPickup(dpActor, createdOrderId);
+    await deliveryPartnerService.startOutForDelivery(dpActor, createdOrderId);
+    const custOtpView = await orderServerService.getOrderDetail(custActor, createdOrderId);
+    await deliveryPartnerService.completeDeliveryWithOtpAndCod(dpActor, createdOrderId, {
+      otp: custOtpView.customerOtp!.otp!,
       collectedAmountPaise: pay.amountPaise,
     });
 

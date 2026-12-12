@@ -203,16 +203,14 @@ export function assertRoleCanTransitionOrder(
   if (role === UserRole.DELIVERY_PARTNER) {
     const allowedTargets: OrderStatus[] = [
       OrderStatus.OUT_FOR_DELIVERY,
-      OrderStatus.DELIVERED,
       OrderStatus.DELIVERY_FAILED,
-      OrderStatus.RETURNED,
     ];
     if (allowedTargets.includes(toStatus)) {
       return;
     }
     throw new AuthorizationError(
       "FORBIDDEN",
-      "Delivery partners may only update transit and delivery outcome statuses.",
+      "Delivery partners must use OTP verification to complete deliveries or submit exceptions.",
       403
     );
   }
