@@ -1,14 +1,14 @@
 import { redirect } from "next/navigation";
 import { LoginForm } from "@/components/auth/login-form";
-import { getOptionalActor } from "@/lib/rbac";
+import { getDefaultHomeForRole, getOptionalActor } from "@/lib/rbac";
 
 export const dynamic = "force-dynamic";
 
-function resolveSafeCallbackUrl(raw?: string): string {
+function resolveSafeCallbackUrl(raw?: string): { url: string; hasExplicitCallback: boolean } {
   if (!raw || !raw.startsWith("/") || raw.startsWith("//")) {
-    return "/shop";
+    return { url: "/shop", hasExplicitCallback: false };
   }
-  return raw;
+  return { url: raw, hasExplicitCallback: true };
 }
 
 export default async function LoginPage({
@@ -17,12 +17,14 @@ export default async function LoginPage({
   searchParams: Promise<{ callbackUrl?: string }>;
 }) {
   const resolved = await searchParams;
-  const safeCallbackUrl = resolveSafeCallbackUrl(resolved.callbackUrl);
+  const { url: safeCallbackUrl, hasExplicitCallback } = resolveSafeCallbackUrl(
+    resolved.callbackUrl
+  );
   const actor = await getOptionalActor();
 
   if (actor) {
-    redirect(safeCallbackUrl);
+    redirect(hasExplicitCallback ? safeCallbackUrl : getDefaultHomeForRole(actor.role));
   }
 
-  return <LoginForm callbackUrl={safeCallbackUrl} />;
+  return <LoginForm callbackUrl={safeCallbackUrl} hasExplicitCallback={hasExplicitCallback} />;
 }

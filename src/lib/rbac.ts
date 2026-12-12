@@ -81,6 +81,13 @@ export function assertOwnerOrRole(
   throw new AuthorizationError("FORBIDDEN", "Access denied for this resource.", 403);
 }
 
+export function getDefaultHomeForRole(role: UserRole): string {
+  if (role === UserRole.PHARMACIST) {
+    return "/pharmacist";
+  }
+  return "/shop";
+}
+
 export async function requirePageAuth(
   callbackPath: string,
   allowedRoles?: UserRole[]
@@ -90,7 +97,7 @@ export async function requirePageAuth(
     redirect(`/login?callbackUrl=${encodeURIComponent(callbackPath)}`);
   }
   if (allowedRoles && !allowedRoles.includes(actor.role)) {
-    redirect("/shop");
+    redirect(getDefaultHomeForRole(actor.role));
   }
   return actor;
 }

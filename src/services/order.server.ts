@@ -228,6 +228,7 @@ async function buildOrderDetailView(row: OrderDetailRow): Promise<OrderDetailVie
     })),
     canCancel: CUSTOMER_CANCELLABLE_ORDER_STATUSES.includes(row.status),
     cancellationReason: row.cancellationReason,
+    fulfillmentBlockedReason: row.fulfillmentBlockedReason,
     inventoryDeductedAt: row.inventoryDeductedAt ? row.inventoryDeductedAt.toISOString() : null,
     createdAt: row.createdAt.toISOString(),
     confirmedAt: row.confirmedAt ? row.confirmedAt.toISOString() : null,
@@ -1449,9 +1450,63 @@ export const orderServerService = {
       assertValidOrderTransition(order.status, input.toStatus);
       assertRoleCanTransitionOrder(actor.role, order.status, input.toStatus);
 
-      // Always revalidate linked prescription approval before pharmacy prep or dispatch
+      // Always revalidate linked prescription approval and batch eligibility before pharmacy prep or dispatch
       if (FULFILLMENT_RX_GATED_TARGET_STATUSES.includes(input.toStatus)) {
         await revalidateCommittedRxForOrderTx(tx, order, now);
+
+        const itemBatches = await tx.orderItem.findMany({
+          where: { orderId: order.id },
+          include: {
+            batch: {
+              select: {
+                id: true,
+                batchNumber: true,
+                isActive: true,
+                isQuarantined: true,
+                isRecalled: true,
+                expiryDate: true,
+              },
+            },
+            medicine: { select: { name: true, isActive: true } },
+          },
+        });
+        for (const item of itemBatches) {
+          if (!item.medicine.isActive) {
+            throw new DomainError(
+              "MEDICINE_INACTIVE",
+              `${item.medicine.name} is inactive and cannot be fulfilled.`,
+              409
+            );
+          }
+          if (!item.batch) {
+            throw new DomainError(
+              "BATCH_ALLOCATION_MISSING",
+              `Allocated inventory batch missing for ${item.medicine.name}.`,
+              409
+            );
+          }
+          if (item.batch.isRecalled) {
+            throw new DomainError(
+              "BATCH_UNSUITABLE_FOR_FULFILLMENT",
+              `Batch ${item.batch.batchNumber} (${item.medicine.name}) is recalled and blocked from fulfillment.`,
+              409
+            );
+          }
+          if (item.batch.isQuarantined) {
+            throw new DomainError(
+              "BATCH_UNSUITABLE_FOR_FULFILLMENT",
+              `Batch ${item.batch.batchNumber} (${item.medicine.name}) is quarantined and blocked from fulfillment.`,
+              409
+            );
+          }
+          if (!item.batch.isActive || item.batch.expiryDate <= now) {
+            throw new DomainError(
+              "BATCH_UNSUITABLE_FOR_FULFILLMENT",
+              `Batch ${item.batch.batchNumber} (${item.medicine.name}) is expired or inactive and cannot be packed or dispatched.`,
+              409
+            );
+          }
+        }
       }
 
       let physicalInventoryDeducted = false;
@@ -1485,6 +1540,13 @@ export const orderServerService = {
         where: { id: order.id },
         data: {
           status: input.toStatus,
+          ...(input.toStatus === OrderStatus.PROCESSING ? { fulfillmentBlockedReason: null } : {}),
+          ...(input.toStatus === OrderStatus.FULFILLMENT_BLOCKED
+            ? {
+                fulfillmentBlockedReason:
+                  note ?? "Fulfillment held pending prescription or inventory verification.",
+              }
+            : {}),
           ...(input.toStatus === OrderStatus.OUT_FOR_DELIVERY ? { dispatchedAt: now } : {}),
           ...(input.toStatus === OrderStatus.DELIVERED ? { deliveredAt: now } : {}),
           ...(input.toStatus === OrderStatus.CANCELLED ||

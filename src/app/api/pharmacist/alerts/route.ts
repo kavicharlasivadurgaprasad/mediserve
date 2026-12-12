@@ -1,0 +1,32 @@
+import { UserRole } from "@prisma/client";
+import { handleRouteError, jsonNoStore } from "@/lib/api-response";
+import { DomainError } from "@/lib/domain/errors";
+import { requireRole } from "@/lib/rbac";
+import { pharmacistAlertsQuerySchema } from "@/lib/validators/pharmacist";
+import { pharmacistServerService } from "@/services/pharmacist.server";
+
+export const dynamic = "force-dynamic";
+
+export async function GET(req: Request) {
+  try {
+    const actor = await requireRole([UserRole.PHARMACIST]);
+    const url = new URL(req.url);
+    const parsed = pharmacistAlertsQuerySchema.safeParse({
+      severity: url.searchParams.get("severity") ?? "ALL",
+      type: url.searchParams.get("type") ?? "ALL",
+    });
+
+    if (!parsed.success) {
+      throw new DomainError(
+        "INVALID_QUERY_PARAMS",
+        parsed.error.issues[0]?.message ?? "Invalid alert query parameters.",
+        400
+      );
+    }
+
+    const alerts = await pharmacistServerService.listOperationalAlerts(actor, parsed.data);
+    return jsonNoStore(alerts);
+  } catch (error) {
+    return handleRouteError(error, "GET /api/pharmacist/alerts");
+  }
+}

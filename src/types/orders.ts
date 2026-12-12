@@ -107,6 +107,7 @@ export interface OrderDetailView {
   timeline: OrderStatusTimelineEntry[];
   canCancel: boolean;
   cancellationReason: string | null;
+  fulfillmentBlockedReason: string | null;
   inventoryDeductedAt: string | null;
   createdAt: string;
   confirmedAt: string | null;

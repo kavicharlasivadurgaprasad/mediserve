@@ -450,6 +450,91 @@ export const prescriptionServerService = {
     return rows.map((r) => mapPrescriptionRow(r, true));
   },
 
+  async queryPharmacistQueue(
+    pharmacistId: string,
+    params: {
+      search?: string;
+      status?: "ALL" | PrescriptionStatus;
+      assignment?: "ALL" | "UNASSIGNED" | "MINE";
+      dateFrom?: string;
+      dateTo?: string;
+      page?: number;
+      pageSize?: number;
+    } = {}
+  ) {
+    const page = Math.max(1, params.page ?? 1);
+    const pageSize = Math.min(30, Math.max(1, params.pageSize ?? 10));
+    const where: Prisma.PrescriptionWhereInput = {};
+
+    if (params.status && params.status !== "ALL") {
+      where.status = params.status;
+    }
+    if (params.assignment === "UNASSIGNED") {
+      where.assignedPharmacistId = null;
+    } else if (params.assignment === "MINE") {
+      where.assignedPharmacistId = pharmacistId;
+    }
+    if (params.search && params.search.trim().length > 0) {
+      const q = params.search.trim();
+      where.OR = [
+        { referenceCode: { contains: q, mode: "insensitive" } },
+        { patientName: { contains: q, mode: "insensitive" } },
+        { doctorName: { contains: q, mode: "insensitive" } },
+      ];
+    }
+    if (params.dateFrom || params.dateTo) {
+      where.createdAt = {
+        ...(params.dateFrom ? { gte: new Date(`${params.dateFrom}T00:00:00.000Z`) } : {}),
+        ...(params.dateTo ? { lte: new Date(`${params.dateTo}T23:59:59.999Z`) } : {}),
+      };
+    }
+
+    const [
+      total,
+      rows,
+      allCount,
+      pendingCount,
+      underCount,
+      mineCount,
+      approvedCount,
+      resubmissionCount,
+      rejectedCount,
+    ] = await Promise.all([
+      prisma.prescription.count({ where }),
+      prisma.prescription.findMany({
+        where,
+        orderBy: [{ status: "asc" }, { createdAt: "desc" }],
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+        select: PRESCRIPTION_FULL_SELECT,
+      }),
+      prisma.prescription.count(),
+      prisma.prescription.count({ where: { status: PrescriptionStatus.PENDING_REVIEW } }),
+      prisma.prescription.count({ where: { status: PrescriptionStatus.UNDER_REVIEW } }),
+      prisma.prescription.count({ where: { assignedPharmacistId: pharmacistId } }),
+      prisma.prescription.count({ where: { status: PrescriptionStatus.APPROVED } }),
+      prisma.prescription.count({ where: { status: PrescriptionStatus.RESUBMISSION_REQUIRED } }),
+      prisma.prescription.count({ where: { status: PrescriptionStatus.REJECTED } }),
+    ]);
+
+    return {
+      items: rows.map((r) => mapPrescriptionRow(r, true)),
+      total,
+      page,
+      pageSize,
+      totalPages: Math.max(1, Math.ceil(total / pageSize)),
+      counts: {
+        all: allCount,
+        pendingReview: pendingCount,
+        underReview: underCount,
+        assignedToMe: mineCount,
+        approved: approvedCount,
+        resubmissionRequired: resubmissionCount,
+        rejected: rejectedCount,
+      },
+    };
+  },
+
   async getPrescriptionForActor(
     actor: AuthenticatedActor,
     prescriptionId: string,

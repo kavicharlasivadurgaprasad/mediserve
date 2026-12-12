@@ -23,6 +23,7 @@ const ORDER_STATUS_META: Record<
   CANCELLED_RX_REJECTED: { label: "Cancelled (Rx Rejected)", variant: "danger" },
   DELIVERY_FAILED: { label: "Delivery Failed", variant: "danger" },
   RETURNED: { label: "Returned", variant: "danger" },
+  FULFILLMENT_BLOCKED: { label: "Fulfillment Hold", variant: "danger" },
   EXPIRED: { label: "Expired", variant: "neutral" },
   REFUNDED: { label: "Refunded", variant: "neutral" },
 };

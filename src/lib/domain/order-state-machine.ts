@@ -27,24 +27,33 @@ const ALLOWED_ORDER_TRANSITIONS: Record<OrderStatus, ReadonlyArray<OrderStatus>>
     OrderStatus.PROCESSING,
     OrderStatus.PACKED,
     OrderStatus.PACKING,
+    OrderStatus.FULFILLMENT_BLOCKED,
     OrderStatus.CANCELLED,
     OrderStatus.CANCELLED_RX_REJECTED,
   ],
   PROCESSING: [
     OrderStatus.PACKED,
     OrderStatus.PACKING,
+    OrderStatus.FULFILLMENT_BLOCKED,
     OrderStatus.CANCELLED,
     OrderStatus.CANCELLED_RX_REJECTED,
   ],
   PACKING: [
     OrderStatus.PACKED,
     OrderStatus.READY_FOR_DISPATCH,
+    OrderStatus.FULFILLMENT_BLOCKED,
     OrderStatus.CANCELLED,
     OrderStatus.CANCELLED_RX_REJECTED,
   ],
   PACKED: [
     OrderStatus.READY_FOR_DISPATCH,
     OrderStatus.OUT_FOR_DELIVERY,
+    OrderStatus.FULFILLMENT_BLOCKED,
+    OrderStatus.CANCELLED,
+    OrderStatus.CANCELLED_RX_REJECTED,
+  ],
+  FULFILLMENT_BLOCKED: [
+    OrderStatus.PROCESSING,
     OrderStatus.CANCELLED,
     OrderStatus.CANCELLED_RX_REJECTED,
   ],
@@ -154,6 +163,7 @@ export function assertRoleCanTransitionOrder(
       OrderStatus.PACKING,
       OrderStatus.PACKED,
       OrderStatus.READY_FOR_DISPATCH,
+      OrderStatus.FULFILLMENT_BLOCKED,
       OrderStatus.CANCELLED_RX_REJECTED,
     ];
     if (allowedTargets.includes(toStatus)) {

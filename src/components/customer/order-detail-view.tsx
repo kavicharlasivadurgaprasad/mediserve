@@ -178,7 +178,8 @@ export function OrderDetailViewClient({ initialOrder }: { initialOrder: OrderDet
     order.status === OrderStatus.CANCELLED ||
     order.status === OrderStatus.CANCELLED_RX_REJECTED ||
     order.status === OrderStatus.DELIVERY_FAILED ||
-    order.status === OrderStatus.RETURNED;
+    order.status === OrderStatus.RETURNED ||
+    order.status === OrderStatus.FULFILLMENT_BLOCKED;
 
   return (
     <MotionConfig reducedMotion="user">
@@ -237,10 +238,13 @@ export function OrderDetailViewClient({ initialOrder }: { initialOrder: OrderDet
                   ? "Delivery Attempt Unsuccessful"
                   : order.status === OrderStatus.RETURNED
                     ? "Order Returned to Pharmacy"
-                    : "Order Cancelled"}
+                    : order.status === OrderStatus.FULFILLMENT_BLOCKED
+                      ? "Fulfillment Temporarily Held"
+                      : "Order Cancelled"}
               </p>
               <p className="mt-1 text-xs leading-relaxed text-rose-900">
                 {order.cancellationReason ??
+                  order.fulfillmentBlockedReason ??
                   order.delivery?.failureReason ??
                   "See timestamped audit log below for details."}
               </p>

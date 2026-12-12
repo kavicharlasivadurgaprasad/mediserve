@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { handleAuthError, requireAuth } from "@/lib/rbac";
+import { getDefaultHomeForRole, handleAuthError, requireAuth } from "@/lib/rbac";
 
 export async function GET() {
   try {
@@ -11,6 +11,7 @@ export async function GET() {
           name: actor.name,
           email: actor.email,
           role: actor.role,
+          defaultRedirect: getDefaultHomeForRole(actor.role),
         },
       },
       {

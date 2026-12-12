@@ -76,6 +76,7 @@ enum OrderStatus {
   CANCELLED_RX_REJECTED
   DELIVERY_FAILED
   RETURNED
+  FULFILLMENT_BLOCKED
   EXPIRED
   REFUNDED
 }
@@ -132,8 +133,9 @@ model User {
   orders                   Order[]                @relation("CustomerOrders")
   deliveryAssignments   DeliveryAssignment[] @relation("PartnerAssignments")
   deliveries            Delivery[]           @relation("DeliveryPartnerDeliveries")
-  collectedPayments     Payment[]            @relation("CollectedPayments")
-  auditLogs             AuditLog[]           @relation("ActorAuditLogs")
+  collectedPayments       Payment[]                @relation("CollectedPayments")
+  auditLogs               AuditLog[]               @relation("ActorAuditLogs")
+  staffNotificationReads  StaffNotificationRead[]  @relation("UserStaffNotificationReads")
 
   @@index([role])
 }
@@ -527,6 +529,8 @@ model Order {
   cancelledAt            DateTime?
   cancelledById          String?
   cancellationReason     String?
+  preparationChecklist   Json?
+  fulfillmentBlockedReason String?
   expiredAt              DateTime?
   createdAt              DateTime       @default(now())
   updatedAt              DateTime       @updatedAt
@@ -695,4 +699,36 @@ model AuditLog {
 
   @@index([entityType, entityId])
   @@index([actorId, createdAt])
+}
+
+model StaffNotification {
+  id           String   @id @default(cuid())
+  eventKey     String   @unique
+  audienceRole UserRole @default(PHARMACIST)
+  type         String
+  severity     String
+  title        String
+  message      String
+  entityType   String
+  entityId     String
+  href         String
+  createdAt    DateTime @default(now())
+
+  reads StaffNotificationRead[]
+
+  @@index([audienceRole, createdAt])
+  @@index([entityType, entityId])
+}
+
+model StaffNotificationRead {
+  id             String   @id @default(cuid())
+  notificationId String
+  userId         String
+  readAt         DateTime @default(now())
+
+  notification StaffNotification @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+  user         User              @relation("UserStaffNotificationReads", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([notificationId, userId])
+  @@index([userId, readAt])
 }

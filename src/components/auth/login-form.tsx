@@ -10,7 +10,13 @@ import { toast } from "sonner";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { loginSchema } from "@/lib/validators/auth";
 
-export function LoginForm({ callbackUrl }: { callbackUrl: string }) {
+export function LoginForm({
+  callbackUrl,
+  hasExplicitCallback = false,
+}: {
+  callbackUrl: string;
+  hasExplicitCallback?: boolean;
+}) {
   const router = useRouter();
   const prefersReduced = useReducedMotion();
   const [email, setEmail] = React.useState("");
@@ -56,7 +62,24 @@ export function LoginForm({ callbackUrl }: { callbackUrl: string }) {
       }
 
       toast.success("Signed in to MediServe");
-      router.replace(callbackUrl);
+      let destination = callbackUrl;
+      if (!hasExplicitCallback) {
+        try {
+          const meRes = await fetch("/api/auth/me", { cache: "no-store" });
+          if (meRes.ok) {
+            const meData = (await meRes.json()) as {
+              user?: { defaultRedirect?: string };
+            };
+            if (meData.user?.defaultRedirect) {
+              destination = meData.user.defaultRedirect;
+            }
+          }
+        } catch {
+          // Fall back safely to server-enforced default
+        }
+      }
+      router.replace(destination);
+      router.refresh();
     } catch {
       setFormError("Unable to reach the authentication service. Please try again.");
       setSubmitting(false);

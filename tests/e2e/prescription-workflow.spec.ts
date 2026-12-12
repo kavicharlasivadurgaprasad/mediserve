@@ -86,6 +86,8 @@ test("Customer uploads prescription, pharmacist approves TelmaFlow 40 (max 2), a
     .fill(process.env.SEED_DEMO_PASSWORD ?? "MediServe@2026");
   await pharmPage.getByRole("button", { name: /^Sign in$/i }).click();
   await expect(pharmPage).toHaveURL(/\/pharmacist$/, { timeout: 20000 });
+  await pharmPage.getByRole("link", { name: /^Prescriptions$/i }).click();
+  await expect(pharmPage).toHaveURL(/\/pharmacist\/prescriptions$/);
 
   await pharmPage.getByRole("button", { name: new RegExp(refCode!, "i") }).click();
   await pharmPage.getByRole("button", { name: /^Start Review$/i }).click();

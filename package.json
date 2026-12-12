@@ -19,7 +19,8 @@
     "test:integration": "node scripts/run-isolated-integration.mjs",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
-    "checkout:expire": "tsx scripts/expire-reservations.ts"
+    "checkout:expire": "tsx scripts/expire-reservations.ts",
+    "staff:provision-pharmacist": "tsx scripts/provision-pharmacist.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1188.0",

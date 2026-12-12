@@ -1,34 +1,25 @@
 import { UserRole } from "@prisma/client";
-import { CustomerShell } from "@/components/customer/customer-shell";
-import { PharmacistReviewPortal } from "@/components/pharmacist/pharmacist-review-portal";
+import { PharmacistOverviewDashboard } from "@/components/pharmacist/pharmacist-overview";
+import { PharmacistShell } from "@/components/pharmacist/pharmacist-shell";
 import { requirePageAuth } from "@/lib/rbac";
-import { catalogueServerService } from "@/services/catalogue.server";
-import { prescriptionServerService } from "@/services/prescription.server";
+import { pharmacistServerService } from "@/services/pharmacist.server";
 
 export const dynamic = "force-dynamic";
 
-export default async function PharmacistPortalPage() {
+export default async function PharmacistOverviewPage() {
   const actor = await requirePageAuth("/pharmacist", [UserRole.PHARMACIST]);
-
-  const [initialQueue, rxMedicinesRes] = await Promise.all([
-    prescriptionServerService.listPharmacistQueue(),
-    catalogueServerService.queryMedicines({ rx: "rx", page: 1, pageSize: 50 }),
-  ]);
+  const overview = await pharmacistServerService.getOverviewStats(actor);
 
   return (
-    <CustomerShell
-      breadcrumb="Pharmacist Review"
-      title="Prescription Verification Queue"
-      subtitle="Manually inspect uploaded customer prescriptions, stream private documents securely, and scope approved Rx medicines and quantities."
-      customerName={actor.name}
-      customerEmail={actor.email}
-      customerRole={actor.role}
+    <PharmacistShell
+      pharmacistName={actor.name}
+      pharmacistEmail={actor.email}
+      unreadNotifications={overview.unreadNotificationsCount}
+      breadcrumb="Dashboard Overview"
+      title="Clinical & Fulfillment Control Center"
+      subtitle="Monitor prescription verification queues, active Cash on Delivery preparation, FEFO inventory health, and batch expiry risks."
     >
-      <PharmacistReviewPortal
-        initialQueue={initialQueue}
-        rxMedicines={rxMedicinesRes.items}
-        currentPharmacistId={actor.userId}
-      />
-    </CustomerShell>
+      <PharmacistOverviewDashboard initialOverview={overview} />
+    </PharmacistShell>
   );
 }

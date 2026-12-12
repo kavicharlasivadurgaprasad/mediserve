@@ -72,6 +72,20 @@ npm run dev
 
 Open `http://127.0.0.1:3000`. Inspect PostgreSQL via `npx prisma studio` (`http://localhost:5555`).
 
+### 5. Controlled Pharmacist Provisioning (Development Only)
+
+Public registration (`/register`) always assigns `CUSTOMER`. Never assign privileged roles through public forms or publish default staff credentials in UI screens.
+
+To provision or rotate a synthetic `PHARMACIST` account safely from CLI:
+
+```bash
+PHARMACIST_PROVISION_PASSWORD="<StrongLocalPassword1!>" npm run staff:provision-pharmacist -- \
+  --email pharmacist.ops@mediserve.local \
+  --name "Dr. Ananya Rao"
+```
+
+After login at `/login`, `PHARMACIST` accounts redirect automatically to `/pharmacist` via server-verified session role checks, while `CUSTOMER` accounts redirect to `/shop`.
+
 ---
 
 ## Production Retention & Deletion Boundary
@@ -92,7 +106,15 @@ In a real healthcare production deployment (not this academic synthetic prototyp
 
 1. **Payment Architecture (COD First / Online Deferred):** Cash on Delivery (`CASH_ON_DELIVERY`) is the sole active checkout payment method (`POST /api/orders`); Razorpay/online gateways are deferred cleanly behind the extensible `Payment` ledger (`PaymentStatus.PENDING` at placement -> `COLLECTED` by authorized staff/partner only).
 2. **Order Placement & Inventory Consistency:** Confirming a COD order converts `StockReservation` from `ACTIVE` to `COMMITTED` (preventing expiration sweeps from releasing stock) and clears only purchased cart items. Physical `InventoryBatch.quantityAvailable` is deducted once idempotently at dispatch (`OUT_FOR_DELIVERY`).
-3. **Order Lifecycle & Cancellation Policy:** Authorized role progression runs `CONFIRMED -> PROCESSING -> PACKED -> READY_FOR_DISPATCH -> OUT_FOR_DELIVERY -> DELIVERED` (or `DELIVERY_FAILED` / `RETURNED`). Customers may cancel eligible orders prior to `READY_FOR_DISPATCH` (`POST /api/orders/[id]/cancel`), restoring committed reservations atomically. Post-dispatch failures require explicit authorized return inspection (`POST /api/delivery/[orderId]/return-inspection`) and never automatically restore sellable stock.
+3. **Order Lifecycle & Cancellation Policy:** Authorized role progression runs `CONFIRMED -> PROCESSING -> PACKED -> READY_FOR_DISPATCH -> OUT_FOR_DELIVERY -> DELIVERED` (or `FULFILLMENT_BLOCKED` / `DELIVERY_FAILED` / `RETURNED`). Customers may cancel eligible orders prior to `READY_FOR_DISPATCH` (`POST /api/orders/[id]/cancel`), restoring committed reservations atomically. Post-dispatch failures require explicit authorized return inspection (`POST /api/delivery/[orderId]/return-inspection`) and never automatically restore sellable stock.
+
+### Pharmacist Operations Portal (`/pharmacist/**`)
+
+- **Dashboard Overview (`/pharmacist`):** Real PostgreSQL KPIs, 7-day prescription upload/review activity chart, fulfillment pipeline breakdown, FEFO inventory health, and immutable `AuditLog` feed.
+- **Prescription Workbench (`/pharmacist/prescriptions`):** Search, status/assignment/date filters, pagination, `UNDER_REVIEW` concurrency lock, private MinIO streaming preview, scoped Rx medicine + max-quantity approval, rejection/resubmission, and audit history.
+- **Order Fulfillment & Preparation (`/pharmacist/orders`, `/pharmacist/orders/[id]`):** Filter/sort queue with minimized recipient labels, FEFO batch allocation inspection, live prescription & batch revalidation, persistent medicine preparation checklist, and pharmacist lifecycle actions (`PROCESSING`, `PACKED`, `READY_FOR_DISPATCH`, `FULFILLMENT_BLOCKED`, `CANCELLED_RX_REJECTED`). Pharmacists cannot mark orders delivered or collect COD cash.
+- **Inventory Ledger & Batch Details (`/pharmacist/inventory`, `/pharmacist/inventory/[slug]`):** Uses the exact checkout FEFO availability computation (`isActive && !isQuarantined && !isRecalled && expiryDate > now`), showing active temporary holds, committed orders, and batch audit trails. Product pricing and stock mutation controls remain restricted to `ADMIN`.
+- **Alerts & Deduplicated Notifications (`/pharmacist/alerts`, `/pharmacist/notifications`):** Development thresholds (`<= 15` low stock; `30 / 60 / 90` day expiry windows) and event-key deduplicated `StaffNotification` + per-pharmacist `StaffNotificationRead` tracking.
 
 ---
 

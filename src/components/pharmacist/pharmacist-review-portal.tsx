@@ -3,6 +3,8 @@
 import * as React from "react";
 import {
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   ClipboardCheck,
   ExternalLink,
   FileText,
@@ -11,6 +13,7 @@ import {
   Play,
   Plus,
   RefreshCw,
+  Search,
   ShieldAlert,
   ShieldCheck,
   Trash2,
@@ -20,10 +23,19 @@ import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import type { Medicine, PrescriptionStatusValue, PrescriptionView } from "@/types";
+import type { PaginatedPharmacistPrescriptions } from "@/types/pharmacist";
 
-type QueueTab = "NEEDS_REVIEW" | "UNDER_REVIEW" | "APPROVED" | "CLOSED" | "ALL";
+type QueueTab =
+  | "ALL"
+  | "PENDING_REVIEW"
+  | "UNDER_REVIEW"
+  | "APPROVED"
+  | "RESUBMISSION_REQUIRED"
+  | "REJECTED"
+  | "EXPIRED";
 
 const STATUS_BADGE: Record<
   PrescriptionStatusValue,
@@ -47,15 +59,39 @@ export function PharmacistReviewPortal({
   initialQueue,
   rxMedicines,
   currentPharmacistId,
+  initialSelectedRxId,
+  initialStatus = "ALL",
+  initialPagination,
 }: {
   initialQueue: PrescriptionView[];
   rxMedicines: Medicine[];
   currentPharmacistId: string;
+  initialSelectedRxId?: string;
+  initialStatus?: QueueTab;
+  initialPagination?: {
+    total: number;
+    page: number;
+    totalPages: number;
+    counts: PaginatedPharmacistPrescriptions["counts"];
+  };
 }) {
   const [queue, setQueue] = React.useState<PrescriptionView[]>(initialQueue);
-  const [activeTab, setActiveTab] = React.useState<QueueTab>("NEEDS_REVIEW");
+  const [activeTab, setActiveTab] = React.useState<QueueTab>(initialStatus);
+  const [assignment, setAssignment] = React.useState<"ALL" | "UNASSIGNED" | "MINE">("ALL");
+  const [searchInput, setSearchInput] = React.useState("");
+  const [appliedSearch, setAppliedSearch] = React.useState("");
+  const [dateFrom, setDateFrom] = React.useState("");
+  const [dateTo, setDateTo] = React.useState("");
+  const [page, setPage] = React.useState(initialPagination?.page ?? 1);
+  const [totalPages, setTotalPages] = React.useState(initialPagination?.totalPages ?? 1);
+  const [totalCount, setTotalCount] = React.useState(
+    initialPagination?.total ?? initialQueue.length
+  );
+  const [counts, setCounts] = React.useState(initialPagination?.counts ?? null);
+  const [loadingQueue, setLoadingQueue] = React.useState(false);
   const [selectedId, setSelectedId] = React.useState<string | null>(
-    initialQueue.find((r) => r.status === "PENDING_REVIEW" || r.status === "UNDER_REVIEW")?.id ??
+    (initialSelectedRxId && initialQueue.find((r) => r.id === initialSelectedRxId)?.id) ??
+      initialQueue.find((r) => r.status === "PENDING_REVIEW" || r.status === "UNDER_REVIEW")?.id ??
       initialQueue[0]?.id ??
       null
   );
@@ -68,28 +104,63 @@ export function PharmacistReviewPortal({
   const [internalNotes, setInternalNotes] = React.useState("");
   const [submitting, setSubmitting] = React.useState(false);
 
-  const filteredQueue = React.useMemo(() => {
-    switch (activeTab) {
-      case "NEEDS_REVIEW":
-        return queue.filter((r) => r.status === "PENDING_REVIEW" || r.status === "UNDER_REVIEW");
-      case "UNDER_REVIEW":
-        return queue.filter((r) => r.status === "UNDER_REVIEW");
-      case "APPROVED":
-        return queue.filter((r) => r.status === "APPROVED");
-      case "CLOSED":
-        return queue.filter(
-          (r) =>
-            r.status === "REJECTED" ||
-            r.status === "RESUBMISSION_REQUIRED" ||
-            r.status === "EXPIRED"
-        );
-      case "ALL":
-      default:
-        return queue;
-    }
-  }, [queue, activeTab]);
+  const fetchServerQueue = React.useCallback(
+    async (opts?: {
+      status?: QueueTab;
+      assignment?: "ALL" | "UNASSIGNED" | "MINE";
+      search?: string;
+      dateFrom?: string;
+      dateTo?: string;
+      page?: number;
+      silent?: boolean;
+    }) => {
+      setLoadingQueue(true);
+      try {
+        const sp = new URLSearchParams({
+          paginated: "1",
+          status: opts?.status ?? activeTab,
+          assignment: opts?.assignment ?? assignment,
+          page: String(opts?.page ?? page),
+          pageSize: "10",
+        });
+        const q = (opts?.search ?? appliedSearch).trim();
+        if (q) sp.set("search", q);
+        const df = opts?.dateFrom ?? dateFrom;
+        const dt = opts?.dateTo ?? dateTo;
+        if (df) sp.set("dateFrom", df);
+        if (dt) sp.set("dateTo", dt);
 
-  const activeRx = queue.find((r) => r.id === selectedId) ?? filteredQueue[0] ?? queue[0] ?? null;
+        const res = await fetch(`/api/pharmacist/prescriptions?${sp.toString()}`, {
+          cache: "no-store",
+        });
+        if (!res.ok) {
+          toast.error("Unable to load prescription queue");
+          return;
+        }
+        const data = (await res.json()) as PaginatedPharmacistPrescriptions;
+        setQueue(data.items);
+        setTotalPages(data.totalPages);
+        setTotalCount(data.total);
+        setPage(data.page);
+        setCounts(data.counts);
+        if (data.items.length > 0 && !data.items.some((r) => r.id === selectedId)) {
+          setSelectedId(data.items[0]!.id);
+        }
+        if (!opts?.silent) {
+          toast("Pharmacist queue updated");
+        }
+      } catch {
+        toast.error("Unable to refresh prescription queue");
+      } finally {
+        setLoadingQueue(false);
+      }
+    },
+    [activeTab, assignment, appliedSearch, dateFrom, dateTo, page, selectedId]
+  );
+
+  const filteredQueue = queue;
+
+  const activeRx = queue.find((r) => r.id === selectedId) ?? queue[0] ?? null;
   const activeDoc = activeRx?.documents.find((d) => d.isActive) ?? activeRx?.documents[0] ?? null;
 
   const isLockedByOther = Boolean(
@@ -166,15 +237,7 @@ export function PharmacistReviewPortal({
   };
 
   const refreshQueue = async () => {
-    try {
-      const res = await fetch("/api/pharmacist/prescriptions", { cache: "no-store" });
-      if (!res.ok) return;
-      const data = (await res.json()) as { prescriptions: PrescriptionView[] };
-      setQueue(data.prescriptions);
-      toast("Pharmacist queue refreshed");
-    } catch {
-      toast.error("Unable to refresh queue");
-    }
+    await fetchServerQueue({ silent: false });
   };
 
   const addMedicineRow = () => {
@@ -188,48 +251,144 @@ export function PharmacistReviewPortal({
 
   return (
     <div className="space-y-6">
-      {/* Queue Filter Tabs + Refresh */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#DCE6F2] bg-white p-3.5">
-        <div className="flex flex-wrap items-center gap-2">
-          {(
-            [
-              { id: "NEEDS_REVIEW", label: "Active Queue" },
-              { id: "UNDER_REVIEW", label: "Under Review" },
-              { id: "APPROVED", label: "Approved" },
-              { id: "CLOSED", label: "Resubmission / Rejected" },
-              { id: "ALL", label: "All" },
-            ] as const
-          ).map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setActiveTab(tab.id)}
-              className={cn(
-                "h-10 cursor-pointer rounded-xl px-4 text-xs font-semibold transition-colors",
-                activeTab === tab.id
-                  ? "bg-[#2563EB] text-white"
-                  : "bg-[#F8FAFC] text-slate-700 hover:bg-[#EEF4F8]"
-              )}
-            >
-              {tab.label}
-            </button>
-          ))}
+      {/* Search, Filters & Queue Controls */}
+      <div className="space-y-3 rounded-3xl border border-[#DCE6F2] bg-white p-4 shadow-2xs">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(
+              [
+                { id: "ALL", label: "All", count: counts?.all },
+                { id: "PENDING_REVIEW", label: "Pending Review", count: counts?.pendingReview },
+                { id: "UNDER_REVIEW", label: "Under Review", count: counts?.underReview },
+                { id: "APPROVED", label: "Approved", count: counts?.approved },
+                {
+                  id: "RESUBMISSION_REQUIRED",
+                  label: "Resubmission",
+                  count: counts?.resubmissionRequired,
+                },
+                { id: "REJECTED", label: "Rejected", count: counts?.rejected },
+              ] as const
+            ).map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => {
+                  setActiveTab(tab.id);
+                  void fetchServerQueue({ status: tab.id, page: 1, silent: true });
+                }}
+                className={cn(
+                  "inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold transition-colors",
+                  activeTab === tab.id
+                    ? "bg-[#2563EB] text-white"
+                    : "bg-[#F8FAFC] text-slate-700 hover:bg-[#EEF4F8]"
+                )}
+              >
+                <span>{tab.label}</span>
+                {typeof tab.count === "number" && (
+                  <span
+                    className={cn(
+                      "rounded-full px-1.5 py-0.5 text-[10px] tabular-nums",
+                      activeTab === tab.id
+                        ? "bg-white/20 text-white"
+                        : "bg-slate-200/70 text-slate-700"
+                    )}
+                  >
+                    {tab.count}
+                  </span>
+                )}
+              </button>
+            ))}
+          </div>
+
+          <Button type="button" variant="outline" size="sm" onClick={() => void refreshQueue()}>
+            <RefreshCw className={cn("h-3.5 w-3.5", loadingQueue && "animate-spin")} />
+            <span>Refresh Queue</span>
+          </Button>
         </div>
 
-        <Button type="button" variant="outline" size="sm" onClick={() => void refreshQueue()}>
-          <RefreshCw className="h-3.5 w-3.5" />
-          <span>Refresh Queue</span>
-        </Button>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            setAppliedSearch(searchInput);
+            void fetchServerQueue({ search: searchInput, page: 1, silent: true });
+          }}
+          className="grid grid-cols-1 gap-2.5 border-t border-slate-100 pt-3 sm:grid-cols-12"
+        >
+          <div className="relative sm:col-span-4">
+            <Search className="pointer-events-none absolute top-3 left-3 h-4 w-4 text-slate-400" />
+            <Input
+              aria-label="Search prescriptions"
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+              placeholder="Ref code, patient or doctor..."
+              className="h-10 bg-[#F8FAFC] pl-9 text-xs"
+            />
+          </div>
+          <div className="sm:col-span-3">
+            <select
+              aria-label="Filter assignment"
+              value={assignment}
+              onChange={(e) => {
+                const next = e.target.value as "ALL" | "UNASSIGNED" | "MINE";
+                setAssignment(next);
+                void fetchServerQueue({ assignment: next, page: 1, silent: true });
+              }}
+              className="h-10 w-full rounded-xl border border-[#DCE6F2] bg-[#F8FAFC] px-3 text-xs font-medium text-[#0F172A]"
+            >
+              <option value="ALL">All Assignments</option>
+              <option value="UNASSIGNED">Unassigned Only</option>
+              <option value="MINE">Assigned to Me ({counts?.assignedToMe ?? 0})</option>
+            </select>
+          </div>
+          <div className="sm:col-span-2">
+            <Input
+              type="date"
+              aria-label="Uploaded from date"
+              value={dateFrom}
+              onChange={(e) => {
+                setDateFrom(e.target.value);
+                void fetchServerQueue({ dateFrom: e.target.value, page: 1, silent: true });
+              }}
+              className="h-10 bg-[#F8FAFC] text-xs"
+            />
+          </div>
+          <div className="sm:col-span-2">
+            <Input
+              type="date"
+              aria-label="Uploaded to date"
+              value={dateTo}
+              onChange={(e) => {
+                setDateTo(e.target.value);
+                void fetchServerQueue({ dateTo: e.target.value, page: 1, silent: true });
+              }}
+              className="h-10 bg-[#F8FAFC] text-xs"
+            />
+          </div>
+          <Button type="submit" size="sm" className="h-10 sm:col-span-1">
+            Apply
+          </Button>
+        </form>
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* Left Queue Sidebar */}
         <div className="space-y-3 lg:col-span-4">
-          <p className="text-xs font-bold tracking-wider text-[#2563EB] uppercase">
-            Prescriptions ({filteredQueue.length})
-          </p>
+          <div className="flex items-center justify-between">
+            <p className="text-xs font-bold tracking-wider text-[#2563EB] uppercase">
+              Prescriptions ({totalCount})
+            </p>
+            <span className="text-[11px] text-slate-500 tabular-nums">
+              Page {page} of {totalPages}
+            </span>
+          </div>
 
-          {filteredQueue.length === 0 ? (
+          {loadingQueue ? (
+            <div className="space-y-2.5">
+              {Array.from({ length: 4 }).map((_, i) => (
+                <Skeleton key={i} className="h-24 rounded-2xl bg-white" />
+              ))}
+            </div>
+          ) : filteredQueue.length === 0 ? (
             <div className="rounded-3xl border border-dashed border-[#DCE6F2] bg-white p-8 text-center text-xs text-slate-500">
               No prescriptions match this filter.
             </div>
@@ -274,6 +433,34 @@ export function PharmacistReviewPortal({
               })}
             </div>
           )}
+
+          {totalPages > 1 && (
+            <div className="flex items-center justify-between rounded-2xl border border-[#DCE6F2] bg-white px-3 py-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={page <= 1 || loadingQueue}
+                onClick={() => void fetchServerQueue({ page: page - 1, silent: true })}
+              >
+                <ChevronLeft className="h-4 w-4" />
+                <span>Prev</span>
+              </Button>
+              <span className="text-xs font-medium text-slate-600 tabular-nums">
+                {page} / {totalPages}
+              </span>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={page >= totalPages || loadingQueue}
+                onClick={() => void fetchServerQueue({ page: page + 1, silent: true })}
+              >
+                <span>Next</span>
+                <ChevronRight className="h-4 w-4" />
+              </Button>
+            </div>
+          )}
         </div>
 
         {/* Right Split-Screen Review Inspector */}
@@ -304,9 +491,9 @@ export function PharmacistReviewPortal({
                     </span>
                   </div>
                   <p className="mt-1.5 text-xs text-slate-600">
-                    <strong>Patient:</strong> {activeRx.patientName} ({activeRx.customerEmail}) ·{" "}
-                    <strong>Doctor:</strong> {activeRx.doctorName} · <strong>Issued:</strong>{" "}
-                    {formatDate(activeRx.issuedAt)}
+                    <strong>Patient:</strong> {activeRx.patientName} · <strong>Doctor:</strong>{" "}
+                    {activeRx.doctorName} · <strong>Issued:</strong> {formatDate(activeRx.issuedAt)}{" "}
+                    · <strong>Valid Until:</strong> {formatDate(activeRx.expiresAt)}
                   </p>
                   {activeRx.customerNotes && (
                     <p className="mt-1 text-xs text-slate-500">
