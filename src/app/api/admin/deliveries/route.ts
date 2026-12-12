@@ -5,6 +5,7 @@ import {
   jsonNoStore,
   parseJsonBody,
 } from "@/lib/api-response";
+import { enforceRateLimit } from "@/lib/rate-limit";
 import { assertSameOriginRequest, requireRole } from "@/lib/rbac";
 import { adminDeliveryAssignSchema } from "@/lib/validators/admin";
 import { adminServerService } from "@/services/admin.server";
@@ -25,6 +26,12 @@ export async function POST(req: Request) {
   try {
     assertSameOriginRequest(req);
     const actor = await requireRole([UserRole.ADMIN]);
+    enforceRateLimit(
+      `admin:deliveries:${actor.userId}`,
+      60,
+      15 * 60_000,
+      "Admin dispatch assignment rate limit exceeded."
+    );
     const body = await parseJsonBody(req, adminDeliveryAssignSchema);
     const order = await adminServerService.assignDeliveryPartner(actor, body, {
       actorRole: actor.role,

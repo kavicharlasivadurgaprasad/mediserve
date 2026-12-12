@@ -46,8 +46,18 @@ jobs:
       - name: Run Vitest unit tests
         run: npm run test
 
-      - name: Run production npm audit check
-        run: npm audit --omit=dev --audit-level=critical || true
+      - name: Verify no secret files or leaked patterns are tracked
+        run: |
+          if git ls-files | grep -E '(^|/)\.env($|\.local$|\.production$)|\.pem$|\.key$'; then
+            echo "ERROR: Secret or private key file is tracked in git."
+            exit 1
+          fi
+          ! git grep -Pn "(AKIA[0-9A-Z]{16}|-----BEGIN (RSA |EC |OPENSSH |PGP )?PRIVATE KEY-----|rzp_live_[A-Za-z0-9]+|sk_live_[A-Za-z0-9]+|AIza[0-9A-Za-z\-_]{35}|ghp_[A-Za-z0-9]{36})" -- ':!package-lock.json'
+
+      - name: Run production npm audit gate (fail on critical, report all findings)
+        run: |
+          npm audit --omit=dev --audit-level=critical
+          npm audit --omit=dev || true
 
       - name: Validate Docker Compose syntax
         run: docker compose config --quiet

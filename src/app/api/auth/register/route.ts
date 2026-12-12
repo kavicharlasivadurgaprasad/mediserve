@@ -1,13 +1,20 @@
 import bcrypt from "bcryptjs";
 import { UserRole } from "@prisma/client";
 import { NextResponse } from "next/server";
-import { jsonError } from "@/lib/api-response";
+import { handleRouteError, jsonError, readBoundedJson } from "@/lib/api-response";
 import { prisma } from "@/lib/db";
 import { logger } from "@/lib/logger";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
+import { assertSameOriginRequest } from "@/lib/rbac";
 import { registerRequestSchema } from "@/lib/validators/auth";
 
 export async function POST(request: Request) {
+  try {
+    assertSameOriginRequest(request);
+  } catch (error) {
+    return handleRouteError(error, "POST /api/auth/register");
+  }
+
   const ipAddress = getClientIp(request.headers);
   const rateLimit = checkRateLimit(`auth:register:${ipAddress}`, 10, 15 * 60 * 1000);
 
@@ -23,9 +30,9 @@ export async function POST(request: Request) {
 
   let rawBody: unknown;
   try {
-    rawBody = await request.json();
-  } catch {
-    return jsonError("INVALID_JSON", "Request body must be valid JSON.", 400);
+    rawBody = await readBoundedJson(request, 16 * 1024);
+  } catch (error) {
+    return handleRouteError(error, "POST /api/auth/register");
   }
 
   const parsed = registerRequestSchema.safeParse(rawBody);

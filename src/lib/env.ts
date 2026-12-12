@@ -9,6 +9,7 @@ const serverEnvSchema = z
     LOG_LEVEL: z.enum(["debug", "info", "warn", "error"]).default("info"),
     DATABASE_URL: z.string().min(1).optional(),
     AUTH_SECRET: z.string().min(16).optional(),
+    DELIVERY_OTP_SECRET: z.string().min(16).optional(),
     AUTH_URL: z.string().url().optional(),
     AUTH_TRUST_HOST: z.enum(["true", "false"]).optional(),
     S3_ENDPOINT: z.string().url().optional(),
@@ -43,6 +44,12 @@ const serverEnvSchema = z
           message:
             "AUTH_SECRET (minimum 16 characters) is required when NEXT_PUBLIC_APP_MODE=full-stack",
         });
+      } else if (val.NODE_ENV === "production" && val.AUTH_SECRET.length < 32) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["AUTH_SECRET"],
+          message: "AUTH_SECRET must be at least 32 characters in production full-stack mode",
+        });
       }
     }
   });
@@ -58,6 +65,7 @@ export function parseEnv(input: Record<string, string | undefined>): ServerEnv {
     LOG_LEVEL: input.LOG_LEVEL,
     DATABASE_URL: input.DATABASE_URL || undefined,
     AUTH_SECRET: input.AUTH_SECRET || undefined,
+    DELIVERY_OTP_SECRET: input.DELIVERY_OTP_SECRET || undefined,
     AUTH_URL: input.AUTH_URL || undefined,
     AUTH_TRUST_HOST: input.AUTH_TRUST_HOST || undefined,
     S3_ENDPOINT: input.S3_ENDPOINT || undefined,

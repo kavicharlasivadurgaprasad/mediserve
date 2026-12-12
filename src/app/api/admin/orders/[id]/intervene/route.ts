@@ -6,6 +6,7 @@ import {
   parseJsonBody,
 } from "@/lib/api-response";
 import { DomainError } from "@/lib/domain/errors";
+import { enforceRateLimit } from "@/lib/rate-limit";
 import { assertSameOriginRequest, requireRole } from "@/lib/rbac";
 import { adminOrderInterventionSchema } from "@/lib/validators/admin";
 import { orderIdParamSchema } from "@/lib/validators/orders";
@@ -17,6 +18,12 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
   try {
     assertSameOriginRequest(req);
     const actor = await requireRole([UserRole.ADMIN]);
+    enforceRateLimit(
+      `admin:order-intervene:${actor.userId}`,
+      30,
+      15 * 60_000,
+      "Admin order intervention rate limit exceeded."
+    );
     const { id } = await context.params;
     const parsedId = orderIdParamSchema.safeParse(id);
     if (!parsedId.success) {

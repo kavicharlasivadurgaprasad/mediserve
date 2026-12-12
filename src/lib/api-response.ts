@@ -46,16 +46,52 @@ export function jsonNoStore<T>(data: T, status = 200): NextResponse<T> {
   });
 }
 
-export async function parseJsonBody<TSchema extends z.ZodTypeAny>(
+const DEFAULT_MAX_JSON_BYTES = 64 * 1024; // 64 KB
+
+export async function readBoundedJson(
   req: Request,
-  schema: TSchema
-): Promise<z.infer<TSchema>> {
-  let raw: unknown;
+  maxBytes: number = DEFAULT_MAX_JSON_BYTES
+): Promise<unknown> {
+  const contentLengthHeader = req.headers.get("content-length");
+  if (contentLengthHeader) {
+    const declaredLength = Number(contentLengthHeader);
+    if (Number.isFinite(declaredLength) && declaredLength > maxBytes) {
+      throw new DomainError(
+        "PAYLOAD_TOO_LARGE",
+        `Request payload exceeds the ${Math.round(maxBytes / 1024)} KB limit.`,
+        413
+      );
+    }
+  }
+
+  let rawText: string;
   try {
-    raw = await req.json();
+    rawText = await req.text();
   } catch {
     throw new DomainError("INVALID_JSON", "Malformed JSON request payload.", 400);
   }
+
+  if (Buffer.byteLength(rawText, "utf8") > maxBytes) {
+    throw new DomainError(
+      "PAYLOAD_TOO_LARGE",
+      `Request payload exceeds the ${Math.round(maxBytes / 1024)} KB limit.`,
+      413
+    );
+  }
+
+  try {
+    return JSON.parse(rawText) as unknown;
+  } catch {
+    throw new DomainError("INVALID_JSON", "Malformed JSON request payload.", 400);
+  }
+}
+
+export async function parseJsonBody<TSchema extends z.ZodTypeAny>(
+  req: Request,
+  schema: TSchema,
+  maxBytes: number = DEFAULT_MAX_JSON_BYTES
+): Promise<z.infer<TSchema>> {
+  const raw = await readBoundedJson(req, maxBytes);
 
   const parsed = schema.safeParse(raw);
   if (!parsed.success) {

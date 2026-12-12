@@ -145,3 +145,29 @@ export function isRoleAllowedForWorkspace(role: string, workspace: AuthWorkspace
 export function getWorkspaceDisplayName(workspace: AuthWorkspace): string {
   return WORKSPACE_CONFIG[workspace].badge;
 }
+
+export function sanitizeCallbackUrl(raw?: string | null): {
+  url: string;
+  hasExplicitCallback: boolean;
+} {
+  if (!raw || typeof raw !== "string") {
+    return { url: "/shop", hasExplicitCallback: false };
+  }
+  if (
+    !raw.startsWith("/") ||
+    raw.startsWith("//") ||
+    raw.includes("\\") ||
+    /[\r\n\t\0]/.test(raw)
+  ) {
+    return { url: "/shop", hasExplicitCallback: false };
+  }
+  try {
+    const parsed = new URL(raw, "http://mediserve.local");
+    if (parsed.origin !== "http://mediserve.local" || !parsed.pathname.startsWith("/")) {
+      return { url: "/shop", hasExplicitCallback: false };
+    }
+    return { url: `${parsed.pathname}${parsed.search}`, hasExplicitCallback: true };
+  } catch {
+    return { url: "/shop", hasExplicitCallback: false };
+  }
+}

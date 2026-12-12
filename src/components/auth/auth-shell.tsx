@@ -118,10 +118,10 @@ export function AuthShell({
             ).map((item) => (
               <li
                 key={item}
-                className="flex items-center gap-2 rounded-xl border border-[#7DD3FC]/15 bg-[#080D19]/55 px-3 py-2.5 text-[#E2E8F0]"
+                className="flex min-w-0 items-start gap-2 rounded-xl border border-[#7DD3FC]/15 bg-[#080D19]/55 px-3 py-2.5 text-[#E2E8F0]"
               >
-                <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#7DD3FC]" />
-                <span>{item}</span>
+                <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#7DD3FC]" />
+                <span className="min-w-0 [overflow-wrap:anywhere]">{item}</span>
               </li>
             ))}
           </ul>

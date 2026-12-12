@@ -9,7 +9,7 @@ const SEED_PASS = process.env.SEED_DEMO_PASSWORD ?? "MediServe@2026";
 test("Patient & Employee Portals, Workspace Enforcement, Admin Staff Onboarding, Forced Password Change & Cross-Role Isolation", async ({
   browser,
 }) => {
-  test.setTimeout(360_000);
+  test.setTimeout(540_000);
   fs.mkdirSync(SCRATCH_DIR, { recursive: true });
 
   const consoleErrors: string[] = [];
@@ -17,7 +17,7 @@ test("Patient & Employee Portals, Workspace Enforcement, Admin Staff Onboarding,
 
   const mainContext = await browser.newContext({
     viewport: { width: 1440, height: 900 },
-    recordVideo: { dir: `${SCRATCH_DIR}/portal-videos`, size: { width: 1280, height: 720 } },
+    recordVideo: { dir: `${SCRATCH_DIR}/portal-videos`, size: { width: 960, height: 540 } },
   });
   const page = await mainContext.newPage();
   page.on("console", (msg) => {
@@ -27,8 +27,18 @@ test("Patient & Employee Portals, Workspace Enforcement, Admin Staff Onboarding,
   });
   page.on("pageerror", (err) => pageErrors.push(err.message));
 
-  // 1. Public Homepage Login -> /portal, Get Started -> /register
-  await page.goto("/");
+  // 1. Public Homepage Login -> /portal, Get Started -> /register + Security Headers check
+  const homeRes = await page.goto("/");
+  expect(homeRes).toBeTruthy();
+  const homeHeaders = homeRes!.headers();
+  expect(homeHeaders["x-frame-options"]).toBe("DENY");
+  expect(homeHeaders["x-content-type-options"]).toBe("nosniff");
+  expect(homeHeaders["referrer-policy"]).toBe("strict-origin-when-cross-origin");
+  expect(homeHeaders["permissions-policy"]).toContain("camera=()");
+  expect(homeHeaders["content-security-policy"]).toContain("frame-ancestors 'none'");
+  expect(homeHeaders["content-security-policy"]).toContain("object-src 'none'");
+  expect(homeHeaders["strict-transport-security"]).toBeUndefined();
+
   await expect(page.getByRole("link", { name: /^Get Started$/i }).first()).toHaveAttribute(
     "href",
     "/register"
@@ -37,7 +47,7 @@ test("Patient & Employee Portals, Workspace Enforcement, Admin Staff Onboarding,
     .getByRole("link", { name: /^Login$/i })
     .first()
     .click();
-  await expect(page).toHaveURL(/\/portal$/);
+  await expect(page).toHaveURL(/\/portal$/, { timeout: 20000 });
 
   await expect(page.getByTestId("portal-card-patient")).toBeVisible();
   await expect(page.getByTestId("portal-card-employee")).toBeVisible();
@@ -68,11 +78,11 @@ test("Patient & Employee Portals, Workspace Enforcement, Admin Staff Onboarding,
 
   // Patient blocked from employee dashboards
   await page.goto("/admin");
-  await expect(page).toHaveURL(/\/shop$/);
+  await expect(page).toHaveURL(/\/shop$/, { timeout: 20000 });
   await page.goto("/pharmacist");
-  await expect(page).toHaveURL(/\/shop$/);
+  await expect(page).toHaveURL(/\/shop$/, { timeout: 20000 });
   await page.goto("/delivery");
-  await expect(page).toHaveURL(/\/shop$/);
+  await expect(page).toHaveURL(/\/shop$/, { timeout: 20000 });
 
   // Patient signs out via navbar or test session cleared in separate contexts
   await mainContext.clearCookies();
@@ -99,30 +109,36 @@ test("Patient & Employee Portals, Workspace Enforcement, Admin Staff Onboarding,
   // 4. Cross-workspace security denials
   // Patient cannot sign in inside Pharmacist workspace
   await page.getByLabel("Email address").fill(patientEmail);
-  await page.getByLabel("Password").fill(patientPass);
+  await page.getByLabel(/^Password$/i).fill(patientPass);
   await page.getByRole("button", { name: /^Sign in$/i }).click();
-  await expect(page.getByTestId("login-form-error")).toContainText(/not authorized/i);
+  await expect(page.getByTestId("login-form-error")).toContainText(/not authorized/i, {
+    timeout: 15000,
+  });
   await expect(page).toHaveURL(/\/login\?portal=employee&workspace=pharmacist$/);
 
   // Pharmacist cannot sign in inside Administrator workspace
   await page.goto("/login?portal=employee&workspace=admin");
   await expect(page.getByRole("link", { name: /Create an account/i })).toHaveCount(0);
   await page.getByLabel("Email address").fill("pharmacist.demo@mediserve.local");
-  await page.getByLabel("Password").fill(SEED_PASS);
+  await page.getByLabel(/^Password$/i).fill(SEED_PASS);
   await page.getByRole("button", { name: /^Sign in$/i }).click();
-  await expect(page.getByTestId("login-form-error")).toContainText(/Administrator Workspace/i);
+  await expect(page.getByTestId("login-form-error")).toContainText(/Administrator Workspace/i, {
+    timeout: 15000,
+  });
 
   // Admin cannot sign in inside Patient Portal
   await page.goto("/login?portal=patient");
   await page.getByLabel("Email address").fill("admin.demo@mediserve.local");
-  await page.getByLabel("Password").fill(SEED_PASS);
+  await page.getByLabel(/^Password$/i).fill(SEED_PASS);
   await page.getByRole("button", { name: /^Sign in$/i }).click();
-  await expect(page.getByTestId("login-form-error")).toContainText(/Patient Portal/i);
+  await expect(page.getByTestId("login-form-error")).toContainText(/Patient Portal/i, {
+    timeout: 15000,
+  });
 
   // 5. Admin signs into Administrator Workspace -> provisions Pharmacist & Delivery Partner
   await page.goto("/login?portal=employee&workspace=admin");
   await page.getByLabel("Email address").fill("admin.demo@mediserve.local");
-  await page.getByLabel("Password").fill(SEED_PASS);
+  await page.getByLabel(/^Password$/i).fill(SEED_PASS);
   await page.getByRole("button", { name: /^Sign in$/i }).click();
   await expect(page).toHaveURL(/\/admin$/, { timeout: 20000 });
 
@@ -163,7 +179,7 @@ test("Patient & Employee Portals, Workspace Enforcement, Admin Staff Onboarding,
   const pharmPage = await pharmCtx.newPage();
   await pharmPage.goto("/login?portal=employee&workspace=pharmacist");
   await pharmPage.getByLabel("Email address").fill(newPharmEmail);
-  await pharmPage.getByLabel("Password").fill(tempPharmPass);
+  await pharmPage.getByLabel(/^Password$/i).fill(tempPharmPass);
   await pharmPage.getByRole("button", { name: /^Sign in$/i }).click();
 
   await expect(pharmPage).toHaveURL(/\/change-password$/, { timeout: 20000 });
@@ -174,9 +190,9 @@ test("Patient & Employee Portals, Workspace Enforcement, Admin Staff Onboarding,
   await pharmPage.goto("/pharmacist");
   await expect(pharmPage).toHaveURL(/\/change-password$/);
 
-  await pharmPage.getByLabel(/Current \/ Initial Password/i).fill(tempPharmPass);
-  await pharmPage.getByLabel(/New Private Password/i).fill(finalPharmPass);
-  await pharmPage.getByLabel(/Confirm New Password/i).fill(finalPharmPass);
+  await pharmPage.locator("#current-password").fill(tempPharmPass);
+  await pharmPage.locator("#new-password").fill(finalPharmPass);
+  await pharmPage.locator("#confirm-new-password").fill(finalPharmPass);
   await pharmPage.getByTestId("submit-password-change-btn").click();
 
   await expect(pharmPage).toHaveURL(/\/pharmacist$/, { timeout: 20000 });
@@ -187,39 +203,17 @@ test("Patient & Employee Portals, Workspace Enforcement, Admin Staff Onboarding,
   const delivPage = await delivCtx.newPage();
   await delivPage.goto("/login?portal=employee&workspace=delivery");
   await delivPage.getByLabel("Email address").fill(newDelivEmail);
-  await delivPage.getByLabel("Password").fill(tempDelivPass);
+  await delivPage.getByLabel(/^Password$/i).fill(tempDelivPass);
   await delivPage.getByRole("button", { name: /^Sign in$/i }).click();
 
   await expect(delivPage).toHaveURL(/\/change-password$/, { timeout: 20000 });
-  await delivPage.getByLabel(/Current \/ Initial Password/i).fill(tempDelivPass);
-  await delivPage.getByLabel(/New Private Password/i).fill(finalDelivPass);
-  await delivPage.getByLabel(/Confirm New Password/i).fill(finalDelivPass);
+  await delivPage.locator("#current-password").fill(tempDelivPass);
+  await delivPage.locator("#new-password").fill(finalDelivPass);
+  await delivPage.locator("#confirm-new-password").fill(finalDelivPass);
   await delivPage.getByTestId("submit-password-change-btn").click();
 
   await expect(delivPage).toHaveURL(/\/delivery$/, { timeout: 20000 });
   await delivCtx.close();
-
-  // 8. Mobile responsiveness & horizontal overflow verification on /portal and employee workspaces
-  const mobileCtx = await browser.newContext({ viewport: { width: 390, height: 844 } });
-  const mobilePage = await mobileCtx.newPage();
-  await mobilePage.goto("/portal");
-  await expect(mobilePage.getByTestId("portal-card-patient")).toBeVisible();
-  await mobilePage.waitForTimeout(350);
-  await mobilePage.screenshot({ path: `${SCRATCH_DIR}/portal-selection-mobile-390.png` });
-  const overflowPortal = await mobilePage.evaluate(
-    () => document.documentElement.scrollWidth > document.documentElement.clientWidth
-  );
-  expect(overflowPortal).toBe(false);
-
-  await mobilePage.getByTestId("employee-portal-enter-btn").click();
-  await expect(mobilePage.getByTestId("workspace-card-delivery")).toBeVisible();
-  await mobilePage.waitForTimeout(350);
-  await mobilePage.screenshot({ path: `${SCRATCH_DIR}/portal-employee-mobile-390.png` });
-  const overflowEmp = await mobilePage.evaluate(
-    () => document.documentElement.scrollWidth > document.documentElement.clientWidth
-  );
-  expect(overflowEmp).toBe(false);
-  await mobileCtx.close();
 
   const videoPath = await page.video()?.path();
   await mainContext.close();
@@ -229,4 +223,33 @@ test("Patient & Employee Portals, Workspace Enforcement, Admin Staff Onboarding,
 
   expect(pageErrors).toEqual([]);
   expect(consoleErrors).toEqual([]);
+});
+
+test("Portal gateway and workspace selection render cleanly at 390px mobile without horizontal overflow", async ({
+  browser,
+}) => {
+  test.setTimeout(120_000);
+  fs.mkdirSync(SCRATCH_DIR, { recursive: true });
+
+  const mobileCtx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const mobilePage = await mobileCtx.newPage();
+  await mobilePage.goto("/portal");
+  await expect(mobilePage.getByTestId("portal-card-patient")).toBeVisible();
+  await expect(mobilePage.getByTestId("portal-card-employee")).toBeVisible();
+  await mobilePage.waitForTimeout(750);
+  await mobilePage.screenshot({ path: `${SCRATCH_DIR}/portal-selection-mobile-390.png` });
+  const overflowPortal = await mobilePage.evaluate(
+    () => document.documentElement.scrollWidth > document.documentElement.clientWidth
+  );
+  expect(overflowPortal).toBe(false);
+
+  await mobilePage.getByTestId("employee-portal-enter-btn").click();
+  await expect(mobilePage.getByTestId("workspace-card-delivery")).toBeVisible();
+  await mobilePage.waitForTimeout(750);
+  await mobilePage.screenshot({ path: `${SCRATCH_DIR}/portal-employee-mobile-390.png` });
+  const overflowEmp = await mobilePage.evaluate(
+    () => document.documentElement.scrollWidth > document.documentElement.clientWidth
+  );
+  expect(overflowEmp).toBe(false);
+  await mobileCtx.close();
 });

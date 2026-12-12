@@ -6,6 +6,7 @@ import {
   parseJsonBody,
 } from "@/lib/api-response";
 import { DomainError } from "@/lib/domain/errors";
+import { enforceRateLimit } from "@/lib/rate-limit";
 import { assertSameOriginRequest, requireRole } from "@/lib/rbac";
 import { adminInventoryFlagSchema } from "@/lib/validators/admin";
 import { entityIdParamSchema } from "@/lib/validators/customer";
@@ -17,6 +18,12 @@ export async function POST(req: Request, context: { params: Promise<{ batchId: s
   try {
     assertSameOriginRequest(req);
     const actor = await requireRole([UserRole.ADMIN]);
+    enforceRateLimit(
+      `admin:inventory-flag:${actor.userId}`,
+      60,
+      15 * 60_000,
+      "Inventory flag rate limit exceeded."
+    );
     const { batchId } = await context.params;
     const parsedId = entityIdParamSchema.safeParse(batchId);
     if (!parsedId.success) {
