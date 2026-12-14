@@ -76,7 +76,6 @@ export function getPrescriptionStorage(): StorageProvider {
           Key: key,
           Body: body,
           ContentType: contentType,
-          ACL: "private",
           Metadata: {
             sha256,
             classification: "private-prescription",
@@ -133,6 +132,10 @@ export function getPrescriptionStorage(): StorageProvider {
   };
 
   return cachedStorageProvider;
+}
+
+export function resetPrescriptionStorageCache(): void {
+  cachedStorageProvider = null;
 }
 
 /**

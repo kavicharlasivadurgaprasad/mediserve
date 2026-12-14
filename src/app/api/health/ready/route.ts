@@ -64,13 +64,17 @@ export async function GET(): Promise<NextResponse> {
     databaseOk = false;
   }
 
-  let storageStatus: "ok" | "error" | "skipped" = "skipped";
-  if (env.S3_ENDPOINT || env.S3_ACCESS_KEY_ID) {
-    const ready = await checkStorageBucketsReady(READINESS_TIMEOUT_MS);
-    storageStatus = ready ? "ok" : "error";
+  let storageStatus: "ok" | "error" | "disabled" = "disabled";
+  if (env.S3_ENABLED === "true") {
+    try {
+      const ready = await checkStorageBucketsReady(READINESS_TIMEOUT_MS);
+      storageStatus = ready ? "ok" : "error";
+    } catch {
+      storageStatus = "error";
+    }
   }
 
-  const ready = databaseOk && storageStatus !== "error";
+  const ready = databaseOk && storageStatus === "ok";
 
   return NextResponse.json(
     {

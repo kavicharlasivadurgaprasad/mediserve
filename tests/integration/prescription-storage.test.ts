@@ -10,6 +10,7 @@ if (fs.existsSync(envPath) && typeof process.loadEnvFile === "function") {
   process.loadEnvFile(envPath);
 }
 
+import { GET as readyGet } from "@/app/api/health/ready/route";
 import { prisma } from "@/lib/db";
 import { getPrescriptionStorage } from "@/lib/storage/s3-storage";
 import { cartServerService } from "@/services/cart.server";
@@ -487,5 +488,14 @@ describe("MinIO S3 storage, prescription workflow, RBAC, and cart eligibility", 
         },
       })
     ).rejects.toThrow(/not permitted/i);
+
+    const readyRes = await readyGet();
+    expect(readyRes.status).toBe(200);
+    const readyBody = (await readyRes.json()) as {
+      status: string;
+      checks: { database: string; storage: string };
+    };
+    expect(readyBody.status).toBe("ready");
+    expect(readyBody.checks).toEqual({ database: "ok", storage: "ok" });
   });
 });

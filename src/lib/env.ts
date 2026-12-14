@@ -14,6 +14,7 @@ const serverEnvSchema = z
     AUTH_TRUST_HOST: z.enum(["true", "false"]).optional(),
     S3_ENDPOINT: z.string().url().optional(),
     S3_REGION: z.string().min(1).default("ap-south-1"),
+    S3_ENABLED: z.enum(["true", "false"]).default("true"),
     S3_BUCKET: z.string().min(1).default("mediserve-prescriptions-dev"),
     PRODUCT_ASSETS_BUCKET: z.string().min(1).default("mediserve-product-assets-dev"),
     S3_ACCESS_KEY_ID: z.string().min(1).optional(),
@@ -53,6 +54,15 @@ const serverEnvSchema = z
         });
       }
     }
+
+    if (Boolean(val.S3_ACCESS_KEY_ID) !== Boolean(val.S3_SECRET_ACCESS_KEY)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: [val.S3_ACCESS_KEY_ID ? "S3_SECRET_ACCESS_KEY" : "S3_ACCESS_KEY_ID"],
+        message:
+          "S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY must either both be set (static credentials) or both be omitted (AWS IAM default credential chain)",
+      });
+    }
   });
 
 export type ServerEnv = z.infer<typeof serverEnvSchema>;
@@ -71,11 +81,12 @@ export function parseEnv(input: Record<string, string | undefined>): ServerEnv {
     AUTH_TRUST_HOST: input.AUTH_TRUST_HOST || undefined,
     S3_ENDPOINT: input.S3_ENDPOINT || undefined,
     S3_REGION: input.S3_REGION || undefined,
+    S3_ENABLED: input.S3_ENABLED || undefined,
     S3_BUCKET: input.S3_BUCKET || undefined,
     PRODUCT_ASSETS_BUCKET: input.PRODUCT_ASSETS_BUCKET || undefined,
     S3_ACCESS_KEY_ID: input.S3_ACCESS_KEY_ID || undefined,
     S3_SECRET_ACCESS_KEY: input.S3_SECRET_ACCESS_KEY || undefined,
-    S3_FORCE_PATH_STYLE: input.S3_FORCE_PATH_STYLE || undefined,
+    S3_FORCE_PATH_STYLE: input.S3_FORCE_PATH_STYLE || (input.S3_ENDPOINT ? "true" : "false"),
     PRESCRIPTION_MAX_BYTES: input.PRESCRIPTION_MAX_BYTES || undefined,
     PG_POOL_MAX: input.PG_POOL_MAX || undefined,
     CHECKOUT_RESERVATION_MINUTES: input.CHECKOUT_RESERVATION_MINUTES || undefined,
@@ -99,4 +110,8 @@ export function getEnv(): ServerEnv {
     cachedEnv = parseEnv(process.env);
   }
   return cachedEnv;
+}
+
+export function resetEnvCache(): void {
+  cachedEnv = null;
 }
