@@ -1,11 +1,9 @@
 import { expect, test } from "@playwright/test";
-
-const SCRATCH_DIR =
-  "/home/rgukt/.gemini/antigravity/brain/5b2d0630-a815-4fa6-a43f-a5c0ccef7c11/scratch";
+import { saveTestScreenshot } from "./helpers/artifacts";
 
 test("Checkout enforces auth, supports inline address + FEFO reservation countdown recovery, blocks unapproved Rx, and releases cancelled stock", async ({
   browser,
-}) => {
+}, testInfo) => {
   test.setTimeout(180_000);
 
   // 1. Unauthenticated user redirected to /login
@@ -65,7 +63,7 @@ test("Checkout enforces auth, supports inline address + FEFO reservation countdo
   await expect(page.getByText("18 MG Road, Ashok Nagar")).toBeVisible();
 
   await page.waitForTimeout(300);
-  await page.screenshot({ path: `${SCRATCH_DIR}/checkout-draft-1440.png` });
+  await saveTestScreenshot(page, testInfo, "checkout-draft-1440.png");
 
   // Reserve FEFO stock cleanly
   await page.getByTestId("reserve-stock-checkout-btn").click();
@@ -80,7 +78,7 @@ test("Checkout enforces auth, supports inline address + FEFO reservation countdo
   await expect(page.getByTestId("place-cod-order-btn")).toBeEnabled();
 
   await page.waitForTimeout(300);
-  await page.screenshot({ path: `${SCRATCH_DIR}/checkout-reserved-1440.png` });
+  await saveTestScreenshot(page, testInfo, "checkout-reserved-1440.png");
 
   // Reload page to verify reservation & timer survive page refresh
   await page.reload();
@@ -94,7 +92,7 @@ test("Checkout enforces auth, supports inline address + FEFO reservation countdo
     () => document.documentElement.scrollWidth > document.documentElement.clientWidth + 2
   );
   expect(mobileOverflow).toBe(false);
-  await page.screenshot({ path: `${SCRATCH_DIR}/checkout-reserved-390.png` });
+  await saveTestScreenshot(page, testInfo, "checkout-reserved-390.png");
 
   // Cancel checkout and verify stock released cleanly
   await page.setViewportSize({ width: 1440, height: 900 });

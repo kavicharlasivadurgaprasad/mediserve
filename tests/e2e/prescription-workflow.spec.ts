@@ -1,7 +1,5 @@
 import { expect, test } from "@playwright/test";
-
-const SCRATCH_DIR =
-  "/home/rgukt/.gemini/antigravity/brain/5b2d0630-a815-4fa6-a43f-a5c0ccef7c11/scratch";
+import { saveTestScreenshot } from "./helpers/artifacts";
 
 const VALID_PNG_BYTES = Buffer.from([
   0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
@@ -13,7 +11,7 @@ const VALID_PNG_BYTES = Buffer.from([
 
 test("Customer uploads prescription, pharmacist approves TelmaFlow 40 (max 2), and cart Rx eligibility enforces qty bounds", async ({
   browser,
-}) => {
+}, testInfo) => {
   test.setTimeout(240_000);
 
   // 1. Register Customer A
@@ -68,7 +66,7 @@ test("Customer uploads prescription, pharmacist approves TelmaFlow 40 (max 2), a
   expect(refCode).toBeTruthy();
 
   await customerPage.waitForTimeout(300);
-  await customerPage.screenshot({ path: `${SCRATCH_DIR}/rx-customer-upload-1440.png` });
+  await saveTestScreenshot(customerPage, testInfo, "rx-customer-upload-1440.png");
 
   // Verify unauthorized customer cannot view /pharmacist
   await customerPage.goto("/pharmacist");
@@ -104,7 +102,7 @@ test("Customer uploads prescription, pharmacist approves TelmaFlow 40 (max 2), a
   await pharmPage.getByLabel(/Patient-Visible Feedback/i).fill("Verified 2 strips TelmaFlow 40.");
 
   await pharmPage.waitForTimeout(300);
-  await pharmPage.screenshot({ path: `${SCRATCH_DIR}/rx-pharmacist-review-1440.png` });
+  await saveTestScreenshot(pharmPage, testInfo, "rx-pharmacist-review-1440.png");
 
   await pharmPage.getByRole("button", { name: /Approve Selected Medicines/i }).click();
   await expect(pharmPage.getByText(/Status transitioned to APPROVED/i)).toBeVisible({
@@ -126,7 +124,7 @@ test("Customer uploads prescription, pharmacist approves TelmaFlow 40 (max 2), a
     customerPage.getByRole("link", { name: /Continue to Checkout Review/i })
   ).toBeVisible({ timeout: 10000 });
   await customerPage.waitForTimeout(300);
-  await customerPage.screenshot({ path: `${SCRATCH_DIR}/rx-cart-eligible-1440.png` });
+  await saveTestScreenshot(customerPage, testInfo, "rx-cart-eligible-1440.png");
 
   await customerPage.goto("/checkout");
   await expect(customerPage.getByTestId("checkout-rx-gate-panel")).toContainText(/Approved/i);
@@ -145,7 +143,7 @@ test("Customer uploads prescription, pharmacist approves TelmaFlow 40 (max 2), a
     customerPage.getByRole("button", { name: /Pharmacist Approval Required/i })
   ).toBeDisabled();
   await customerPage.waitForTimeout(300);
-  await customerPage.screenshot({ path: `${SCRATCH_DIR}/rx-cart-excess-blocked-1440.png` });
+  await saveTestScreenshot(customerPage, testInfo, "rx-cart-excess-blocked-1440.png");
 
   await customerCtx.close();
   await pharmCtx.close();

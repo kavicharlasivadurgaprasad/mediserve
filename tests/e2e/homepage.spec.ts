@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { ensureArtifactDir, saveTestScreenshot } from "./helpers/artifacts";
 
 const VIEWPORTS = [
   { name: "desktop-1440", width: 1440, height: 900 },
@@ -6,9 +7,6 @@ const VIEWPORTS = [
   { name: "tablet-768", width: 768, height: 1024 },
   { name: "mobile-390", width: 390, height: 844 },
 ];
-
-const SCRATCH_DIR =
-  "/home/rgukt/.gemini/antigravity/brain/5b2d0630-a815-4fa6-a43f-a5c0ccef7c11/scratch";
 
 const CAPTURE_STOPS = [0, 10, 25, 45, 60, 75, 90, 100];
 
@@ -30,11 +28,12 @@ test("GET /api/health returns healthy non-sensitive database-verified payload", 
 
 test("5-scene Sapphire Crystal scroll sequence captures 0-100% screenshots, plays reverse scroll, and records video", async ({
   browser,
-}) => {
+}, testInfo) => {
   test.setTimeout(360_000);
+  const videoDir = await ensureArtifactDir(testInfo, "videos");
   const context = await browser.newContext({
     viewport: { width: 1440, height: 900 },
-    recordVideo: { dir: `${SCRATCH_DIR}/videos`, size: { width: 800, height: 500 } },
+    recordVideo: { dir: videoDir, size: { width: 800, height: 500 } },
   });
   const page = await context.newPage();
 
@@ -81,9 +80,11 @@ test("5-scene Sapphire Crystal scroll sequence captures 0-100% screenshots, play
     }).toPass({ timeout: 5000 });
 
     await page.waitForTimeout(480);
-    const frame = await page.screenshot({
-      path: `${SCRATCH_DIR}/scene-${String(pct).padStart(2, "0")}.png`,
-    });
+    const frame = await saveTestScreenshot(
+      page,
+      testInfo,
+      `scene-${String(pct).padStart(2, "0")}.png`
+    );
     capturedFrames.push(frame);
   }
 
@@ -153,11 +154,12 @@ test("WebGL fallback and reduced-motion accessibility preserve navigation and re
 
 test("Real customer registration, route protection, personalized /shop, session persistence, logout, and login work end-to-end", async ({
   browser,
-}) => {
+}, testInfo) => {
   test.setTimeout(300_000);
+  const videoDir = await ensureArtifactDir(testInfo, "videos");
   const context = await browser.newContext({
     viewport: { width: 1440, height: 900 },
-    recordVideo: { dir: `${SCRATCH_DIR}/videos`, size: { width: 800, height: 500 } },
+    recordVideo: { dir: videoDir, size: { width: 800, height: 500 } },
   });
   const page = await context.newPage();
 
@@ -188,7 +190,7 @@ test("Real customer registration, route protection, personalized /shop, session 
     0
   );
   await page.waitForTimeout(450);
-  await page.screenshot({ path: `${SCRATCH_DIR}/auth-login-1440.png` });
+  await saveTestScreenshot(page, testInfo, "auth-login-1440.png");
 
   // Verify validation & password visibility toggle on /login
   await page.getByRole("button", { name: /^Sign in$/i }).click();
@@ -203,7 +205,7 @@ test("Real customer registration, route protection, personalized /shop, session 
     0
   );
   await page.waitForTimeout(450);
-  await page.screenshot({ path: `${SCRATCH_DIR}/auth-register-1440.png` });
+  await saveTestScreenshot(page, testInfo, "auth-register-1440.png");
 
   // 2. Register a brand-new real customer via /register
   const uniqueEmail = `ananya.verma.${Date.now()}@mediserve.test`;
@@ -235,16 +237,16 @@ test("Real customer registration, route protection, personalized /shop, session 
   expect(meBody.user.role).toBe("CUSTOMER");
 
   await page.waitForTimeout(450);
-  await page.screenshot({ path: `${SCRATCH_DIR}/shop-hero-1440.png` });
+  await saveTestScreenshot(page, testInfo, "shop-hero-1440.png");
 
   // Verify hero, category, and Rx studio visuals render cleanly with naturalWidth > 0
   await page.locator("#categories").scrollIntoViewIfNeeded();
   await page.waitForTimeout(400);
-  await page.screenshot({ path: `${SCRATCH_DIR}/shop-categories-1440.png` });
+  await saveTestScreenshot(page, testInfo, "shop-categories-1440.png");
 
   await page.locator("#rx-verification").scrollIntoViewIfNeeded();
   await page.waitForTimeout(400);
-  await page.screenshot({ path: `${SCRATCH_DIR}/shop-rx-1440.png` });
+  await saveTestScreenshot(page, testInfo, "shop-rx-1440.png");
 
   const brokenShopImgs = await page.evaluate(() =>
     Array.from(document.querySelectorAll("img"))
@@ -275,7 +277,7 @@ test("Real customer registration, route protection, personalized /shop, session 
 
   await page.locator("#featured-products").scrollIntoViewIfNeeded();
   await page.waitForTimeout(400);
-  await page.screenshot({ path: `${SCRATCH_DIR}/shop-catalogue-1440.png` });
+  await saveTestScreenshot(page, testInfo, "shop-catalogue-1440.png");
 
   await page
     .locator("#featured-products")
@@ -288,7 +290,7 @@ test("Real customer registration, route protection, personalized /shop, session 
   await page.getByRole("button", { name: /Open cart drawer/i }).click();
   await expect(page.getByRole("heading", { name: /Your Care Cart/i })).toBeVisible();
   await page.waitForTimeout(350);
-  await page.screenshot({ path: `${SCRATCH_DIR}/shop-cart-drawer-1440.png` });
+  await saveTestScreenshot(page, testInfo, "shop-cart-drawer-1440.png");
   await page.getByRole("button", { name: /Close panel/i }).click();
 
   // 4. Verify database-backed /medicines filters, sorting, pagination, out-of-stock blocking & product details
@@ -298,7 +300,7 @@ test("Real customer registration, route protection, personalized /shop, session 
   );
   await expect(page.getByText(/Showing 1–12 of 35 synthetic medicines/i)).toBeVisible();
   await page.waitForTimeout(350);
-  await page.screenshot({ path: `${SCRATCH_DIR}/medicines-catalogue-1440.png` });
+  await saveTestScreenshot(page, testInfo, "medicines-catalogue-1440.png");
 
   // Pagination: navigate to page 2 and page 3, checking all 35 product WebP images render
   for (const pageNum of [1, 2, 3]) {
@@ -350,7 +352,7 @@ test("Real customer registration, route protection, personalized /shop, session 
   await expect(page.getByText(/\d+ units/i).first()).toBeVisible({ timeout: 10000 });
   await expect(page.getByText(/Storage Guidance/i)).toBeVisible();
   await page.waitForTimeout(350);
-  await page.screenshot({ path: `${SCRATCH_DIR}/medicine-detail-1440.png` });
+  await saveTestScreenshot(page, testInfo, "medicine-detail-1440.png");
 
   // Out-of-stock product detail page also blocks Add to Cart
   await page.goto("/medicines/septispray-povidone-iodine-mist");
@@ -373,7 +375,7 @@ test("Real customer registration, route protection, personalized /shop, session 
   await page.reload();
   await expect(page.getByText(/Items \(2\)/i)).toBeVisible({ timeout: 10000 });
   await page.waitForTimeout(300);
-  await page.screenshot({ path: `${SCRATCH_DIR}/cart-desktop-1440.png` });
+  await saveTestScreenshot(page, testInfo, "cart-desktop-1440.png");
 
   // Remove item and verify empty cart state, then re-add from /wishlist via Move to Cart
   await page
@@ -390,7 +392,7 @@ test("Real customer registration, route protection, personalized /shop, session 
   );
   await expect(page.getByText(/CalciWell D3 60K/i)).toBeVisible();
   await page.waitForTimeout(300);
-  await page.screenshot({ path: `${SCRATCH_DIR}/wishlist-desktop-1440.png` });
+  await saveTestScreenshot(page, testInfo, "wishlist-desktop-1440.png");
   await page
     .getByRole("button", { name: /Move to Cart/i })
     .first()
@@ -414,7 +416,7 @@ test("Real customer registration, route protection, personalized /shop, session 
     timeout: 20000,
   });
   await page.waitForTimeout(300);
-  await page.screenshot({ path: `${SCRATCH_DIR}/profile-desktop-1440.png` });
+  await saveTestScreenshot(page, testInfo, "profile-desktop-1440.png");
 
   // Create, set default, edit, and delete delivery addresses
   await page.goto("/profile/addresses");
@@ -470,7 +472,7 @@ test("Real customer registration, route protection, personalized /shop, session 
   const retainedAddressId = addressesPayload.addresses[0]!.id;
 
   await page.waitForTimeout(300);
-  await page.screenshot({ path: `${SCRATCH_DIR}/addresses-desktop-1440.png` });
+  await saveTestScreenshot(page, testInfo, "addresses-desktop-1440.png");
 
   // Verify remaining authenticated routes cleanly
   const customerRoutes: Array<[string, RegExp]> = [
@@ -493,21 +495,21 @@ test("Real customer registration, route protection, personalized /shop, session 
     () => document.documentElement.scrollWidth > window.innerWidth
   );
   expect(shopMobileOverflow).toBe(false);
-  await page.screenshot({ path: `${SCRATCH_DIR}/shop-mobile-390.png` });
+  await saveTestScreenshot(page, testInfo, "shop-mobile-390.png");
 
   await page.goto("/cart");
   await page.waitForTimeout(350);
   expect(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)).toBe(
     false
   );
-  await page.screenshot({ path: `${SCRATCH_DIR}/cart-mobile-390.png` });
+  await saveTestScreenshot(page, testInfo, "cart-mobile-390.png");
 
   await page.goto("/profile/addresses");
   await page.waitForTimeout(350);
   expect(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)).toBe(
     false
   );
-  await page.screenshot({ path: `${SCRATCH_DIR}/addresses-mobile-390.png` });
+  await saveTestScreenshot(page, testInfo, "addresses-mobile-390.png");
 
   // 6. Logout clears session and restores /shop protection
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -585,7 +587,7 @@ test("Real customer registration, route protection, personalized /shop, session 
 for (const vp of VIEWPORTS) {
   test(`Zero horizontal overflow on 5-scene Sapphire landing at ${vp.width}px`, async ({
     page,
-  }) => {
+  }, testInfo) => {
     await page.setViewportSize({ width: vp.width, height: vp.height });
     await page.goto("/");
     await page.waitForTimeout(550);
@@ -598,7 +600,7 @@ for (const vp of VIEWPORTS) {
     if (vp.width === 390) {
       await page.locator('[data-testid="webgl-stage"] canvas').waitFor({ state: "visible" });
       await page.waitForTimeout(1000);
-      await page.screenshot({ path: `${SCRATCH_DIR}/scene-00-390.png` });
+      await saveTestScreenshot(page, testInfo, "scene-00-390.png");
     }
   });
 }

@@ -1,15 +1,11 @@
-import fs from "node:fs";
-import path from "node:path";
 import { expect, test } from "@playwright/test";
-
-const ARTIFACT_DIR = "/home/rgukt/.gemini/antigravity/brain/5b2d0630-a815-4fa6-a43f-a5c0ccef7c11";
-const SCRATCH_DIR = `${ARTIFACT_DIR}/scratch`;
+import { ensureArtifactDir, saveTestScreenshot, saveTestVideo } from "./helpers/artifacts";
 
 test("Administrator Dashboard: role redirect, RBAC gates, analytics, customer/staff/catalogue/inventory/delivery/COD workflows, mobile responsiveness, and screen recording", async ({
   browser,
-}) => {
+}, testInfo) => {
   test.setTimeout(240_000);
-  fs.mkdirSync(SCRATCH_DIR, { recursive: true });
+  const videoDir = await ensureArtifactDir(testInfo, "admin-videos");
 
   // 1. Customer cannot reach /admin or /api/admin/overview
   const custCtx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
@@ -36,7 +32,7 @@ test("Administrator Dashboard: role redirect, RBAC gates, analytics, customer/st
   const adminCtx = await browser.newContext({
     viewport: { width: 1440, height: 900 },
     recordVideo: {
-      dir: `${SCRATCH_DIR}/admin-videos`,
+      dir: videoDir,
       size: { width: 1280, height: 720 },
     },
   });
@@ -55,7 +51,7 @@ test("Administrator Dashboard: role redirect, RBAC gates, analytics, customer/st
   await expect(adminPage.getByTestId("admin-kpi-customers")).toBeVisible();
   await expect(adminPage.getByTestId("admin-kpi-cod-collected")).toBeVisible();
   await adminPage.waitForTimeout(350);
-  await adminPage.screenshot({ path: `${SCRATCH_DIR}/admin-overview-1440.png` });
+  await saveTestScreenshot(adminPage, testInfo, "admin-overview-1440.png");
 
   // Customers page
   await adminPage.getByRole("link", { name: /^Customers$/i }).click();
@@ -79,7 +75,7 @@ test("Administrator Dashboard: role redirect, RBAC gates, analytics, customer/st
   await adminPage.getByRole("link", { name: /^Medicines$/i }).click();
   await expect(adminPage).toHaveURL(/\/admin\/medicines$/);
   await adminPage.waitForTimeout(250);
-  await adminPage.screenshot({ path: `${SCRATCH_DIR}/admin-medicines-1440.png` });
+  await saveTestScreenshot(adminPage, testInfo, "admin-medicines-1440.png");
 
   await adminPage.getByRole("link", { name: /^Categories$/i }).click();
   await expect(adminPage).toHaveURL(/\/admin\/categories$/);
@@ -88,7 +84,7 @@ test("Administrator Dashboard: role redirect, RBAC gates, analytics, customer/st
   await adminPage.getByRole("link", { name: /^Inventory$/i }).click();
   await expect(adminPage).toHaveURL(/\/admin\/inventory$/);
   await adminPage.waitForTimeout(250);
-  await adminPage.screenshot({ path: `${SCRATCH_DIR}/admin-inventory-1440.png` });
+  await saveTestScreenshot(adminPage, testInfo, "admin-inventory-1440.png");
 
   // Orders + Deliveries + COD Payments
   await adminPage.getByRole("link", { name: /^Orders$/i }).click();
@@ -100,7 +96,7 @@ test("Administrator Dashboard: role redirect, RBAC gates, analytics, customer/st
   await adminPage.getByRole("link", { name: /^COD Payments$/i }).click();
   await expect(adminPage).toHaveURL(/\/admin\/payments$/);
   await adminPage.waitForTimeout(250);
-  await adminPage.screenshot({ path: `${SCRATCH_DIR}/admin-payments-1440.png` });
+  await saveTestScreenshot(adminPage, testInfo, "admin-payments-1440.png");
 
   // Analytics, Rx Oversight, Notifications, Audit Logs, Settings, Profile
   await adminPage.getByRole("link", { name: /^Analytics$/i }).click();
@@ -137,16 +133,12 @@ test("Administrator Dashboard: role redirect, RBAC gates, analytics, customer/st
   );
   expect(mobileOverflow).toBe(false);
   await expect(adminPage.getByTestId("mobile-admin-nav-btn")).toBeVisible();
-  await adminPage.screenshot({ path: `${SCRATCH_DIR}/admin-overview-390.png` });
+  await saveTestScreenshot(adminPage, testInfo, "admin-overview-390.png");
 
   const videoHandle = adminPage.video();
   await adminCtx.close();
 
-  if (videoHandle) {
-    const rawVideo = await videoHandle.path();
-    const targetVideo = path.join(ARTIFACT_DIR, "admin-workflow.webm");
-    fs.copyFileSync(rawVideo, targetVideo);
-  }
+  await saveTestVideo(await videoHandle?.path(), testInfo, "admin-workflow.webm");
 
   expect(pageErrors).toEqual([]);
 });

@@ -1,15 +1,11 @@
-import fs from "node:fs";
-import path from "node:path";
 import { expect, test } from "@playwright/test";
-
-const ARTIFACT_DIR = "/home/rgukt/.gemini/antigravity/brain/5b2d0630-a815-4fa6-a43f-a5c0ccef7c11";
-const SCRATCH_DIR = `${ARTIFACT_DIR}/scratch`;
+import { ensureArtifactDir, saveTestScreenshot, saveTestVideo } from "./helpers/artifacts";
 
 test("Pharmacist Operations Portal: role redirect, RBAC gate, overview metrics, COD fulfillment prep synced to customer tracking, inventory, alerts, notifications, and video walkthrough", async ({
   browser,
-}) => {
+}, testInfo) => {
   test.setTimeout(240_000);
-  fs.mkdirSync(SCRATCH_DIR, { recursive: true });
+  const videoDir = await ensureArtifactDir(testInfo, "videos");
 
   // 1. Customer registers, checks RBAC denial on /pharmacist, and places a COD OTC order
   const customerCtx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
@@ -74,7 +70,7 @@ test("Pharmacist Operations Portal: role redirect, RBAC gate, overview metrics, 
   const pharmCtx = await browser.newContext({
     viewport: { width: 1440, height: 900 },
     recordVideo: {
-      dir: `${SCRATCH_DIR}/videos`,
+      dir: videoDir,
       size: { width: 1280, height: 720 },
     },
   });
@@ -92,7 +88,7 @@ test("Pharmacist Operations Portal: role redirect, RBAC gate, overview metrics, 
 
   await expect(pharmPage.getByTestId("kpi-card-0")).toBeVisible();
   await pharmPage.waitForTimeout(350);
-  await pharmPage.screenshot({ path: `${SCRATCH_DIR}/pharmacist-overview-1440.png` });
+  await saveTestScreenshot(pharmPage, testInfo, "pharmacist-overview-1440.png");
 
   // Open Orders queue -> locate customer's new COD order -> inspect & complete prep checklist -> Pack -> Ready for Dispatch
   await pharmPage.getByRole("link", { name: /^Orders$/i }).click();
@@ -113,7 +109,7 @@ test("Pharmacist Operations Portal: role redirect, RBAC gate, overview metrics, 
   await expect(pharmPage.getByTestId("btn-mark-packed")).toBeEnabled({ timeout: 10000 });
 
   await pharmPage.waitForTimeout(300);
-  await pharmPage.screenshot({ path: `${SCRATCH_DIR}/pharmacist-orders-prep-1440.png` });
+  await saveTestScreenshot(pharmPage, testInfo, "pharmacist-orders-prep-1440.png");
 
   await pharmPage.getByTestId("btn-mark-packed").click();
   await expect(pharmPage.getByTestId("btn-ready-dispatch")).toBeVisible({ timeout: 10000 });
@@ -124,13 +120,13 @@ test("Pharmacist Operations Portal: role redirect, RBAC gate, overview metrics, 
   await pharmPage.getByRole("link", { name: /^Prescriptions$/i }).click();
   await expect(pharmPage).toHaveURL(/\/pharmacist\/prescriptions$/);
   await pharmPage.waitForTimeout(300);
-  await pharmPage.screenshot({ path: `${SCRATCH_DIR}/pharmacist-prescriptions-1440.png` });
+  await saveTestScreenshot(pharmPage, testInfo, "pharmacist-prescriptions-1440.png");
 
   await pharmPage.getByRole("link", { name: /^Inventory$/i }).click();
   await expect(pharmPage).toHaveURL(/\/pharmacist\/inventory$/);
   await expect(pharmPage.getByTestId("inventory-row-calciwell-d3-60k-softgels")).toBeVisible();
   await pharmPage.waitForTimeout(300);
-  await pharmPage.screenshot({ path: `${SCRATCH_DIR}/pharmacist-inventory-1440.png` });
+  await saveTestScreenshot(pharmPage, testInfo, "pharmacist-inventory-1440.png");
 
   await pharmPage.getByTestId("inspect-inventory-calciwell-d3-60k-softgels").click();
   await expect(pharmPage).toHaveURL(/\/pharmacist\/inventory\/calciwell-d3-60k-softgels$/);
@@ -162,7 +158,7 @@ test("Pharmacist Operations Portal: role redirect, RBAC gate, overview metrics, 
   );
   expect(overflow).toBe(false);
   await expect(pharmPage.getByTestId("mobile-pharmacist-nav-btn")).toBeVisible();
-  await pharmPage.screenshot({ path: `${SCRATCH_DIR}/pharmacist-overview-390.png` });
+  await saveTestScreenshot(pharmPage, testInfo, "pharmacist-overview-390.png");
 
   // 4. Customer refreshes /orders/[id] and verifies real DB READY_FOR_DISPATCH milestone synced!
   await customerPage.getByTestId("refresh-order-tracking-btn").click();
@@ -176,11 +172,7 @@ test("Pharmacist Operations Portal: role redirect, RBAC gate, overview metrics, 
   await pharmCtx.close();
   await customerCtx.close();
 
-  if (videoHandle) {
-    const rawVideo = await videoHandle.path();
-    const targetVideo = path.join(ARTIFACT_DIR, "pharmacist-workflow.webm");
-    fs.copyFileSync(rawVideo, targetVideo);
-  }
+  await saveTestVideo(await videoHandle?.path(), testInfo, "pharmacist-workflow.webm");
 
   expect(pageErrors).toEqual([]);
 });

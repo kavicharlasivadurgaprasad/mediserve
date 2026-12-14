@@ -1,23 +1,20 @@
-import fs from "node:fs";
-import path from "node:path";
 import { expect, test } from "@playwright/test";
+import { ensureArtifactDir, saveTestScreenshot, saveTestVideo } from "./helpers/artifacts";
 
-const ARTIFACT_DIR = "/home/rgukt/.gemini/antigravity/brain/5b2d0630-a815-4fa6-a43f-a5c0ccef7c11";
-const SCRATCH_DIR = `${ARTIFACT_DIR}/scratch`;
 const SEED_PASS = process.env.SEED_DEMO_PASSWORD ?? "MediServe@2026";
 
 test("Patient & Employee Portals, Workspace Enforcement, Admin Staff Onboarding, Forced Password Change & Cross-Role Isolation", async ({
   browser,
-}) => {
+}, testInfo) => {
   test.setTimeout(540_000);
-  fs.mkdirSync(SCRATCH_DIR, { recursive: true });
+  const videoDir = await ensureArtifactDir(testInfo, "portal-videos");
 
   const consoleErrors: string[] = [];
   const pageErrors: string[] = [];
 
   const mainContext = await browser.newContext({
     viewport: { width: 1440, height: 900 },
-    recordVideo: { dir: `${SCRATCH_DIR}/portal-videos`, size: { width: 960, height: 540 } },
+    recordVideo: { dir: videoDir, size: { width: 960, height: 540 } },
   });
   const page = await mainContext.newPage();
   page.on("console", (msg) => {
@@ -52,7 +49,7 @@ test("Patient & Employee Portals, Workspace Enforcement, Admin Staff Onboarding,
   await expect(page.getByTestId("portal-card-patient")).toBeVisible();
   await expect(page.getByTestId("portal-card-employee")).toBeVisible();
   await page.waitForTimeout(450);
-  await page.screenshot({ path: `${SCRATCH_DIR}/portal-selection-1440.png` });
+  await saveTestScreenshot(page, testInfo, "portal-selection-1440.png");
 
   // 2. Patient Login view & Public Customer Registration -> /shop
   await page.getByTestId("patient-portal-login-link").click();
@@ -60,7 +57,7 @@ test("Patient & Employee Portals, Workspace Enforcement, Admin Staff Onboarding,
   await expect(page.getByTestId("active-workspace-badge")).toContainText("Patient");
   await expect(page.getByRole("link", { name: /Create an account/i })).toBeVisible();
   await page.waitForTimeout(350);
-  await page.screenshot({ path: `${SCRATCH_DIR}/login-patient-portal-1440.png` });
+  await saveTestScreenshot(page, testInfo, "login-patient-portal-1440.png");
 
   await page.getByRole("link", { name: /Create an account/i }).click();
   await expect(page).toHaveURL(/\/register$/);
@@ -95,7 +92,7 @@ test("Patient & Employee Portals, Workspace Enforcement, Admin Staff Onboarding,
   await expect(page.getByTestId("workspace-card-pharmacist")).toBeVisible();
   await expect(page.getByTestId("workspace-card-delivery")).toBeVisible();
   await page.waitForTimeout(450);
-  await page.screenshot({ path: `${SCRATCH_DIR}/portal-employee-workspaces-1440.png` });
+  await saveTestScreenshot(page, testInfo, "portal-employee-workspaces-1440.png");
 
   // Verify Pharmacist workspace UI hides public signup
   await page.getByTestId("workspace-login-pharmacist").click();
@@ -104,7 +101,7 @@ test("Patient & Employee Portals, Workspace Enforcement, Admin Staff Onboarding,
   await expect(page.getByTestId("employee-provisioning-notice")).toBeVisible();
   await expect(page.getByRole("link", { name: /Create an account/i })).toHaveCount(0);
   await page.waitForTimeout(350);
-  await page.screenshot({ path: `${SCRATCH_DIR}/login-pharmacist-workspace-1440.png` });
+  await saveTestScreenshot(page, testInfo, "login-pharmacist-workspace-1440.png");
 
   // 4. Cross-workspace security denials
   // Patient cannot sign in inside Pharmacist workspace
@@ -172,7 +169,7 @@ test("Patient & Employee Portals, Workspace Enforcement, Admin Staff Onboarding,
   await page.getByTestId("admin-provision-staff-btn").click();
   await expect(page.getByTestId(`staff-row-${newDelivEmail}`)).toBeVisible({ timeout: 10000 });
   await page.waitForTimeout(300);
-  await page.screenshot({ path: `${SCRATCH_DIR}/admin-staff-onboarding-1440.png` });
+  await saveTestScreenshot(page, testInfo, "admin-staff-onboarding-1440.png");
 
   // 6. Newly provisioned Pharmacist logs in -> forced password setup -> lands on /pharmacist
   const pharmCtx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
@@ -184,7 +181,7 @@ test("Patient & Employee Portals, Workspace Enforcement, Admin Staff Onboarding,
 
   await expect(pharmPage).toHaveURL(/\/change-password$/, { timeout: 20000 });
   await pharmPage.waitForTimeout(300);
-  await pharmPage.screenshot({ path: `${SCRATCH_DIR}/forced-change-password-1440.png` });
+  await saveTestScreenshot(pharmPage, testInfo, "forced-change-password-1440.png");
 
   // Cannot bypass /change-password to /pharmacist before changing password
   await pharmPage.goto("/pharmacist");
@@ -217,9 +214,7 @@ test("Patient & Employee Portals, Workspace Enforcement, Admin Staff Onboarding,
 
   const videoPath = await page.video()?.path();
   await mainContext.close();
-  if (videoPath && fs.existsSync(videoPath)) {
-    fs.copyFileSync(videoPath, path.join(ARTIFACT_DIR, "portal-auth-workflow.webm"));
-  }
+  await saveTestVideo(videoPath, testInfo, "portal-auth-workflow.webm");
 
   expect(pageErrors).toEqual([]);
   expect(consoleErrors).toEqual([]);
@@ -227,9 +222,8 @@ test("Patient & Employee Portals, Workspace Enforcement, Admin Staff Onboarding,
 
 test("Portal gateway and workspace selection render cleanly at 390px mobile without horizontal overflow", async ({
   browser,
-}) => {
+}, testInfo) => {
   test.setTimeout(120_000);
-  fs.mkdirSync(SCRATCH_DIR, { recursive: true });
 
   const mobileCtx = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const mobilePage = await mobileCtx.newPage();
@@ -237,7 +231,7 @@ test("Portal gateway and workspace selection render cleanly at 390px mobile with
   await expect(mobilePage.getByTestId("portal-card-patient")).toBeVisible();
   await expect(mobilePage.getByTestId("portal-card-employee")).toBeVisible();
   await mobilePage.waitForTimeout(750);
-  await mobilePage.screenshot({ path: `${SCRATCH_DIR}/portal-selection-mobile-390.png` });
+  await saveTestScreenshot(mobilePage, testInfo, "portal-selection-mobile-390.png");
   const overflowPortal = await mobilePage.evaluate(
     () => document.documentElement.scrollWidth > document.documentElement.clientWidth
   );
@@ -246,7 +240,7 @@ test("Portal gateway and workspace selection render cleanly at 390px mobile with
   await mobilePage.getByTestId("employee-portal-enter-btn").click();
   await expect(mobilePage.getByTestId("workspace-card-delivery")).toBeVisible();
   await mobilePage.waitForTimeout(750);
-  await mobilePage.screenshot({ path: `${SCRATCH_DIR}/portal-employee-mobile-390.png` });
+  await saveTestScreenshot(mobilePage, testInfo, "portal-employee-mobile-390.png");
   const overflowEmp = await mobilePage.evaluate(
     () => document.documentElement.scrollWidth > document.documentElement.clientWidth
   );

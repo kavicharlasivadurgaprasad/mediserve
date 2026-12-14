@@ -1,11 +1,9 @@
 import { expect, test } from "@playwright/test";
-
-const SCRATCH_DIR =
-  "/home/rgukt/.gemini/antigravity/brain/5b2d0630-a815-4fa6-a43f-a5c0ccef7c11/scratch";
+import { saveTestScreenshot } from "./helpers/artifacts";
 
 test("Full Cash on Delivery journey: checkout placement, confirmation, cart partial clear, order history, live tracking progression, cancellation, and IDOR check", async ({
   browser,
-}) => {
+}, testInfo) => {
   test.setTimeout(240_000);
 
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
@@ -71,7 +69,7 @@ test("Full Cash on Delivery journey: checkout placement, confirmation, cart part
   await expect(page.getByTestId("confirmed-payment-status")).toHaveText("PENDING");
 
   await page.waitForTimeout(350);
-  await page.screenshot({ path: `${SCRATCH_DIR}/order-confirmation-1440.png` });
+  await saveTestScreenshot(page, testInfo, "order-confirmation-1440.png");
 
   // Verify /cart cleared CalciWell while preserving ZincShield
   await page.goto("/cart");
@@ -86,7 +84,7 @@ test("Full Cash on Delivery journey: checkout placement, confirmation, cart part
   await expect(page.getByTestId(`order-card-${confirmedOrderNo}`)).toBeVisible({ timeout: 10000 });
 
   await page.waitForTimeout(350);
-  await page.screenshot({ path: `${SCRATCH_DIR}/orders-history-1440.png` });
+  await saveTestScreenshot(page, testInfo, "orders-history-1440.png");
 
   // Navigate to /orders/[id] details + tracking timeline
   await page.goto(`/orders/${orderId}`);
@@ -97,7 +95,7 @@ test("Full Cash on Delivery journey: checkout placement, confirmation, cart part
   await expect(page.getByTestId("detail-cancel-order-btn")).toBeVisible();
 
   await page.waitForTimeout(350);
-  await page.screenshot({ path: `${SCRATCH_DIR}/order-tracking-1440.png` });
+  await saveTestScreenshot(page, testInfo, "order-tracking-1440.png");
 
   // Mobile 390px layout check on /orders/[id]
   await page.setViewportSize({ width: 390, height: 844 });
@@ -106,7 +104,7 @@ test("Full Cash on Delivery journey: checkout placement, confirmation, cart part
     () => document.documentElement.scrollWidth > document.documentElement.clientWidth + 2
   );
   expect(mobileOverflow).toBe(false);
-  await page.screenshot({ path: `${SCRATCH_DIR}/order-tracking-390.png` });
+  await saveTestScreenshot(page, testInfo, "order-tracking-390.png");
   await page.setViewportSize({ width: 1440, height: 900 });
 
   // Staff admin logs in via separate context and advances order through fulfillment -> OUT_FOR_DELIVERY

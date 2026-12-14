@@ -1,15 +1,11 @@
-import fs from "node:fs";
-import path from "node:path";
 import { expect, test } from "@playwright/test";
-
-const ARTIFACT_DIR = "/home/rgukt/.gemini/antigravity/brain/5b2d0630-a815-4fa6-a43f-a5c0ccef7c11";
-const SCRATCH_DIR = `${ARTIFACT_DIR}/scratch`;
+import { ensureArtifactDir, saveTestScreenshot, saveTestVideo } from "./helpers/artifacts";
 
 test("Delivery Partner 4-role integration: RBAC gate, availability, accept, pharmacy pickup, Out for Delivery, Customer OTP regeneration, OTP+COD verification, wallet handover, Admin settlement, and mobile responsiveness", async ({
   browser,
-}) => {
+}, testInfo) => {
   test.setTimeout(240_000);
-  fs.mkdirSync(SCRATCH_DIR, { recursive: true });
+  const videoDir = await ensureArtifactDir(testInfo, "delivery-videos");
   const demoPass = process.env.SEED_DEMO_PASSWORD ?? "MediServe@2026";
 
   // 1. Customer registers, checks /delivery RBAC denial, and places a real COD order
@@ -112,7 +108,7 @@ test("Delivery Partner 4-role integration: RBAC gate, availability, accept, phar
   const partnerCtx = await browser.newContext({
     viewport: { width: 1440, height: 900 },
     recordVideo: {
-      dir: `${SCRATCH_DIR}/delivery-videos`,
+      dir: videoDir,
       size: { width: 1280, height: 720 },
     },
   });
@@ -136,7 +132,7 @@ test("Delivery Partner 4-role integration: RBAC gate, availability, accept, phar
     timeout: 10000,
   });
   await partnerPage.waitForTimeout(300);
-  await partnerPage.screenshot({ path: `${SCRATCH_DIR}/delivery-overview-1440.png` });
+  await saveTestScreenshot(partnerPage, testInfo, "delivery-overview-1440.png");
 
   // Open Assigned Queue -> Accept -> Open detail -> Confirm Pickup -> Start Out for Delivery
   await partnerPage
@@ -167,7 +163,7 @@ test("Delivery Partner 4-role integration: RBAC gate, availability, accept, phar
   );
   await expect(partnerPage.getByTestId("otp-completion-panel")).toBeVisible();
   await partnerPage.waitForTimeout(300);
-  await partnerPage.screenshot({ path: `${SCRATCH_DIR}/delivery-order-detail-1440.png` });
+  await saveTestScreenshot(partnerPage, testInfo, "delivery-order-detail-1440.png");
 
   // 5. Customer views Out for Delivery + live Doorstep OTP & tests Regenerate OTP
   await custPage.goto(`/orders/${orderId}`);
@@ -192,7 +188,7 @@ test("Delivery Partner 4-role integration: RBAC gate, availability, accept, phar
     .not.toBe(initialOtp);
   const activeOtp = (await custPage.getByTestId("customer-delivery-otp").innerText()).trim();
   expect(activeOtp).toMatch(/^\d{6}$/);
-  await custPage.screenshot({ path: `${SCRATCH_DIR}/customer-order-otp-1440.png` });
+  await saveTestScreenshot(custPage, testInfo, "customer-order-otp-1440.png");
 
   // 6. Delivery Partner rejects wrong OTP, then verifies exact Customer OTP & exact COD
   const wrongOtp = activeOtp === "000001" ? "000002" : "000001";
@@ -227,7 +223,7 @@ test("Delivery Partner 4-role integration: RBAC gate, availability, accept, phar
     { timeout: 10000 }
   );
   await partnerPage.waitForTimeout(300);
-  await partnerPage.screenshot({ path: `${SCRATCH_DIR}/delivery-wallet-1440.png` });
+  await saveTestScreenshot(partnerPage, testInfo, "delivery-wallet-1440.png");
 
   // 8. Admin settles handover in /admin/payments
   await adminPage.goto("/admin/payments");
@@ -278,7 +274,7 @@ test("Delivery Partner 4-role integration: RBAC gate, availability, accept, phar
   await expect(
     partnerPage.getByRole("navigation", { name: /Mobile courier navigation/i })
   ).toBeVisible();
-  await partnerPage.screenshot({ path: `${SCRATCH_DIR}/delivery-overview-390.png` });
+  await saveTestScreenshot(partnerPage, testInfo, "delivery-overview-390.png");
 
   await partnerPage.goto(`/delivery/orders/${orderId}`);
   await partnerPage.waitForTimeout(300);
@@ -286,14 +282,11 @@ test("Delivery Partner 4-role integration: RBAC gate, availability, accept, phar
     () => document.documentElement.scrollWidth > document.documentElement.clientWidth + 2
   );
   expect(detailOverflow).toBe(false);
-  await partnerPage.screenshot({ path: `${SCRATCH_DIR}/delivery-detail-390.png` });
+  await saveTestScreenshot(partnerPage, testInfo, "delivery-detail-390.png");
 
   const videoHandle = partnerPage.video();
   await partnerCtx.close();
-  if (videoHandle) {
-    const rawVideo = await videoHandle.path();
-    fs.copyFileSync(rawVideo, path.join(ARTIFACT_DIR, "delivery-workflow.webm"));
-  }
+  await saveTestVideo(await videoHandle?.path(), testInfo, "delivery-workflow.webm");
 
   // 9. Customer sees DELIVERED + COLLECTED cleanly
   await custPage.reload();
