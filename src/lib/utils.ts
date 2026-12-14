@@ -19,3 +19,49 @@ export function calculateDiscountPercent(mrpPaise: number, pricePaise: number): 
   if (mrpPaise <= 0 || pricePaise >= mrpPaise) return 0;
   return Math.round(((mrpPaise - pricePaise) / mrpPaise) * 100);
 }
+
+export const APP_TIMEZONE = "Asia/Kolkata";
+
+export function formatDateTimeIN(
+  input: string | number | Date | null | undefined,
+  options: Intl.DateTimeFormatOptions = {}
+): string {
+  if (input == null || input === "") return "—";
+  const d = input instanceof Date ? input : new Date(input);
+  if (Number.isNaN(d.getTime())) return String(input);
+  return new Intl.DateTimeFormat("en-IN", {
+    timeZone: APP_TIMEZONE,
+    ...options,
+  }).format(d);
+}
+
+export function formatDateIN(
+  input: string | number | Date | null | undefined,
+  options: Intl.DateTimeFormatOptions = {}
+): string {
+  if (input == null || input === "") return "—";
+  const d = input instanceof Date ? input : new Date(input);
+  if (Number.isNaN(d.getTime())) return String(input);
+  return new Intl.DateTimeFormat("en-IN", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    timeZone: APP_TIMEZONE,
+    ...options,
+  }).format(d);
+}
+
+export function formatTimeIN(
+  input: string | number | Date | null | undefined,
+  options: Intl.DateTimeFormatOptions = {}
+): string {
+  if (input == null || input === "") return "—";
+  const d = input instanceof Date ? input : new Date(input);
+  if (Number.isNaN(d.getTime())) return String(input);
+  return new Intl.DateTimeFormat("en-IN", {
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: APP_TIMEZONE,
+    ...options,
+  }).format(d);
+}

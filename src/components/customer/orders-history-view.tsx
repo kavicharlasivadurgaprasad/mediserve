@@ -24,7 +24,7 @@ import {
   PaymentStatusBadge,
 } from "@/components/orders/order-status-badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { formatPaiseToINR } from "@/lib/utils";
+import { formatDateTimeIN, formatPaiseToINR } from "@/lib/utils";
 import type { OrderSummaryView, PaginatedCustomerOrders } from "@/types/orders";
 
 const STATUS_FILTER_OPTIONS: Array<{ value: "" | OrderStatus; label: string }> = [
@@ -293,7 +293,7 @@ export function OrdersHistoryView({
                     </div>
                     <p className="mt-1.5 text-xs text-slate-500">
                       Placed on{" "}
-                      {new Date(order.createdAt).toLocaleString("en-IN", {
+                      {formatDateTimeIN(order.createdAt, {
                         dateStyle: "medium",
                         timeStyle: "short",
                       })}{" "}

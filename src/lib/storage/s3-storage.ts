@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import {
   DeleteObjectCommand,
   GetObjectCommand,
+  HeadBucketCommand,
   HeadObjectCommand,
   PutObjectCommand,
   S3Client,
@@ -132,4 +133,27 @@ export function getPrescriptionStorage(): StorageProvider {
   };
 
   return cachedStorageProvider;
+}
+
+/**
+ * Lightweight bounded readiness probe for private prescription and product-asset buckets.
+ * Never returns credentials, internal endpoint URLs, or raw AWS SDK stack errors.
+ */
+export async function checkStorageBucketsReady(timeoutMs: number = 2500): Promise<boolean> {
+  const env = getEnv();
+  const client = createS3Client();
+  const buckets = Array.from(new Set([env.S3_BUCKET, env.PRODUCT_ASSETS_BUCKET]));
+
+  try {
+    await Promise.all(
+      buckets.map((bucketName) =>
+        client.send(new HeadBucketCommand({ Bucket: bucketName }), {
+          abortSignal: AbortSignal.timeout(timeoutMs),
+        })
+      )
+    );
+    return true;
+  } catch {
+    return false;
+  }
 }

@@ -1,0 +1,322 @@
+# ==============================================================================
+# MediServe — Production-Like Local Docker Compose Stack
+#
+# Preserves host development workflow in `compose.yml`. Run this stack with:
+#   docker compose -f compose.prod.yml --env-file .env.docker up -d --build
+#
+# Run isolated synthetic smoke tests without touching dev volumes using `-p`:
+#   docker compose -p mediserve-smoke -f compose.prod.yml --env-file .env.smoke up -d
+# ==============================================================================
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-mediserve}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-mediserve}
+    expose:
+      - "5432"
+    volumes:
+      - mediserve_pgdata:/var/lib/postgresql/data
+    networks:
+      - mediserve_internal
+    mem_limit: 384m
+    cpus: 0.75
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-mediserve} -d ${POSTGRES_DB:-mediserve}"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
+  minio:
+    # Chainguard hardened Wolfi build of MinIO (RELEASE.2026-12-07T00-10-36Z, GNU AGPLv3)
+    image: cgr.dev/chainguard/minio@sha256:f0c756e741c11dc1f85618403c28c39915cd5618ce41437aac80dfdfc4579d6d
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+    expose:
+      - "9000"
+    volumes:
+      - mediserve_minio_data:/data
+    networks:
+      - mediserve_internal
+    mem_limit: 256m
+    cpus: 0.50
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "/bin/bash",
+          "-c",
+          'exec 3<>/dev/tcp/127.0.0.1/9000 && printf "GET /minio/health/live HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n" >&3 && IFS= read -r -t 3 line <&3 && [[ "$$line" == *"200"* ]]',
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
+  minio-init:
+    image: cgr.dev/chainguard/minio@sha256:f0c756e741c11dc1f85618403c28c39915cd5618ce41437aac80dfdfc4579d6d
+    depends_on:
+      minio:
+        condition: service_healthy
+    restart: "no"
+    security_opt:
+      - no-new-privileges:true
+    entrypoint: ["/bin/bash", "-ec"]
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+      S3_BUCKET: ${S3_BUCKET:-mediserve-prescriptions-dev}
+      PRODUCT_ASSETS_BUCKET: ${PRODUCT_ASSETS_BUCKET:-mediserve-product-assets-dev}
+      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID}
+      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY}
+    networks:
+      - mediserve_internal
+    mem_limit: 256m
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "2"
+    command:
+      - |
+        MC="mc --config-dir /tmp/mc"
+        $$MC alias set local http://minio:9000 "$${MINIO_ROOT_USER}" "$${MINIO_ROOT_PASSWORD}"
+        $$MC mb --ignore-existing "local/$${S3_BUCKET}"
+        $$MC mb --ignore-existing "local/$${PRODUCT_ASSETS_BUCKET}"
+        $$MC anonymous set none "local/$${S3_BUCKET}"
+        $$MC anonymous set none "local/$${PRODUCT_ASSETS_BUCKET}"
+        cat > /tmp/rx-policy.json <<EOF
+        {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Action": ["s3:ListBucket"],
+              "Resource": ["arn:aws:s3:::$${S3_BUCKET}", "arn:aws:s3:::$${PRODUCT_ASSETS_BUCKET}"]
+            },
+            {
+              "Effect": "Allow",
+              "Action": ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"],
+              "Resource": ["arn:aws:s3:::$${S3_BUCKET}/*", "arn:aws:s3:::$${PRODUCT_ASSETS_BUCKET}/*"]
+            }
+          ]
+        }
+        EOF
+        $$MC admin policy create local mediserve-rx-policy /tmp/rx-policy.json || $$MC admin policy update local mediserve-rx-policy /tmp/rx-policy.json
+        $$MC admin user add local "$${S3_ACCESS_KEY_ID}" "$${S3_SECRET_ACCESS_KEY}" || true
+        $$MC admin policy attach local mediserve-rx-policy --user="$${S3_ACCESS_KEY_ID}"
+        echo "MinIO buckets '$${S3_BUCKET}' & '$${PRODUCT_ASSETS_BUCKET}' configured cleanly."
+
+  migrate:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: ops
+    image: mediserve-ops:${IMAGE_TAG:-local}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=32m
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://${POSTGRES_USER:-mediserve}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-mediserve}?schema=public
+    networks:
+      - mediserve_internal
+    mem_limit: 384m
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "2"
+    command: ["npx", "prisma", "migrate", "deploy"]
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: runner
+      args:
+        NEXT_PUBLIC_APP_NAME: ${NEXT_PUBLIC_APP_NAME:-MediServe}
+        NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-http://127.0.0.1:3000}
+        NEXT_PUBLIC_APP_MODE: ${NEXT_PUBLIC_APP_MODE:-full-stack}
+    image: mediserve-web:${IMAGE_TAG:-local}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+      - /app/.next/cache:rw,noexec,nosuid,uid=1001,gid=1001,mode=0755,size=64m
+    stop_grace_period: 15s
+    ports:
+      - "127.0.0.1:${APP_PORT:-3000}:3000"
+    environment:
+      NODE_ENV: production
+      HOSTNAME: "0.0.0.0"
+      PORT: "3000"
+      NEXT_PUBLIC_APP_NAME: ${NEXT_PUBLIC_APP_NAME:-MediServe}
+      NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-http://127.0.0.1:3000}
+      NEXT_PUBLIC_APP_MODE: ${NEXT_PUBLIC_APP_MODE:-full-stack}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-mediserve}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-mediserve}?schema=public
+      PG_POOL_MAX: ${PG_POOL_MAX:-10}
+      AUTH_SECRET: ${AUTH_SECRET}
+      DELIVERY_OTP_SECRET: ${DELIVERY_OTP_SECRET}
+      AUTH_URL: ${AUTH_URL:-http://127.0.0.1:3000}
+      AUTH_TRUST_HOST: ${AUTH_TRUST_HOST:-true}
+      S3_ENDPOINT: http://minio:9000
+      S3_REGION: ${S3_REGION:-ap-south-1}
+      S3_BUCKET: ${S3_BUCKET:-mediserve-prescriptions-dev}
+      PRODUCT_ASSETS_BUCKET: ${PRODUCT_ASSETS_BUCKET:-mediserve-product-assets-dev}
+      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID}
+      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY}
+      S3_FORCE_PATH_STYLE: ${S3_FORCE_PATH_STYLE:-true}
+      PRESCRIPTION_MAX_BYTES: ${PRESCRIPTION_MAX_BYTES:-10485760}
+      CHECKOUT_RESERVATION_MINUTES: ${CHECKOUT_RESERVATION_MINUTES:-15}
+      FEFO_MIN_SHELF_LIFE_DAYS: ${FEFO_MIN_SHELF_LIFE_DAYS:-7}
+    networks:
+      - mediserve_internal
+    mem_limit: 512m
+    cpus: 1.0
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/api/health/ready').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 25s
+
+  reservation-worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: ops
+    image: mediserve-ops:${IMAGE_TAG:-local}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=32m
+    stop_grace_period: 15s
+    environment:
+      NODE_ENV: production
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-mediserve}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-mediserve}?schema=public
+      PG_POOL_MAX: "4"
+      CHECKOUT_RESERVATION_MINUTES: ${CHECKOUT_RESERVATION_MINUTES:-15}
+      FEFO_MIN_SHELF_LIFE_DAYS: ${FEFO_MIN_SHELF_LIFE_DAYS:-7}
+      EXPIRATION_SWEEP_INTERVAL_SECONDS: ${EXPIRATION_SWEEP_INTERVAL_SECONDS:-60}
+    networks:
+      - mediserve_internal
+    mem_limit: 256m
+    cpus: 0.25
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    command: ["npm", "run", "checkout:worker"]
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "import('pg').then(async ({Client}) => { const c = new Client({ connectionString: process.env.DATABASE_URL }); await c.connect(); await c.query('SELECT 1'); await c.end(); process.exit(0); }).catch(() => process.exit(1))",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+  ops:
+    profiles:
+      - ops
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: ops
+    image: mediserve-ops:${IMAGE_TAG:-local}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=32m
+    environment:
+      NODE_ENV: production
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-mediserve}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-mediserve}?schema=public
+    networks:
+      - mediserve_internal
+    mem_limit: 256m
+
+networks:
+  mediserve_internal:
+    driver: bridge
+
+volumes:
+  mediserve_pgdata:
+  mediserve_minio_data:

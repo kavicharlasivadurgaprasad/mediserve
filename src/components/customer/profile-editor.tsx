@@ -26,6 +26,7 @@ export function ProfileEditor({ initialProfile }: { initialProfile: CustomerProf
         day: "numeric",
         month: "short",
         year: "numeric",
+        timeZone: "Asia/Kolkata",
       }).format(new Date(profile.createdAt)),
     [profile.createdAt]
   );

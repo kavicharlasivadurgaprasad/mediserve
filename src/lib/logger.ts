@@ -9,9 +9,35 @@ const levelRank: Record<LogLevel, number> = {
   error: 40,
 };
 
+const SENSITIVE_KEY_PATTERN =
+  /pass(word)?|secret|token|otp|pin|auth(orization)?|cookie|key|credential|database_?url/i;
+
+function sanitizeValue(value: unknown, depth: number = 0): unknown {
+  if (depth > 3 || value == null) return value;
+  if (Array.isArray(value)) {
+    return value.slice(0, 20).map((item) => sanitizeValue(item, depth + 1));
+  }
+  if (typeof value === "object") {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      if (SENSITIVE_KEY_PATTERN.test(k)) {
+        out[k] = "[REDACTED]";
+      } else {
+        out[k] = sanitizeValue(v, depth + 1);
+      }
+    }
+    return out;
+  }
+  return value;
+}
+
 function shouldLog(level: LogLevel): boolean {
-  const configured = getEnv().LOG_LEVEL;
-  return levelRank[level] >= levelRank[configured];
+  try {
+    const configured = getEnv().LOG_LEVEL;
+    return levelRank[level] >= levelRank[configured];
+  } catch {
+    return levelRank[level] >= levelRank.info;
+  }
 }
 
 function emit(level: LogLevel, message: string, meta?: Record<string, unknown>): void {
@@ -22,7 +48,7 @@ function emit(level: LogLevel, message: string, meta?: Record<string, unknown>):
     level,
     service: "mediserve-web",
     message,
-    ...(meta ? { meta } : {}),
+    ...(meta ? { meta: sanitizeValue(meta) } : {}),
   });
 
   if (level === "error") {

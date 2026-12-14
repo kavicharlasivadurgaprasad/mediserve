@@ -26,7 +26,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { toast } from "sonner";
-import { formatPaiseToINR } from "@/lib/utils";
+import { formatDateIN, formatPaiseToINR } from "@/lib/utils";
 import { addressInputSchema } from "@/lib/validators/customer";
 import { useCartStore } from "@/stores/cart-store";
 import type { CustomerAddress } from "@/types";
@@ -77,9 +77,11 @@ function formatCountdown(totalSeconds: number): string {
 }
 
 function formatExpiryDate(iso: string): string {
-  return new Date(iso).toLocaleDateString("en-IN", {
+  return formatDateIN(iso, {
+    day: undefined,
     month: "short",
     year: "numeric",
+    timeZone: "UTC",
   });
 }
 
@@ -784,8 +786,7 @@ export function CheckoutView({ initialContext }: CheckoutViewProps) {
                         >
                           <p className="font-bold">Verified Prescription {rx.referenceCode}</p>
                           <p className="mt-1 text-emerald-800">
-                            Status: {rx.status} &middot; Valid until{" "}
-                            {new Date(rx.expiresAt).toLocaleDateString("en-IN")}
+                            Status: {rx.status} &middot; Valid until {formatDateIN(rx.expiresAt)}
                           </p>
                         </div>
                       ))}

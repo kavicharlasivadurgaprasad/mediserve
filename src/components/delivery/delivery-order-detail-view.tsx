@@ -21,7 +21,7 @@ import {
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { formatPaiseToINR } from "@/lib/utils";
+import { formatDateTimeIN, formatPaiseToINR, formatTimeIN } from "@/lib/utils";
 import type { DeliveryTaskDetail } from "@/types/delivery";
 
 const FAILURE_CODES = [
@@ -334,7 +334,7 @@ export function DeliveryOrderDetailView({ initialDetail }: { initialDetail: Deli
                     {ev.note && <p className="mt-0.5 text-slate-600">{ev.note}</p>}
                   </div>
                   <span className="font-mono text-[11px] text-slate-500 tabular-nums">
-                    {new Date(ev.createdAt).toLocaleString("en-IN")}
+                    {formatDateTimeIN(ev.createdAt, { dateStyle: "short", timeStyle: "medium" })}
                   </span>
                 </li>
               ))}
@@ -467,7 +467,7 @@ export function DeliveryOrderDetailView({ initialDetail }: { initialDetail: Deli
                     <p className="font-bold">OTP Verification Temporarily Locked</p>
                     <p className="mt-0.5">
                       Maximum failed attempts reached. Locked until{" "}
-                      {new Date(detail.otpLockedUntil).toLocaleTimeString("en-IN")}.
+                      {formatTimeIN(detail.otpLockedUntil)}.
                     </p>
                   </div>
                 </div>

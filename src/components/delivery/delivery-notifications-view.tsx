@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { PharmacistNotificationsResponse } from "@/types/pharmacist";
+import { formatDateTimeIN } from "@/lib/utils";
 
 export function DeliveryNotificationsView({
   initialData,
@@ -118,7 +119,7 @@ export function DeliveryNotificationsView({
                 </div>
                 <p className="mt-1 text-slate-600">{n.message}</p>
                 <p className="mt-1 font-mono text-[10px] text-slate-400">
-                  {new Date(n.createdAt).toLocaleString("en-IN")}
+                  {formatDateTimeIN(n.createdAt, { dateStyle: "short", timeStyle: "medium" })}
                 </p>
               </div>
               <div className="flex items-center gap-2">

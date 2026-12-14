@@ -16,6 +16,8 @@ yarn-error.log*
 
 # Environment & Secrets (NEVER commit secrets)
 .env
+.env.docker
+.env.smoke
 .env.local
 .env.development.local
 .env.test.local

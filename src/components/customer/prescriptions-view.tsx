@@ -25,7 +25,7 @@ import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { cn } from "@/lib/utils";
+import { cn, formatDateIN } from "@/lib/utils";
 import type { PrescriptionDocumentItem, PrescriptionStatusValue, PrescriptionView } from "@/types";
 
 const ALLOWED_TYPES = new Set(["application/pdf", "image/jpeg", "image/png"]);
@@ -78,13 +78,7 @@ function formatBytes(bytes: number): string {
 }
 
 function formatDateLabel(iso: string): string {
-  const dt = new Date(iso);
-  if (Number.isNaN(dt.getTime())) return iso;
-  return dt.toLocaleDateString("en-IN", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-  });
+  return formatDateIN(iso);
 }
 
 function uploadWithProgress(

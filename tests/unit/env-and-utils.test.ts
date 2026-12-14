@@ -8,8 +8,16 @@ import {
 import { computeAvailableInventory } from "@/lib/domain/inventory";
 import { computeCartTotals } from "@/lib/domain/pricing";
 import { parseEnv } from "@/lib/env";
+import { GET as liveHealthGet } from "@/app/api/health/live/route";
+import { logger } from "@/lib/logger";
 import { checkRateLimit, resetRateLimitStore } from "@/lib/rate-limit";
-import { calculateDiscountPercent, formatPaiseToINR } from "@/lib/utils";
+import {
+  calculateDiscountPercent,
+  formatDateIN,
+  formatDateTimeIN,
+  formatPaiseToINR,
+  formatTimeIN,
+} from "@/lib/utils";
 import { loginSchema, registerFormSchema, registerRequestSchema } from "@/lib/validators/auth";
 import { medicineQuerySchema, medicineSlugSchema } from "@/lib/validators/catalogue";
 import {
@@ -460,5 +468,50 @@ describe("Cart & Wishlist store (Zustand optimistic sync & rollback)", () => {
     const failedRemove = await useCartStore.getState().toggleWishlist(SAMPLE_MEDICINE.id);
     expect(failedRemove.ok).toBe(false);
     expect(useCartStore.getState().wishlistIds).toContain(SAMPLE_MEDICINE.id);
+  });
+});
+
+describe("Container runtime date formatting, log redaction, and liveness probe", () => {
+  it("formats Indian timestamps deterministically regardless of container OS timezone", () => {
+    const sampleIso = "2026-12-14T04:08:27.000Z";
+    expect(formatDateIN(sampleIso)).toBe("14 Dec 2026");
+    expect(formatTimeIN(sampleIso).toLowerCase()).toContain("09:38");
+    expect(
+      formatDateTimeIN(sampleIso, {
+        month: "short",
+        day: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+      })
+    ).toContain("14 Dec");
+  });
+
+  it("redacts sensitive fields from structured stdout/stderr JSON logs", () => {
+    const infoSpy = vi.spyOn(console, "info").mockImplementation(() => {});
+    logger.info("container_smoke_event", {
+      orderId: "ord-1",
+      password: "SuperSecretPassword!",
+      deliveryPin: "123456",
+      nested: { authToken: "jwt-secret", otpCode: "654321" },
+    });
+
+    expect(infoSpy).toHaveBeenCalledTimes(1);
+    const logged = String(infoSpy.mock.calls[0]?.[0] ?? "");
+    expect(logged).toContain('"orderId":"ord-1"');
+    expect(logged).not.toContain("SuperSecretPassword!");
+    expect(logged).not.toContain("123456");
+    expect(logged).not.toContain("jwt-secret");
+    expect(logged).not.toContain("654321");
+    expect(logged).toContain("[REDACTED]");
+    infoSpy.mockRestore();
+  });
+
+  it("returns 200 no-store payload from /api/health/live without DB dependency", async () => {
+    const res = await liveHealthGet();
+    expect(res.status).toBe(200);
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    const body = (await res.json()) as { status: string; service: string };
+    expect(body.status).toBe("ok");
+    expect(body.service).toBe("mediserve-web");
   });
 });

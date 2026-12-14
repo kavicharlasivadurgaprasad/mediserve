@@ -30,7 +30,7 @@ import {
   OrderStatusBadge,
   PaymentStatusBadge,
 } from "@/components/orders/order-status-badge";
-import { formatPaiseToINR } from "@/lib/utils";
+import { formatDateIN, formatDateTimeIN, formatPaiseToINR, formatTimeIN } from "@/lib/utils";
 import type { OrderDetailView } from "@/types/orders";
 
 const TRACKING_MILESTONES: Array<{
@@ -344,7 +344,7 @@ export function OrderDetailViewClient({ initialOrder }: { initialOrder: OrderDet
                   <p className="mt-1 text-[11px] leading-snug text-slate-600">{step.description}</p>
                   <p className="mt-2 font-mono text-[10px] font-medium text-slate-500 tabular-nums">
                     {ts
-                      ? new Date(ts).toLocaleString("en-IN", {
+                      ? formatDateTimeIN(ts, {
                           month: "short",
                           day: "numeric",
                           hour: "2-digit",
@@ -374,7 +374,10 @@ export function OrderDetailViewClient({ initialOrder }: { initialOrder: OrderDet
                       {ev.note ? ` — ${ev.note}` : ""}
                     </span>
                     <span className="font-mono text-[11px] text-slate-500 tabular-nums">
-                      {new Date(ev.createdAt).toLocaleString("en-IN")}
+                      {formatDateTimeIN(ev.createdAt, {
+                        dateStyle: "short",
+                        timeStyle: "medium",
+                      })}
                     </span>
                   </li>
                 ))}
@@ -451,7 +454,7 @@ export function OrderDetailViewClient({ initialOrder }: { initialOrder: OrderDet
                       <span className="font-bold">{rx.referenceCode}</span>
                       <span>
                         Status: <strong>{rx.status}</strong> &middot; Valid until{" "}
-                        {new Date(rx.expiresAt).toLocaleDateString("en-IN")}
+                        {formatDateIN(rx.expiresAt)}
                       </span>
                     </div>
                   ))}
@@ -487,7 +490,7 @@ export function OrderDetailViewClient({ initialOrder }: { initialOrder: OrderDet
                   <div className="mt-4 rounded-2xl border border-rose-400/30 bg-rose-950/50 p-3.5 text-xs text-rose-100">
                     OTP verification is temporarily locked due to repeated invalid attempts
                     {order.customerOtp.lockedUntil
-                      ? ` until ${new Date(order.customerOtp.lockedUntil).toLocaleTimeString("en-IN")}`
+                      ? ` until ${formatTimeIN(order.customerOtp.lockedUntil)}`
                       : ""}
                     .
                   </div>
@@ -509,7 +512,7 @@ export function OrderDetailViewClient({ initialOrder }: { initialOrder: OrderDet
                     {order.customerOtp.expiresAt && (
                       <p className="mt-1.5 text-[11px] text-slate-300 tabular-nums">
                         Expires{" "}
-                        {new Date(order.customerOtp.expiresAt).toLocaleString("en-IN", {
+                        {formatDateTimeIN(order.customerOtp.expiresAt, {
                           month: "short",
                           day: "numeric",
                           hour: "2-digit",
