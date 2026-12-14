@@ -175,15 +175,6 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
-      minio:
-        image: cgr.dev/chainguard/minio@sha256:f0c756e741c11dc1f85618403c28c39915cd5618ce41437aac80dfdfc4579d6d
-        env:
-          MINIO_ROOT_USER: ci_minio_root
-          MINIO_ROOT_PASSWORD: ci_minio_root_password_123
-        ports:
-          - 9000:9000
-        options: >-
-          server /data
 
     env:
       DATABASE_URL: postgresql://mediserve_ci:mediserve_ci_password@127.0.0.1:5433/mediserve_test?schema=public
@@ -223,6 +214,29 @@ jobs:
           npx prisma migrate deploy
           npx prisma migrate status
           npx prisma db seed
+
+      - name: Start isolated CI MinIO container and wait for readiness
+        run: |
+          docker rm -f mediserve-ci-minio >/dev/null 2>&1 || true
+          docker run -d \
+            --name mediserve-ci-minio \
+            -p 9000:9000 \
+            -e MINIO_ROOT_USER=ci_minio_root \
+            -e MINIO_ROOT_PASSWORD=ci_minio_root_password_123 \
+            cgr.dev/chainguard/minio@sha256:f0c756e741c11dc1f85618403c28c39915cd5618ce41437aac80dfdfc4579d6d \
+            server /data
+
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:9000/minio/health/ready >/dev/null 2>&1; then
+              echo "MinIO is ready on http://127.0.0.1:9000 (attempt $i)"
+              exit 0
+            fi
+            sleep 2
+          done
+
+          echo "ERROR: MinIO failed readiness check within 60 seconds."
+          docker logs mediserve-ci-minio || true
+          exit 1
 
       - name: Initialize private CI MinIO buckets
         run: |
@@ -281,15 +295,6 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
-      minio:
-        image: cgr.dev/chainguard/minio@sha256:f0c756e741c11dc1f85618403c28c39915cd5618ce41437aac80dfdfc4579d6d
-        env:
-          MINIO_ROOT_USER: ci_minio_root
-          MINIO_ROOT_PASSWORD: ci_minio_root_password_123
-        ports:
-          - 9000:9000
-        options: >-
-          server /data
 
     env:
       DATABASE_URL: postgresql://mediserve_ci:mediserve_ci_password@127.0.0.1:5433/mediserve_e2e?schema=public
@@ -326,6 +331,29 @@ jobs:
 
       - name: Install Playwright Chromium browser & OS dependencies
         run: npx playwright install --with-deps chromium
+
+      - name: Start isolated CI MinIO container and wait for readiness
+        run: |
+          docker rm -f mediserve-ci-minio >/dev/null 2>&1 || true
+          docker run -d \
+            --name mediserve-ci-minio \
+            -p 9000:9000 \
+            -e MINIO_ROOT_USER=ci_minio_root \
+            -e MINIO_ROOT_PASSWORD=ci_minio_root_password_123 \
+            cgr.dev/chainguard/minio@sha256:f0c756e741c11dc1f85618403c28c39915cd5618ce41437aac80dfdfc4579d6d \
+            server /data
+
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:9000/minio/health/ready >/dev/null 2>&1; then
+              echo "MinIO is ready on http://127.0.0.1:9000 (attempt $i)"
+              exit 0
+            fi
+            sleep 2
+          done
+
+          echo "ERROR: MinIO failed readiness check within 60 seconds."
+          docker logs mediserve-ci-minio || true
+          exit 1
 
       - name: Migrate, seed synthetic catalogue & create E2E S3 buckets
         run: |
