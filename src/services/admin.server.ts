@@ -13,7 +13,7 @@ import {
   UserRole,
 } from "@prisma/client";
 import { recordAuditLog } from "@/lib/audit";
-import { clearSyncTask, invalidateCacheTags, shouldRunSyncTask } from "@/lib/cache";
+import { clearSyncTask, invalidateCacheTags, runDebouncedSingleFlight } from "@/lib/cache";
 import { prisma } from "@/lib/db";
 import {
   assertValidBatchAdjustment,
@@ -92,171 +92,170 @@ async function getThresholds() {
 }
 
 async function syncAdminNotificationsTx(now: Date): Promise<void> {
-  if (!shouldRunSyncTask("sync:admin-alerts", 20_000)) {
-    return;
-  }
-  const thresholds = await getThresholds();
-  const inTertiary = new Date(now.getTime() + thresholds.nearTertiary * 86_400_000);
-  const candidates: Array<{
-    eventKey: string;
-    type: string;
-    severity: "CRITICAL" | "WARNING" | "INFO";
-    title: string;
-    message: string;
-    entityType: string;
-    entityId: string;
-    href: string;
-  }> = [];
+  await runDebouncedSingleFlight("sync:admin-alerts", 20_000, async () => {
+    const thresholds = await getThresholds();
+    const inTertiary = new Date(now.getTime() + thresholds.nearTertiary * 86_400_000);
+    const candidates: Array<{
+      eventKey: string;
+      type: string;
+      severity: "CRITICAL" | "WARNING" | "INFO";
+      title: string;
+      message: string;
+      entityType: string;
+      entityId: string;
+      href: string;
+    }> = [];
 
-  const [
-    medicines,
-    nearBatches,
-    readyOrders,
-    pendingRxCount,
-    failedDeliveries,
-    pendingSettlements,
-  ] = await Promise.all([
-    prisma.medicine.findMany({
-      where: { isActive: true },
-      select: {
-        id: true,
-        slug: true,
-        name: true,
-        batches: {
-          select: {
-            quantityAvailable: true,
-            quantityReserved: true,
-            isActive: true,
-            isQuarantined: true,
-            isRecalled: true,
-            expiryDate: true,
+    const [
+      medicines,
+      nearBatches,
+      readyOrders,
+      pendingRxCount,
+      failedDeliveries,
+      pendingSettlements,
+    ] = await Promise.all([
+      prisma.medicine.findMany({
+        where: { isActive: true },
+        select: {
+          id: true,
+          slug: true,
+          name: true,
+          batches: {
+            select: {
+              quantityAvailable: true,
+              quantityReserved: true,
+              isActive: true,
+              isQuarantined: true,
+              isRecalled: true,
+              expiryDate: true,
+            },
           },
         },
-      },
-    }),
-    prisma.inventoryBatch.findMany({
-      where: {
-        isActive: true,
-        isQuarantined: false,
-        isRecalled: false,
-        expiryDate: { gt: now, lte: inTertiary },
-        quantityAvailable: { gt: 0 },
-      },
-      include: { medicine: { select: { name: true } } },
-      take: 15,
-    }),
-    prisma.order.findMany({
-      where: { status: OrderStatus.READY_FOR_DISPATCH },
-      select: { id: true, orderNumber: true },
-      take: 15,
-    }),
-    prisma.prescription.count({
-      where: { status: PrescriptionStatus.PENDING_REVIEW },
-    }),
-    prisma.order.findMany({
-      where: { status: { in: [OrderStatus.DELIVERY_FAILED, OrderStatus.RETURNED] } },
-      select: { id: true, orderNumber: true, status: true },
-      take: 15,
-    }),
-    prisma.payment.findMany({
-      where: {
-        method: PaymentMethod.CASH_ON_DELIVERY,
-        status: PaymentStatus.COLLECTED,
-        codSettlement: null,
-      },
-      include: { order: { select: { id: true, orderNumber: true } } },
-      take: 15,
-    }),
-  ]);
+      }),
+      prisma.inventoryBatch.findMany({
+        where: {
+          isActive: true,
+          isQuarantined: false,
+          isRecalled: false,
+          expiryDate: { gt: now, lte: inTertiary },
+          quantityAvailable: { gt: 0 },
+        },
+        include: { medicine: { select: { name: true } } },
+        take: 15,
+      }),
+      prisma.order.findMany({
+        where: { status: OrderStatus.READY_FOR_DISPATCH },
+        select: { id: true, orderNumber: true },
+        take: 15,
+      }),
+      prisma.prescription.count({
+        where: { status: PrescriptionStatus.PENDING_REVIEW },
+      }),
+      prisma.order.findMany({
+        where: { status: { in: [OrderStatus.DELIVERY_FAILED, OrderStatus.RETURNED] } },
+        select: { id: true, orderNumber: true, status: true },
+        take: 15,
+      }),
+      prisma.payment.findMany({
+        where: {
+          method: PaymentMethod.CASH_ON_DELIVERY,
+          status: PaymentStatus.COLLECTED,
+          codSettlement: null,
+        },
+        include: { order: { select: { id: true, orderNumber: true } } },
+        take: 15,
+      }),
+    ]);
 
-  for (const med of medicines) {
-    const s = computePharmacistMedicineStock(med.batches, now, thresholds.lowStock);
-    if (s.isOutOfStock || s.isLowStock) {
+    for (const med of medicines) {
+      const s = computePharmacistMedicineStock(med.batches, now, thresholds.lowStock);
+      if (s.isOutOfStock || s.isLowStock) {
+        candidates.push({
+          eventKey: `adm_stock:${med.id}:${s.isOutOfStock ? "out" : "low"}`,
+          type: s.isOutOfStock ? "OUT_OF_STOCK" : "LOW_STOCK",
+          severity: s.isOutOfStock ? "CRITICAL" : "WARNING",
+          title: s.isOutOfStock ? `Out of stock: ${med.name}` : `Low stock: ${med.name}`,
+          message: `${s.availableUnits} sellable FEFO units remaining (threshold <= ${thresholds.lowStock}).`,
+          entityType: "Medicine",
+          entityId: med.id,
+          href: "/admin/inventory",
+        });
+      }
+    }
+
+    for (const b of nearBatches) {
+      const days = Math.ceil((b.expiryDate.getTime() - now.getTime()) / 86_400_000);
       candidates.push({
-        eventKey: `adm_stock:${med.id}:${s.isOutOfStock ? "out" : "low"}`,
-        type: s.isOutOfStock ? "OUT_OF_STOCK" : "LOW_STOCK",
-        severity: s.isOutOfStock ? "CRITICAL" : "WARNING",
-        title: s.isOutOfStock ? `Out of stock: ${med.name}` : `Low stock: ${med.name}`,
-        message: `${s.availableUnits} sellable FEFO units remaining (threshold <= ${thresholds.lowStock}).`,
-        entityType: "Medicine",
-        entityId: med.id,
+        eventKey: `adm_expiry:${b.id}`,
+        type: "NEAR_EXPIRY_BATCH",
+        severity: days <= thresholds.nearPrimary ? "WARNING" : "INFO",
+        title: `Near-expiry batch ${b.batchNumber}`,
+        message: `${b.medicine.name} expires in ${days} day(s).`,
+        entityType: "InventoryBatch",
+        entityId: b.id,
         href: "/admin/inventory",
       });
     }
-  }
 
-  for (const b of nearBatches) {
-    const days = Math.ceil((b.expiryDate.getTime() - now.getTime()) / 86_400_000);
-    candidates.push({
-      eventKey: `adm_expiry:${b.id}`,
-      type: "NEAR_EXPIRY_BATCH",
-      severity: days <= thresholds.nearPrimary ? "WARNING" : "INFO",
-      title: `Near-expiry batch ${b.batchNumber}`,
-      message: `${b.medicine.name} expires in ${days} day(s).`,
-      entityType: "InventoryBatch",
-      entityId: b.id,
-      href: "/admin/inventory",
-    });
-  }
+    for (const ord of readyOrders) {
+      candidates.push({
+        eventKey: `adm_dispatch_ready:${ord.id}`,
+        type: "READY_FOR_DISPATCH",
+        severity: "INFO",
+        title: `Order ${ord.orderNumber} ready for partner assignment`,
+        message: "Assign an active delivery partner from the Dispatch Board.",
+        entityType: "Order",
+        entityId: ord.id,
+        href: "/admin/deliveries",
+      });
+    }
 
-  for (const ord of readyOrders) {
-    candidates.push({
-      eventKey: `adm_dispatch_ready:${ord.id}`,
-      type: "READY_FOR_DISPATCH",
-      severity: "INFO",
-      title: `Order ${ord.orderNumber} ready for partner assignment`,
-      message: "Assign an active delivery partner from the Dispatch Board.",
-      entityType: "Order",
-      entityId: ord.id,
-      href: "/admin/deliveries",
-    });
-  }
+    if (pendingRxCount > 0) {
+      candidates.push({
+        eventKey: `adm_rx_backlog:${formatUtcDateKey(now)}:${pendingRxCount}`,
+        type: "RX_BACKLOG",
+        severity: pendingRxCount >= 5 ? "WARNING" : "INFO",
+        title: `${pendingRxCount} prescription(s) awaiting pharmacist review`,
+        message: "Monitor clinical turnaround queue metrics on Prescription Oversight.",
+        entityType: "Prescription",
+        entityId: "queue",
+        href: "/admin/prescriptions",
+      });
+    }
 
-  if (pendingRxCount > 0) {
-    candidates.push({
-      eventKey: `adm_rx_backlog:${formatUtcDateKey(now)}:${pendingRxCount}`,
-      type: "RX_BACKLOG",
-      severity: pendingRxCount >= 5 ? "WARNING" : "INFO",
-      title: `${pendingRxCount} prescription(s) awaiting pharmacist review`,
-      message: "Monitor clinical turnaround queue metrics on Prescription Oversight.",
-      entityType: "Prescription",
-      entityId: "queue",
-      href: "/admin/prescriptions",
-    });
-  }
+    for (const ord of failedDeliveries) {
+      candidates.push({
+        eventKey: `adm_deliv_exc:${ord.id}:${ord.status}`,
+        type: "DELIVERY_EXCEPTION",
+        severity: "CRITICAL",
+        title: `Delivery exception on ${ord.orderNumber}`,
+        message: `Status is ${ord.status.replace(/_/g, " ")}; requires return inspection or handling.`,
+        entityType: "Order",
+        entityId: ord.id,
+        href: `/admin/orders`,
+      });
+    }
 
-  for (const ord of failedDeliveries) {
-    candidates.push({
-      eventKey: `adm_deliv_exc:${ord.id}:${ord.status}`,
-      type: "DELIVERY_EXCEPTION",
-      severity: "CRITICAL",
-      title: `Delivery exception on ${ord.orderNumber}`,
-      message: `Status is ${ord.status.replace(/_/g, " ")}; requires return inspection or handling.`,
-      entityType: "Order",
-      entityId: ord.id,
-      href: `/admin/orders`,
-    });
-  }
+    for (const pay of pendingSettlements) {
+      candidates.push({
+        eventKey: `adm_cod_settle:${pay.id}`,
+        type: "PENDING_COD_SETTLEMENT",
+        severity: "WARNING",
+        title: `Pending COD settlement (${pay.order.orderNumber})`,
+        message: "Collected COD cash awaits administrator verification and settlement.",
+        entityType: "Payment",
+        entityId: pay.id,
+        href: "/admin/payments",
+      });
+    }
 
-  for (const pay of pendingSettlements) {
-    candidates.push({
-      eventKey: `adm_cod_settle:${pay.id}`,
-      type: "PENDING_COD_SETTLEMENT",
-      severity: "WARNING",
-      title: `Pending COD settlement (${pay.order.orderNumber})`,
-      message: "Collected COD cash awaits administrator verification and settlement.",
-      entityType: "Payment",
-      entityId: pay.id,
-      href: "/admin/payments",
-    });
-  }
-
-  if (candidates.length > 0) {
-    await prisma.staffNotification.createMany({
-      data: candidates.map((c) => ({ ...c, audienceRole: UserRole.ADMIN })),
-      skipDuplicates: true,
-    });
-  }
+    if (candidates.length > 0) {
+      await prisma.staffNotification.createMany({
+        data: candidates.map((c) => ({ ...c, audienceRole: UserRole.ADMIN })),
+        skipDuplicates: true,
+      });
+    }
+  });
 }
 
 export const adminServerService = {

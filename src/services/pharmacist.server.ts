@@ -5,7 +5,7 @@ import {
   ReservationStatus,
   UserRole,
 } from "@prisma/client";
-import { shouldRunSyncTask } from "@/lib/cache";
+import { runDebouncedSingleFlight } from "@/lib/cache";
 import { recordAuditLog } from "@/lib/audit";
 import { prisma } from "@/lib/db";
 import { DomainError } from "@/lib/domain/errors";
@@ -437,188 +437,187 @@ function mapQueueOrderRow(
 }
 
 async function syncOperationalNotificationsTx(now: Date): Promise<void> {
-  if (!shouldRunSyncTask("sync:pharmacist-alerts", 20_000)) {
-    return;
-  }
-  const candidates: Array<{
-    eventKey: string;
-    type: string;
-    severity: "CRITICAL" | "WARNING" | "INFO";
-    title: string;
-    message: string;
-    entityType: string;
-    entityId: string;
-    href: string;
-  }> = [];
+  await runDebouncedSingleFlight("sync:pharmacist-alerts", 20_000, async () => {
+    const candidates: Array<{
+      eventKey: string;
+      type: string;
+      severity: "CRITICAL" | "WARNING" | "INFO";
+      title: string;
+      message: string;
+      entityType: string;
+      entityId: string;
+      href: string;
+    }> = [];
 
-  const in30Days = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
+    const in30Days = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
 
-  const [pendingRx, resubmittedRx, awaitingOrders, blockedOrders, medicines, nearBatches] =
-    await Promise.all([
-      prisma.prescription.findMany({
-        where: { status: PrescriptionStatus.PENDING_REVIEW },
-        orderBy: { createdAt: "desc" },
-        take: 15,
-        select: { id: true, referenceCode: true, patientName: true, version: true },
-      }),
-      prisma.prescription.findMany({
-        where: { status: PrescriptionStatus.RESUBMISSION_REQUIRED },
-        orderBy: { updatedAt: "desc" },
-        take: 10,
-        select: { id: true, referenceCode: true, patientName: true, version: true },
-      }),
-      prisma.order.findMany({
-        where: { status: OrderStatus.CONFIRMED },
-        orderBy: { createdAt: "desc" },
-        take: 15,
-        select: { id: true, orderNumber: true, requiresPrescription: true },
-      }),
-      prisma.order.findMany({
-        where: { status: OrderStatus.FULFILLMENT_BLOCKED },
-        orderBy: { updatedAt: "desc" },
-        take: 15,
-        select: { id: true, orderNumber: true, fulfillmentBlockedReason: true },
-      }),
-      prisma.medicine.findMany({
-        where: { isActive: true },
-        select: {
-          id: true,
-          slug: true,
-          name: true,
-          batches: {
-            select: {
-              quantityAvailable: true,
-              quantityReserved: true,
-              isActive: true,
-              isQuarantined: true,
-              isRecalled: true,
-              expiryDate: true,
+    const [pendingRx, resubmittedRx, awaitingOrders, blockedOrders, medicines, nearBatches] =
+      await Promise.all([
+        prisma.prescription.findMany({
+          where: { status: PrescriptionStatus.PENDING_REVIEW },
+          orderBy: { createdAt: "desc" },
+          take: 15,
+          select: { id: true, referenceCode: true, patientName: true, version: true },
+        }),
+        prisma.prescription.findMany({
+          where: { status: PrescriptionStatus.RESUBMISSION_REQUIRED },
+          orderBy: { updatedAt: "desc" },
+          take: 10,
+          select: { id: true, referenceCode: true, patientName: true, version: true },
+        }),
+        prisma.order.findMany({
+          where: { status: OrderStatus.CONFIRMED },
+          orderBy: { createdAt: "desc" },
+          take: 15,
+          select: { id: true, orderNumber: true, requiresPrescription: true },
+        }),
+        prisma.order.findMany({
+          where: { status: OrderStatus.FULFILLMENT_BLOCKED },
+          orderBy: { updatedAt: "desc" },
+          take: 15,
+          select: { id: true, orderNumber: true, fulfillmentBlockedReason: true },
+        }),
+        prisma.medicine.findMany({
+          where: { isActive: true },
+          select: {
+            id: true,
+            slug: true,
+            name: true,
+            batches: {
+              select: {
+                quantityAvailable: true,
+                quantityReserved: true,
+                isActive: true,
+                isQuarantined: true,
+                isRecalled: true,
+                expiryDate: true,
+              },
             },
           },
-        },
-      }),
-      prisma.inventoryBatch.findMany({
-        where: {
-          isActive: true,
-          isQuarantined: false,
-          isRecalled: false,
-          expiryDate: { gt: now, lte: in30Days },
-          quantityAvailable: { gt: 0 },
-        },
-        include: {
-          medicine: { select: { name: true, slug: true } },
-        },
-        take: 20,
-      }),
-    ]);
+        }),
+        prisma.inventoryBatch.findMany({
+          where: {
+            isActive: true,
+            isQuarantined: false,
+            isRecalled: false,
+            expiryDate: { gt: now, lte: in30Days },
+            quantityAvailable: { gt: 0 },
+          },
+          include: {
+            medicine: { select: { name: true, slug: true } },
+          },
+          take: 20,
+        }),
+      ]);
 
-  for (const rx of pendingRx) {
-    candidates.push({
-      eventKey: `rx_pending:${rx.id}:v${rx.version}`,
-      type: rx.version > 1 ? "RX_RESUBMITTED" : "RX_PENDING_REVIEW",
-      severity: rx.version > 1 ? "WARNING" : "INFO",
-      title:
-        rx.version > 1 ? `Resubmitted Rx ${rx.referenceCode}` : `Pending Rx ${rx.referenceCode}`,
-      message: `Patient ${rx.patientName} awaits clinical pharmacist review.`,
-      entityType: "Prescription",
-      entityId: rx.id,
-      href: `/pharmacist/prescriptions?rx=${rx.id}`,
-    });
-  }
-
-  for (const rx of resubmittedRx) {
-    candidates.push({
-      eventKey: `rx_resub_req:${rx.id}:v${rx.version}`,
-      type: "RX_RESUBMISSION_REQUESTED",
-      severity: "INFO",
-      title: `Awaiting patient re-upload (${rx.referenceCode})`,
-      message: `Resubmission requested for ${rx.patientName}.`,
-      entityType: "Prescription",
-      entityId: rx.id,
-      href: `/pharmacist/prescriptions?rx=${rx.id}`,
-    });
-  }
-
-  for (const ord of awaitingOrders) {
-    candidates.push({
-      eventKey: `order_confirmed:${ord.id}`,
-      type: "ORDER_AWAITING_PREP",
-      severity: "INFO",
-      title: `Order ${ord.orderNumber} ready for preparation`,
-      message: ord.requiresPrescription
-        ? "Confirmed Rx COD order awaiting pharmacy intake and packing."
-        : "Confirmed OTC COD order awaiting pharmacy intake and packing.",
-      entityType: "Order",
-      entityId: ord.id,
-      href: `/pharmacist/orders/${ord.id}`,
-    });
-  }
-
-  for (const ord of blockedOrders) {
-    candidates.push({
-      eventKey: `order_blocked:${ord.id}`,
-      type: "FULFILLMENT_BLOCKED",
-      severity: "CRITICAL",
-      title: `Fulfillment blocked on ${ord.orderNumber}`,
-      message:
-        ord.fulfillmentBlockedReason ??
-        "Order requires clinical or inventory resolution before packing.",
-      entityType: "Order",
-      entityId: ord.id,
-      href: `/pharmacist/orders/${ord.id}`,
-    });
-  }
-
-  for (const med of medicines) {
-    const stock = computePharmacistMedicineStock(med.batches, now, PHARMACY_LOW_STOCK_THRESHOLD);
-    if (stock.isOutOfStock) {
+    for (const rx of pendingRx) {
       candidates.push({
-        eventKey: `stock_out:${med.id}`,
-        type: "OUT_OF_STOCK",
-        severity: "CRITICAL",
-        title: `Out of stock: ${med.name}`,
-        message: "0 sellable FEFO units remaining across active batches.",
-        entityType: "Medicine",
-        entityId: med.id,
-        href: `/pharmacist/inventory/${med.slug}`,
-      });
-    } else if (stock.isLowStock) {
-      candidates.push({
-        eventKey: `stock_low:${med.id}`,
-        type: "LOW_STOCK",
-        severity: "WARNING",
-        title: `Low stock alert: ${med.name}`,
-        message: `${stock.availableUnits} sellable units left (threshold <= ${PHARMACY_LOW_STOCK_THRESHOLD}).`,
-        entityType: "Medicine",
-        entityId: med.id,
-        href: `/pharmacist/inventory/${med.slug}`,
+        eventKey: `rx_pending:${rx.id}:v${rx.version}`,
+        type: rx.version > 1 ? "RX_RESUBMITTED" : "RX_PENDING_REVIEW",
+        severity: rx.version > 1 ? "WARNING" : "INFO",
+        title:
+          rx.version > 1 ? `Resubmitted Rx ${rx.referenceCode}` : `Pending Rx ${rx.referenceCode}`,
+        message: `Patient ${rx.patientName} awaits clinical pharmacist review.`,
+        entityType: "Prescription",
+        entityId: rx.id,
+        href: `/pharmacist/prescriptions?rx=${rx.id}`,
       });
     }
-  }
 
-  for (const batch of nearBatches) {
-    const days = Math.ceil((batch.expiryDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
-    candidates.push({
-      eventKey: `batch_expiry_30:${batch.id}`,
-      type: "BATCH_EXPIRING",
-      severity: "WARNING",
-      title: `Batch ${batch.batchNumber} expiring in ${days}d`,
-      message: `${batch.medicine.name} has ${Math.max(0, batch.quantityAvailable - batch.quantityReserved)} sellable units nearing expiry.`,
-      entityType: "InventoryBatch",
-      entityId: batch.id,
-      href: `/pharmacist/inventory/${batch.medicine.slug}`,
-    });
-  }
+    for (const rx of resubmittedRx) {
+      candidates.push({
+        eventKey: `rx_resub_req:${rx.id}:v${rx.version}`,
+        type: "RX_RESUBMISSION_REQUESTED",
+        severity: "INFO",
+        title: `Awaiting patient re-upload (${rx.referenceCode})`,
+        message: `Resubmission requested for ${rx.patientName}.`,
+        entityType: "Prescription",
+        entityId: rx.id,
+        href: `/pharmacist/prescriptions?rx=${rx.id}`,
+      });
+    }
 
-  if (candidates.length > 0) {
-    await prisma.staffNotification.createMany({
-      data: candidates.map((c) => ({
-        ...c,
-        audienceRole: UserRole.PHARMACIST,
-      })),
-      skipDuplicates: true,
-    });
-  }
+    for (const ord of awaitingOrders) {
+      candidates.push({
+        eventKey: `order_confirmed:${ord.id}`,
+        type: "ORDER_AWAITING_PREP",
+        severity: "INFO",
+        title: `Order ${ord.orderNumber} ready for preparation`,
+        message: ord.requiresPrescription
+          ? "Confirmed Rx COD order awaiting pharmacy intake and packing."
+          : "Confirmed OTC COD order awaiting pharmacy intake and packing.",
+        entityType: "Order",
+        entityId: ord.id,
+        href: `/pharmacist/orders/${ord.id}`,
+      });
+    }
+
+    for (const ord of blockedOrders) {
+      candidates.push({
+        eventKey: `order_blocked:${ord.id}`,
+        type: "FULFILLMENT_BLOCKED",
+        severity: "CRITICAL",
+        title: `Fulfillment blocked on ${ord.orderNumber}`,
+        message:
+          ord.fulfillmentBlockedReason ??
+          "Order requires clinical or inventory resolution before packing.",
+        entityType: "Order",
+        entityId: ord.id,
+        href: `/pharmacist/orders/${ord.id}`,
+      });
+    }
+
+    for (const med of medicines) {
+      const stock = computePharmacistMedicineStock(med.batches, now, PHARMACY_LOW_STOCK_THRESHOLD);
+      if (stock.isOutOfStock) {
+        candidates.push({
+          eventKey: `stock_out:${med.id}`,
+          type: "OUT_OF_STOCK",
+          severity: "CRITICAL",
+          title: `Out of stock: ${med.name}`,
+          message: "0 sellable FEFO units remaining across active batches.",
+          entityType: "Medicine",
+          entityId: med.id,
+          href: `/pharmacist/inventory/${med.slug}`,
+        });
+      } else if (stock.isLowStock) {
+        candidates.push({
+          eventKey: `stock_low:${med.id}`,
+          type: "LOW_STOCK",
+          severity: "WARNING",
+          title: `Low stock alert: ${med.name}`,
+          message: `${stock.availableUnits} sellable units left (threshold <= ${PHARMACY_LOW_STOCK_THRESHOLD}).`,
+          entityType: "Medicine",
+          entityId: med.id,
+          href: `/pharmacist/inventory/${med.slug}`,
+        });
+      }
+    }
+
+    for (const batch of nearBatches) {
+      const days = Math.ceil((batch.expiryDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+      candidates.push({
+        eventKey: `batch_expiry_30:${batch.id}`,
+        type: "BATCH_EXPIRING",
+        severity: "WARNING",
+        title: `Batch ${batch.batchNumber} expiring in ${days}d`,
+        message: `${batch.medicine.name} has ${Math.max(0, batch.quantityAvailable - batch.quantityReserved)} sellable units nearing expiry.`,
+        entityType: "InventoryBatch",
+        entityId: batch.id,
+        href: `/pharmacist/inventory/${batch.medicine.slug}`,
+      });
+    }
+
+    if (candidates.length > 0) {
+      await prisma.staffNotification.createMany({
+        data: candidates.map((c) => ({
+          ...c,
+          audienceRole: UserRole.PHARMACIST,
+        })),
+        skipDuplicates: true,
+      });
+    }
+  });
 }
 
 export const pharmacistServerService = {

@@ -2,7 +2,7 @@
 import crypto from "node:crypto";
 import bcrypt from "bcryptjs";
 import { UserRole } from "@prisma/client";
-import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   getOrSetCached,
   invalidateCacheTags,
@@ -15,6 +15,7 @@ import { catalogueServerService } from "@/services/catalogue.server";
 
 describe("Performance Cache Invalidation & Query Safety", () => {
   const suffix = crypto.randomBytes(4).toString("hex");
+  const createdCategoryIds: string[] = [];
   let adminActor: { userId: string; name: string; email: string; role: UserRole };
 
   beforeAll(async () => {
@@ -41,6 +42,16 @@ describe("Performance Cache Invalidation & Query Safety", () => {
     resetAllCaches();
   });
 
+  afterAll(async () => {
+    if (createdCategoryIds.length > 0) {
+      await prisma.category.deleteMany({
+        where: { id: { in: createdCategoryIds } },
+      });
+    }
+    invalidateCacheTags(["catalogue:categories"]);
+    await prisma.$disconnect();
+  });
+
   it("caches public active categories cleanly and invalidates immediately upon Admin category creation", async () => {
     const before = await catalogueServerService.listCategories();
     const spy = vi.spyOn(prisma.category, "findMany");
@@ -58,6 +69,7 @@ describe("Performance Cache Invalidation & Query Safety", () => {
       sortOrder: 99,
       isActive: true,
     });
+    createdCategoryIds.push(createdCat.id);
 
     const after = await catalogueServerService.listCategories();
     expect(spy).toHaveBeenCalledTimes(1);

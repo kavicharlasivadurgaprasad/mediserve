@@ -33,6 +33,7 @@ import { GET as walletGet } from "@/app/api/delivery/wallet/route";
 import { POST as regenerateOtpPost } from "@/app/api/orders/[id]/delivery-otp/route";
 import { GET as customerOrderDetailGet } from "@/app/api/orders/[id]/route";
 import { GET as rxFileGet } from "@/app/api/prescriptions/[id]/file/route";
+import { invalidateCacheTags } from "@/lib/cache";
 import { prisma } from "@/lib/db";
 import { resetRateLimitStore } from "@/lib/rate-limit";
 import { checkoutServerService } from "@/services/checkout.server";
@@ -214,26 +215,38 @@ describe("Delivery Partner portal RBAC, IDOR, OTP crypto & lockout, COD matching
     partnerBId = pB.id;
     suspendedPartnerId = pSusp.id;
 
-    const med = await prisma.medicine.findFirst({
-      where: {
+    const category = await prisma.category.findFirstOrThrow();
+    const uniqueSlug = `dp-isolated-otc-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    const isolatedMed = await prisma.medicine.create({
+      data: {
+        categoryId: category.id,
+        name: "Delivery Isolated OTC Pack",
+        slug: uniqueSlug,
+        genericName: "Ascorbic Acid",
+        manufacturer: "MediServe Test Labs",
+        form: "TABLET",
+        strength: "500mg",
+        packSize: "10 Tablets",
+        pricePaise: 15000,
+        mrpPaise: 18000,
         requiresPrescription: false,
-        isActive: true,
+        dosageSummary: "Isolated delivery-partner test fixture",
+        sideEffects: "None",
+        storageInstructions: "Room temperature",
+        imageUrl: "/images/medicines/calciwell-d3-60k-softgels.webp",
         batches: {
-          some: {
-            isActive: true,
-            isQuarantined: false,
-            isRecalled: false,
-            expiryDate: { gt: new Date(Date.now() + 86_400_000 * 30) },
-            quantityAvailable: { gte: 20 },
+          create: {
+            batchNumber: `DP-ISO-${Date.now()}`,
+            quantityAvailable: 40,
+            quantityReserved: 0,
+            expiryDate: new Date(Date.now() + 180 * 86_400_000),
           },
         },
       },
       select: { id: true },
     });
-    if (!med) {
-      throw new Error("Expected at least one seeded in-stock OTC medicine for integration test.");
-    }
-    otcMedId = med.id;
+    otcMedId = isolatedMed.id;
+    invalidateCacheTags(["catalogue:categories"]);
   });
 
   beforeEach(() => {
@@ -242,6 +255,13 @@ describe("Delivery Partner portal RBAC, IDOR, OTP crypto & lockout, COD matching
   });
 
   afterAll(async () => {
+    if (otcMedId) {
+      await prisma.inventoryMovement.deleteMany({
+        where: { batch: { medicineId: otcMedId } },
+      });
+      await prisma.orderItem.deleteMany({ where: { medicineId: otcMedId } });
+      await prisma.stockReservationItem.deleteMany({ where: { medicineId: otcMedId } });
+    }
     for (const orderId of cleanupOrderIds) {
       await prisma.codSettlement.deleteMany({ where: { orderId } });
       await prisma.payment.deleteMany({ where: { orderId } });
@@ -249,6 +269,12 @@ describe("Delivery Partner portal RBAC, IDOR, OTP crypto & lockout, COD matching
       await prisma.order.deleteMany({ where: { id: orderId } });
     }
     await prisma.cart.deleteMany({ where: { userId: customerId } });
+    await prisma.checkoutSession.deleteMany({ where: { customerId } });
+    if (otcMedId) {
+      await prisma.inventoryBatch.deleteMany({ where: { medicineId: otcMedId } });
+      await prisma.medicine.deleteMany({ where: { id: otcMedId } });
+      invalidateCacheTags(["catalogue:categories"]);
+    }
   });
 
   it("blocks non-partner roles & unauthenticated calls, enforces customer-only self registration, and blocks suspended partners", async () => {
