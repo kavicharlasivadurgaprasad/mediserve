@@ -22,6 +22,7 @@
     "checkout:expire": "tsx scripts/expire-reservations.ts",
     "checkout:worker": "tsx scripts/reservation-worker.ts",
     "prisma:migrate-deploy": "prisma migrate deploy",
+    "security:audit-deps": "node scripts/check-npm-audit.mjs",
     "staff:provision-pharmacist": "tsx scripts/provision-pharmacist.ts",
     "staff:provision-admin": "tsx scripts/provision-admin.ts",
     "staff:provision-delivery": "tsx scripts/provision-delivery-partner.ts"

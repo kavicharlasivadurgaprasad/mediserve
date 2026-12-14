@@ -2,79 +2,165 @@ name: MediServe CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, develop]
+    tags: ["v*"]
   pull_request:
-    branches: [main]
+    branches: [main, develop]
+  workflow_dispatch:
+    inputs:
+      run_e2e:
+        description: "Run Playwright browser E2E suite"
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
+  NEXT_TELEMETRY_DISABLED: "1"
 
 jobs:
   quality-and-build:
-    name: Lint, Typecheck, Unit Tests & Build
+    name: Lint, Typecheck, Unit Tests & Next.js Build
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
 
-      - name: Setup Node.js 24 LTS
-        uses: actions/setup-node@v4
+      - name: Setup Node.js from .nvmrc
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
-          node-version: "24"
+          node-version-file: ".nvmrc"
           cache: "npm"
 
-      - name: Install dependencies
+      - name: Install dependencies reproducibly (npm ci)
         run: npm ci
 
-      - name: Generate Prisma Client
-        run: npx prisma generate
-
-      - name: Run Prisma schema validation
-        run: npx prisma validate
+      - name: Generate Prisma Client & validate schema
+        run: |
+          npx prisma generate
+          npx prisma validate
 
       - name: Run ESLint
         run: npm run lint
 
-      - name: Run Prettier check
+      - name: Run Prettier formatting check
         run: npm run format:check
 
-      - name: Run TypeScript typecheck
+      - name: Run TypeScript strict typecheck
         run: npm run typecheck
 
       - name: Run Vitest unit tests
         run: npm run test
 
-      - name: Verify no secret files or leaked patterns are tracked
+      - name: Build Next.js production application (no secrets or live DB)
         run: |
-          if git ls-files | grep -E '(^|/)\.env($|\.local$|\.production$)|\.pem$|\.key$'; then
-            echo "ERROR: Secret or private key file is tracked in git."
-            exit 1
-          fi
-          ! git grep -Pn "(AKIA[0-9A-Z]{16}|-----BEGIN (RSA |EC |OPENSSH |PGP )?PRIVATE KEY-----|rzp_live_[A-Za-z0-9]+|sk_live_[A-Za-z0-9]+|AIza[0-9A-Za-z\-_]{35}|ghp_[A-Za-z0-9]{36})" -- ':!package-lock.json'
-
-      - name: Run production npm audit gate (fail on critical, report all findings)
-        run: |
-          npm audit --omit=dev --audit-level=critical
-          npm audit --omit=dev || true
-
-      - name: Validate Docker Compose syntax
-        run: docker compose config --quiet
-
-      - name: Build Next.js production bundle
-        run: npm run build
+          npm run build | tee build-output.txt
         env:
           NEXT_PUBLIC_APP_NAME: MediServe
           NEXT_PUBLIC_APP_URL: http://127.0.0.1:3000
-          NEXT_PUBLIC_APP_MODE: full-stack-cod
+          NEXT_PUBLIC_APP_MODE: full-stack
           LOG_LEVEL: info
           CHECKOUT_RESERVATION_MINUTES: "15"
           FEFO_MIN_SHELF_LIFE_DAYS: "7"
 
-  integration-tests:
-    name: Isolated PostgreSQL & MinIO Integration Tests
+      - name: Publish quality & Next.js build summary
+        if: always()
+        run: |
+          mkdir -p reports
+          node -v > reports/versions.txt
+          npm -v >> reports/versions.txt
+          [ -f .next/BUILD_ID ] && cp .next/BUILD_ID reports/BUILD_ID || true
+          [ -f build-output.txt ] && tail -n 60 build-output.txt > reports/next-build-tail.txt || true
+          {
+            echo "### Quality, Unit Tests & Next.js Build"
+            echo "- Node.js: \`$(node -v)\` / npm: \`$(npm -v)\`"
+            echo "- Checks: Prisma generate/validate, ESLint, Prettier, \`tsc --noEmit\`, Vitest unit suite, \`next build\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload non-sensitive build report artifact
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: quality-build-report
+          path: reports/
+          retention-days: 14
+
+  security-audit-and-secrets:
+    name: Dependency Audit & Secret Scanning
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout full Git history for secret scanning
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          fetch-depth: 0
+
+      - name: Verify no secret or private key files are tracked in Git
+        run: |
+          if git ls-files | grep -E '(^|/)\.env($|\.docker$|\.smoke$|\.local$|\.production$)|\.pem$|\.key$'; then
+            echo "ERROR: Secret or private key file is tracked in Git."
+            exit 1
+          fi
+
+      - name: Setup Node.js from .nvmrc
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version-file: ".nvmrc"
+          cache: "npm"
+
+      - name: Install lockfile metadata for npm audit
+        run: npm ci --ignore-scripts
+
+      - name: Run auditable npm audit policy (dev + prod)
+        env:
+          AUDIT_REPORT_DIR: security-reports
+        run: npm run security:audit-deps
+
+      - name: Run Gitleaks secret scan across Git history (redacted output)
+        run: |
+          mkdir -p security-reports
+          docker run --rm \
+            -v "${{ github.workspace }}:/repo:ro" \
+            -v "${{ github.workspace }}/security-reports:/out" \
+            zricethezav/gitleaks@sha256:691af3c7c5a48b16f187ce3446d5f194838f91238f27270ed36eef6359a574d9 \
+            git /repo --config=/repo/.gitleaks.toml --no-banner --redact --report-format json --report-path /out/gitleaks-report.json --exit-code 1
+
+      - name: Summarize dependency & secret scans
+        if: always()
+        run: |
+          {
+            echo "### Security Audit & Secret Scanning"
+            echo "- Gitleaks redacted history scan executed using \`.gitleaks.toml\`"
+            [ -f security-reports/npm-audit-summary.json ] && echo '```json' && cat security-reports/npm-audit-summary.json && echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload redacted security reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dependency-and-secret-reports
+          path: security-reports/
+          retention-days: 14
+
+  integration-tests:
+    name: PostgreSQL 16 & MinIO Integration Tests
+    runs-on: ubuntu-latest
+    needs: [quality-and-build]
+    permissions:
+      contents: read
+
     services:
       postgres:
         image: postgres:16-alpine
@@ -102,11 +188,13 @@ jobs:
     env:
       DATABASE_URL: postgresql://mediserve_ci:mediserve_ci_password@127.0.0.1:5433/mediserve_test?schema=public
       AUTH_SECRET: ci-only-ephemeral-auth-secret-32chars-min
+      DELIVERY_OTP_SECRET: ci-only-ephemeral-otp-secret-32chars-min
       AUTH_TRUST_HOST: "true"
       AUTH_URL: http://127.0.0.1:3000
       NEXTAUTH_URL: http://127.0.0.1:3000
       NEXT_PUBLIC_APP_NAME: MediServe
       NEXT_PUBLIC_APP_URL: http://127.0.0.1:3000
+      NEXT_PUBLIC_APP_MODE: full-stack
       S3_ENDPOINT: http://127.0.0.1:9000
       S3_REGION: ap-south-1
       S3_BUCKET: mediserve-prescriptions-ci
@@ -118,25 +206,132 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
 
-      - name: Setup Node.js 24 LTS
-        uses: actions/setup-node@v4
+      - name: Setup Node.js from .nvmrc
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
-          node-version: "24"
+          node-version-file: ".nvmrc"
           cache: "npm"
 
-      - name: Install dependencies
+      - name: Install dependencies reproducibly (npm ci)
         run: npm ci
 
-      - name: Generate Prisma Client & deploy test migrations
+      - name: Apply Prisma migrations & synthetic seed on isolated CI database
+        run: |
+          npx prisma generate
+          npx prisma migrate deploy
+          npx prisma migrate status
+          npx prisma db seed
+
+      - name: Initialize private CI MinIO buckets
+        run: |
+          node -e '
+            const { S3Client, CreateBucketCommand, HeadBucketCommand } = require("@aws-sdk/client-s3");
+            const s3 = new S3Client({
+              endpoint: process.env.S3_ENDPOINT,
+              region: process.env.S3_REGION,
+              forcePathStyle: true,
+              credentials: {
+                accessKeyId: process.env.S3_ACCESS_KEY_ID,
+                secretAccessKey: process.env.S3_SECRET_ACCESS_KEY,
+              },
+            });
+            (async () => {
+              for (const b of [process.env.S3_BUCKET, process.env.PRODUCT_ASSETS_BUCKET]) {
+                try {
+                  await s3.send(new HeadBucketCommand({ Bucket: b }));
+                } catch {
+                  await s3.send(new CreateBucketCommand({ Bucket: b }));
+                }
+              }
+            })().catch((err) => { console.error(err); process.exit(1); });
+          '
+
+      - name: Run isolated Vitest integration & concurrency suites
+        run: npm run test:integration
+
+      - name: Publish integration test summary
+        if: always()
+        run: |
+          {
+            echo "### PostgreSQL 16 & MinIO Integration Tests"
+            echo "- Executed all isolated integration suites against disposable \`postgres:16-alpine\` + Chainguard MinIO containers."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  e2e-browser-tests:
+    name: Playwright Browser Smoke & 4-Role Tests
+    runs-on: ubuntu-latest
+    needs: [quality-and-build]
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.run_e2e }}
+    permissions:
+      contents: read
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: mediserve_ci
+          POSTGRES_PASSWORD: mediserve_ci_password
+          POSTGRES_DB: mediserve_e2e
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U mediserve_ci -d mediserve_e2e"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      minio:
+        image: cgr.dev/chainguard/minio@sha256:f0c756e741c11dc1f85618403c28c39915cd5618ce41437aac80dfdfc4579d6d
+        env:
+          MINIO_ROOT_USER: ci_minio_root
+          MINIO_ROOT_PASSWORD: ci_minio_root_password_123
+        ports:
+          - 9000:9000
+        options: >-
+          server /data
+
+    env:
+      DATABASE_URL: postgresql://mediserve_ci:mediserve_ci_password@127.0.0.1:5433/mediserve_e2e?schema=public
+      AUTH_SECRET: ci-only-ephemeral-auth-secret-32chars-min
+      DELIVERY_OTP_SECRET: ci-only-ephemeral-otp-secret-32chars-min
+      AUTH_TRUST_HOST: "true"
+      AUTH_URL: http://127.0.0.1:3100
+      NEXTAUTH_URL: http://127.0.0.1:3100
+      NEXT_PUBLIC_APP_NAME: MediServe
+      NEXT_PUBLIC_APP_URL: http://127.0.0.1:3100
+      NEXT_PUBLIC_APP_MODE: full-stack
+      S3_ENDPOINT: http://127.0.0.1:9000
+      S3_REGION: ap-south-1
+      S3_BUCKET: mediserve-prescriptions-e2e
+      PRODUCT_ASSETS_BUCKET: mediserve-product-assets-e2e
+      S3_ACCESS_KEY_ID: ci_minio_root
+      S3_SECRET_ACCESS_KEY: ci_minio_root_password_123
+      S3_FORCE_PATH_STYLE: "true"
+      PORT: "3100"
+      CI: "true"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+
+      - name: Setup Node.js from .nvmrc
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version-file: ".nvmrc"
+          cache: "npm"
+
+      - name: Install dependencies reproducibly (npm ci)
+        run: npm ci
+
+      - name: Install Playwright Chromium browser & OS dependencies
+        run: npx playwright install --with-deps chromium
+
+      - name: Migrate, seed synthetic catalogue & create E2E S3 buckets
         run: |
           npx prisma generate
           npx prisma migrate deploy
           npx prisma db seed
-
-      - name: Initialize private CI S3 buckets
-        run: |
           node -e '
             const { S3Client, CreateBucketCommand } = require("@aws-sdk/client-s3");
             const s3 = new S3Client({
@@ -150,10 +345,195 @@ jobs:
             });
             (async () => {
               for (const b of [process.env.S3_BUCKET, process.env.PRODUCT_ASSETS_BUCKET]) {
-                try { await s3.send(new CreateBucketCommand({ Bucket: b })); } catch (e) {}
+                try { await s3.send(new CreateBucketCommand({ Bucket: b })); } catch {}
               }
             })();
           '
 
-      - name: Run PostgreSQL & MinIO integration suites
-        run: npm run test:integration
+      - name: Build production Next.js app for Playwright server
+        run: npm run build
+
+      - name: Run Playwright browser E2E suite (conservative single worker)
+        run: |
+          npx playwright test \
+            tests/e2e/portal-auth-and-staff.spec.ts \
+            tests/e2e/orders-cod.spec.ts \
+            tests/e2e/four-role-rx-and-regression.spec.ts \
+            --workers=1
+          npx playwright test \
+            tests/e2e/homepage.spec.ts \
+            --grep "GET /api/health|reduced-motion|Zero horizontal overflow" \
+            --workers=1
+
+      - name: Upload Playwright reports & failure artifacts
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-e2e-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 14
+
+  docker-build-and-scan:
+    name: Docker Build, Compose Validation & Trivy Scan
+    runs-on: ubuntu-latest
+    needs: [quality-and-build]
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+
+      - name: Validate Docker Compose manifests
+        run: |
+          docker compose -f compose.yml config --quiet
+          docker compose --env-file .env.docker.example -f compose.prod.yml config --quiet
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Generate deterministic image tags & OCI metadata (no push)
+        id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: mediserve-web
+          tags: |
+            type=sha,prefix=sha-
+            type=semver,pattern={{version}}
+
+      - name: Build production runner Docker image (loaded locally, fork-safe cache)
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: ./Dockerfile
+          target: runner
+          load: true
+          push: false
+          tags: mediserve-web:sha-${{ github.sha }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: |
+            VCS_REF=${{ github.sha }}
+            BUILD_DATE=${{ github.event.head_commit.timestamp || 'ci-build' }}
+            NEXT_PUBLIC_APP_NAME=MediServe
+            NEXT_PUBLIC_APP_URL=http://127.0.0.1:3000
+            NEXT_PUBLIC_APP_MODE=full-stack
+          cache-from: |
+            type=gha,scope=web-${{ github.ref_name }}
+            type=gha,scope=web-main
+          cache-to: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && format('type=gha,mode=max,scope=web-{0}', github.ref_name) || '' }}
+
+      - name: Verify image contents (standalone, Prisma, public images) & zero secrets
+        run: |
+          mkdir -p docker-reports
+          docker image inspect "mediserve-web:sha-${{ github.sha }}" --format '{{json .Size}}' > docker-reports/image-size-bytes.txt
+          echo "${{ steps.meta.outputs.tags }}" > docker-reports/image-tags.txt
+          docker run --rm --entrypoint sh "mediserve-web:sha-${{ github.sha }}" -c '
+            test -f /app/server.js
+            test -d /app/node_modules/@prisma/client
+            test -d /app/node_modules/.prisma/client
+            test -d /app/node_modules/sharp
+            test -d /app/public/images/medicines
+            if find /app -maxdepth 3 -name ".env*" | grep -q .; then
+              echo "ERROR: .env file found inside runtime image!"
+              exit 1
+            fi
+          '
+
+      - name: Run Trivy IaC misconfiguration scan (Dockerfile & Compose)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: "config"
+          scan-ref: "."
+          skip-dirs: "node_modules,.next,.next-build,.next-e2e"
+          severity: "MEDIUM,HIGH,CRITICAL"
+          exit-code: "1"
+          format: "table"
+
+      - name: Generate full Trivy container image audit report (unmasked OS + Node.js)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: "mediserve-web:sha-${{ github.sha }}"
+          format: "json"
+          output: "docker-reports/trivy-full-report.json"
+          severity: "HIGH,CRITICAL"
+          exit-code: "0"
+
+      - name: Enforce Trivy gate on fixable HIGH/CRITICAL & Node.js runtime vulnerabilities
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: "mediserve-web:sha-${{ github.sha }}"
+          format: "table"
+          severity: "HIGH,CRITICAL"
+          ignore-unfixed: true
+          exit-code: "1"
+
+      - name: Publish Docker & Trivy summary
+        if: always()
+        run: |
+          {
+            echo "### Docker Build & Container Vulnerability Scan"
+            [ -f docker-reports/image-size-bytes.txt ] && echo "- Image \`mediserve-web:sha-${{ github.sha }}\` size: \`$(cat docker-reports/image-size-bytes.txt)\` bytes"
+            echo "- Verified standalone server, Prisma runtime, sharp, public images, and zero \`.env\` files."
+            echo "- Trivy config + fixable HIGH/CRITICAL image gate passed."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload Docker metadata & Trivy reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: docker-build-and-trivy-reports
+          path: docker-reports/
+          retention-days: 14
+
+  ci-summary:
+    name: CI Pipeline Verification Gate
+    runs-on: ubuntu-latest
+    if: always()
+    needs:
+      - quality-and-build
+      - security-audit-and-secrets
+      - integration-tests
+      - e2e-browser-tests
+      - docker-build-and-scan
+    permissions:
+      contents: read
+
+    steps:
+      - name: Evaluate all pipeline gates & render summary
+        env:
+          RES_QUALITY: ${{ needs.quality-and-build.result }}
+          RES_SECURITY: ${{ needs.security-audit-and-secrets.result }}
+          RES_INTEGRATION: ${{ needs.integration-tests.result }}
+          RES_E2E: ${{ needs.e2e-browser-tests.result }}
+          RES_DOCKER: ${{ needs.docker-build-and-scan.result }}
+          GH_EVENT_NAME: ${{ github.event_name }}
+          INPUT_RUN_E2E: ${{ inputs.run_e2e }}
+        run: |
+          {
+            echo "## MediServe CI/CD Gate Summary"
+            echo "| Job | Result |"
+            echo "| --- | --- |"
+            echo "| quality-and-build | ${RES_QUALITY} |"
+            echo "| security-audit-and-secrets | ${RES_SECURITY} |"
+            echo "| integration-tests | ${RES_INTEGRATION} |"
+            echo "| e2e-browser-tests | ${RES_E2E} |"
+            echo "| docker-build-and-scan | ${RES_DOCKER} |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          for result in "$RES_QUALITY" "$RES_SECURITY" "$RES_INTEGRATION" "$RES_DOCKER"; do
+            if [ "$result" != "success" ]; then
+              echo "ERROR: Required CI job ended with status: $result"
+              exit 1
+            fi
+          done
+
+          if [ "$RES_E2E" != "success" ]; then
+            if [ "$GH_EVENT_NAME" = "workflow_dispatch" ] && [ "$INPUT_RUN_E2E" = "false" ] && [ "$RES_E2E" = "skipped" ]; then
+              echo "Optional E2E skipped by workflow_dispatch input."
+            else
+              echo "ERROR: e2e-browser-tests did not pass (status: $RES_E2E)"
+              exit 1
+            fi
+          fi

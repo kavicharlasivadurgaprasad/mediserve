@@ -1,0 +1,3 @@
+# Exact verified synthetic unit-test fixture fingerprint from historical commit ecb13006
+# (tests/unit/env-and-utils.test.ts: dummy 32-char test placeholder, never a live credential)
+ecb1300626d45edd112023c56bb9a72522b339a1:tests/unit/env-and-utils.test.ts:generic-api-key:34
