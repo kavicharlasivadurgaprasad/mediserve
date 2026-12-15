@@ -507,14 +507,14 @@ describe("Security Remediation Verification (W-01 through W-06)", () => {
       const awsEnv = parseEnv({
         NEXT_PUBLIC_APP_MODE: "full-stack",
         DATABASE_URL: "postgresql://mediserve:pass@rds.internal:5432/mediserve",
-        AUTH_SECRET: "a-very-long-test-secret-key-32-chars",
+        AUTH_SECRET: "test-placeholder-value-0000000000000000",
       });
       expect(awsEnv.S3_FORCE_PATH_STYLE).toBe("false");
 
       const minioEnv = parseEnv({
         NEXT_PUBLIC_APP_MODE: "full-stack",
         DATABASE_URL: "postgresql://mediserve:pass@127.0.0.1:5433/mediserve",
-        AUTH_SECRET: "a-very-long-test-secret-key-32-chars",
+        AUTH_SECRET: "test-placeholder-value-0000000000000000",
         S3_ENDPOINT: "http://127.0.0.1:9000",
       });
       expect(minioEnv.S3_FORCE_PATH_STYLE).toBe("true");
