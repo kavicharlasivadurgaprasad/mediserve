@@ -1,7 +1,7 @@
 import { UserRole } from "@prisma/client";
 import { CustomerShell } from "@/components/customer/customer-shell";
 import { PrescriptionsView } from "@/components/customer/prescriptions-view";
-import { getEnv } from "@/lib/env";
+import { getEnv, getPrescriptionMaxBytes } from "@/lib/env";
 import { requirePageAuth } from "@/lib/rbac";
 import { prescriptionServerService } from "@/services/prescription.server";
 
@@ -26,7 +26,7 @@ export default async function PrescriptionsPage() {
       <PrescriptionsView
         initialPrescriptions={initialPrescriptions}
         customerName={actor.name}
-        maxBytes={env.PRESCRIPTION_MAX_BYTES}
+        maxBytes={getPrescriptionMaxBytes(env)}
       />
     </CustomerShell>
   );

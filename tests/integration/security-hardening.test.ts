@@ -174,7 +174,7 @@ describe("Security Hardening Verification (OWASP / AppSec / DevSecOps)", () => {
 
     try {
       vi.stubEnv("NODE_ENV", "production");
-      delete process.env.AUTH_SECRET;
+      process.env.AUTH_SECRET = "a-very-strong-auth-secret-with-32-plus-chars";
       delete process.env.DELIVERY_OTP_SECRET;
 
       expect(() =>
@@ -184,11 +184,13 @@ describe("Security Hardening Verification (OWASP / AppSec / DevSecOps)", () => {
           customerId: "cust-1",
           partnerId: "dp-1",
         })
-      ).toThrow(/required in production/i);
+      ).toThrow(/DELIVERY_OTP_SECRET/i);
     } finally {
       vi.unstubAllEnvs();
       if (prevAuthSecret !== undefined) process.env.AUTH_SECRET = prevAuthSecret;
+      else delete process.env.AUTH_SECRET;
       if (prevOtpSecret !== undefined) process.env.DELIVERY_OTP_SECRET = prevOtpSecret;
+      else delete process.env.DELIVERY_OTP_SECRET;
     }
 
     // Valid verification checks constant-time mismatch handling

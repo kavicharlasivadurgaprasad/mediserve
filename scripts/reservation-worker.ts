@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { Pool, type PoolClient } from "pg";
-import { prisma } from "@/lib/db";
+import { buildPgPoolConfig, prisma } from "@/lib/db";
 import { checkoutServerService } from "@/services/checkout.server";
 
 const envPath = path.resolve(process.cwd(), ".env");
@@ -19,14 +19,8 @@ function resolveIntervalMs(): number {
 }
 
 const lockPool = new Pool({
-  connectionString:
-    process.env.DATABASE_URL ??
-    "postgresql://mediserve:mediserve_dev@127.0.0.1:5433/mediserve?schema=public",
+  ...buildPgPoolConfig(),
   max: 1,
-  min: 0,
-  idleTimeoutMillis: 30_000,
-  connectionTimeoutMillis: 5_000,
-  allowExitOnIdle: true,
 });
 
 let shuttingDown = false;

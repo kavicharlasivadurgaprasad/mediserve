@@ -8,7 +8,7 @@ import {
   sanitizeDisplayFilename,
 } from "@/lib/domain/prescription-file";
 import { assertValidPrescriptionTransition } from "@/lib/domain/prescription-state-machine";
-import { getEnv } from "@/lib/env";
+import { getEnv, getPrescriptionMaxBytes } from "@/lib/env";
 import { logger } from "@/lib/logger";
 import { AuthenticatedActor } from "@/lib/rbac";
 import { getPrescriptionStorage } from "@/lib/storage/s3-storage";
@@ -196,7 +196,7 @@ export const prescriptionServerService = {
     const validated = inspectDocumentQuarantineBoundary({
       buffer: params.fileBuffer,
       claimedMimeType: params.claimedMimeType,
-      maxBytes: env.PRESCRIPTION_MAX_BYTES,
+      maxBytes: getPrescriptionMaxBytes(env),
     });
 
     const storage = getPrescriptionStorage();
@@ -335,7 +335,7 @@ export const prescriptionServerService = {
     const validated = inspectDocumentQuarantineBoundary({
       buffer: params.fileBuffer,
       claimedMimeType: params.claimedMimeType,
-      maxBytes: env.PRESCRIPTION_MAX_BYTES,
+      maxBytes: getPrescriptionMaxBytes(env),
     });
 
     const storage = getPrescriptionStorage();

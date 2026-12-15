@@ -2,6 +2,7 @@ import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { getToken } from "next-auth/jwt";
 import { authConfig, useSecureCookies } from "@/lib/auth.config";
+import { resolveSafeRedirectTarget } from "@/lib/request-origin";
 
 const SESSION_COOKIE_NAME = useSecureCookies
   ? "__Secure-authjs.session-token"
@@ -39,12 +40,16 @@ export async function proxy(req: NextRequest) {
     secureCookie: useSecureCookies,
   });
 
-  if (!token?.id) {
-    const host = req.headers.get("x-forwarded-host") ?? req.headers.get("host");
-    const proto = req.headers.get("x-forwarded-proto") ?? req.nextUrl.protocol.replace(":", "");
-    const requestOrigin = host ? `${proto}://${host}` : req.nextUrl.origin;
+  const redirectTarget = resolveSafeRedirectTarget(req.headers, req.nextUrl.protocol);
+  if (redirectTarget.untrustedHost) {
+    return NextResponse.json(
+      { error: { code: "INVALID_HOST", message: "Untrusted Host header." } },
+      { status: 400 }
+    );
+  }
 
-    const loginUrl = new URL("/login", requestOrigin);
+  if (!token?.id) {
+    const loginUrl = new URL("/login", redirectTarget.origin);
     loginUrl.searchParams.set("callbackUrl", `${pathname}${search}`);
     return NextResponse.redirect(loginUrl);
   }

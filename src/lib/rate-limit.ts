@@ -1,3 +1,4 @@
+import { isIP } from "node:net";
 import { DomainError } from "@/lib/domain/errors";
 
 export interface RateLimitResult {
@@ -72,13 +73,46 @@ export function enforceRateLimit(
   }
 }
 
-export function getClientIp(headers: Headers): string {
+/**
+ * Extracts a client IP address from reverse-proxy headers ONLY when `TRUST_PROXY=true`.
+ * Walks `x-forwarded-for` from the right (`trustedProxyHops`) so client-prepended
+ * values cannot spoof rate-limit buckets or audit logs.
+ */
+export function parseTrustedClientIp(
+  headers: Headers,
+  options?: { trustProxy?: boolean; trustedProxyHops?: number }
+): string | null {
+  const trustProxy = options?.trustProxy ?? process.env.TRUST_PROXY === "true";
+  if (!trustProxy) {
+    return null;
+  }
+
+  const rawHops = options?.trustedProxyHops ?? Number(process.env.TRUSTED_PROXY_HOPS ?? "1");
+  const hops = Number.isFinite(rawHops) && rawHops >= 1 ? Math.min(5, Math.floor(rawHops)) : 1;
+
   const forwardedFor = headers.get("x-forwarded-for");
   if (forwardedFor) {
-    const first = forwardedFor.split(",")[0]?.trim();
-    if (first) return first;
+    const validIps = forwardedFor
+      .split(",")
+      .map((part) => part.trim())
+      .filter((part) => part.length > 0 && isIP(part) > 0);
+
+    if (validIps.length > 0) {
+      const targetIndex = Math.max(0, validIps.length - hops);
+      return validIps[targetIndex] ?? null;
+    }
   }
-  return headers.get("x-real-ip")?.trim() || "127.0.0.1";
+
+  const realIp = headers.get("x-real-ip")?.trim();
+  if (realIp && isIP(realIp) > 0) {
+    return realIp;
+  }
+
+  return null;
+}
+
+export function getClientIp(headers: Headers): string {
+  return parseTrustedClientIp(headers) ?? "127.0.0.1";
 }
 
 export function resetRateLimitStore(): void {

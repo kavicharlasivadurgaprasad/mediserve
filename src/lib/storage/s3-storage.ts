@@ -7,6 +7,7 @@ import {
   PutObjectCommand,
   S3Client,
 } from "@aws-sdk/client-s3";
+import { DomainError } from "@/lib/domain/errors";
 import { getEnv } from "@/lib/env";
 
 export interface StoredObjectMetadata {
@@ -58,6 +59,13 @@ export function getPrescriptionStorage(): StorageProvider {
   }
 
   const env = getEnv();
+  if (env.S3_ENABLED === "false") {
+    throw new DomainError(
+      "STORAGE_DISABLED",
+      "Private prescription storage is disabled in the current environment.",
+      503
+    );
+  }
   const bucket = env.S3_BUCKET;
   const client = createS3Client();
 

@@ -27,7 +27,7 @@ Academic Full-Stack, DevOps & Cloud Engineering medicine delivery platform built
   - Authenticated PostgreSQL `Cart` & `CartItem` persistence (`unitPricePaiseAtAdd`, server-calculated integer-paise totals), `WishlistItem`, profile updates, and transaction-safe single-default `Address` CRUD.
 - **Private Prescription Upload, Object Storage & Pharmacist Verification (`/prescriptions`, `/pharmacist`):**
   - Private-by-default S3/MinIO object storage (`mediserve-prescriptions-dev`) using least-privilege application credentials (`mediserve-rx-policy`) and randomized UUID object keys.
-  - Strict binary magic-byte inspection (`PDF`, `JPEG`, `PNG`; rejecting SVG, HTML, executables, malformed/oversized uploads up to configurable `PRESCRIPTION_MAX_BYTES`, default `10 MB`) plus documented quarantine scan boundary (`VERIFIED_SIGNATURE` vs production antivirus scanning).
+  - Strict binary magic-byte inspection (`PDF`, `JPEG`, `PNG`; rejecting SVG, HTML, executables, malformed uploads, and stream-bounded multipart bodies up to configurable `PRESCRIPTION_MAX_BYTES`, default & max `5 MB`) plus documented quarantine scan boundary (`VERIFIED_SIGNATURE` vs production antivirus scanning).
   - Ownership + role-verified streaming (`/api/prescriptions/[id]/file`) with `nosniff`, `CSP: default-src 'none'; sandbox`, `Cache-Control: private, no-store`, and immutable `AuditLog` tracking.
   - Manual Pharmacist Review Portal (`/pharmacist`) supporting `START_REVIEW` concurrency locks, manual medicine + quantity approval (`PrescriptionMedicineApproval`), rejection/resubmission with required feedback, review history (`PrescriptionReview`), and server-enforced Cart Rx Eligibility verification (`GET /api/cart/eligibility`).
 
@@ -37,7 +37,7 @@ Academic Full-Stack, DevOps & Cloud Engineering medicine delivery platform built
 
 ### 1. Configure `.env`
 
-Copy `.env.example` to `.env` (never committed) and set local PostgreSQL, Auth.js, and MinIO credentials (`S3_ENDPOINT="http://127.0.0.1:9000"`, `S3_BUCKET="mediserve-prescriptions-dev"`, least-privilege `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY`, `MINIO_ROOT_USER` / `MINIO_ROOT_PASSWORD`, `PRESCRIPTION_MAX_BYTES="10485760"`).
+Copy `.env.example` to `.env` (never committed) and set local PostgreSQL, Auth.js, and MinIO credentials (`S3_ENDPOINT="http://127.0.0.1:9000"`, `S3_BUCKET="mediserve-prescriptions-dev"`, least-privilege `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY`, `MINIO_ROOT_USER` / `MINIO_ROOT_PASSWORD`, `PRESCRIPTION_MAX_BYTES="5242880"`, and independent `openssl rand -base64 32` values for `AUTH_SECRET` and `DELIVERY_OTP_SECRET`).
 
 ### 2. Start PostgreSQL & Private MinIO Services
 

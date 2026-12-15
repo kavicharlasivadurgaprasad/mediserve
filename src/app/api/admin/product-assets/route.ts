@@ -1,11 +1,12 @@
 import { UserRole } from "@prisma/client";
-import { handleRouteError, jsonNoStore } from "@/lib/api-response";
+import { handleRouteError, jsonNoStore, readBoundedMultipartFormData } from "@/lib/api-response";
 import { recordAuditLog } from "@/lib/audit";
 import { DomainError } from "@/lib/domain/errors";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { assertSameOriginRequest, requireRole } from "@/lib/rbac";
 import {
   getProductAssetStorage,
+  MAX_PRODUCT_IMAGE_BYTES,
   validateProductImageBuffer,
 } from "@/lib/storage/product-asset-storage";
 
@@ -24,7 +25,11 @@ export async function POST(req: Request) {
       );
     }
 
-    const formData = await req.formData();
+    const formData = await readBoundedMultipartFormData(
+      req,
+      MAX_PRODUCT_IMAGE_BYTES + 64 * 1024,
+      "Product image must not exceed 3 MB."
+    );
     const file = formData.get("file");
     const slugRaw = String(formData.get("medicineSlug") ?? "medicine");
     if (!(file instanceof File)) {

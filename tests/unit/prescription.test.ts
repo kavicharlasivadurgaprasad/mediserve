@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { PrescriptionStatus } from "@prisma/client";
+import { DEFAULT_PRESCRIPTION_MAX_BYTES } from "@/lib/env";
 import { inspectDocumentQuarantineBoundary } from "@/lib/domain/prescription-file";
 import { assertValidPrescriptionTransition } from "@/lib/domain/prescription-state-machine";
 import {
@@ -23,7 +24,7 @@ const MINIMAL_VALID_JPEG = Buffer.from([
 ]);
 
 describe("Prescription file signature quarantine inspection", () => {
-  const MAX_BYTES = 10 * 1024 * 1024;
+  const MAX_BYTES = DEFAULT_PRESCRIPTION_MAX_BYTES;
 
   it("accepts authentic PDF, PNG, and JPEG buffers and computes SHA-256", () => {
     const png = inspectDocumentQuarantineBoundary({

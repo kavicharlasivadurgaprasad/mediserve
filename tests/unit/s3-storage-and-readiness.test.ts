@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  CreateBucketCommand,
   DeleteObjectCommand,
   GetObjectCommand,
   HeadBucketCommand,
@@ -49,6 +50,11 @@ import {
   getPrescriptionStorage,
   resetPrescriptionStorageCache,
 } from "@/lib/storage/s3-storage";
+import {
+  getProductAssetStorage,
+  resetProductAssetBucketCacheForTest,
+  shouldAutoCreateProductBucket,
+} from "@/lib/storage/product-asset-storage";
 
 describe("S3 private prescription storage (F-01) & IAM/MinIO readiness (F-02)", () => {
   beforeEach(() => {
@@ -56,6 +62,7 @@ describe("S3 private prescription storage (F-01) & IAM/MinIO readiness (F-02)", 
     capturedClientConfigs.length = 0;
     resetEnvCache();
     resetPrescriptionStorageCache();
+    resetProductAssetBucketCacheForTest();
     mockDbQueryRaw.mockResolvedValue([{ "?column?": 1 }]);
   });
 
@@ -63,6 +70,7 @@ describe("S3 private prescription storage (F-01) & IAM/MinIO readiness (F-02)", 
     vi.unstubAllEnvs();
     resetEnvCache();
     resetPrescriptionStorageCache();
+    resetProductAssetBucketCacheForTest();
   });
 
   it("uploads private prescriptions without sending ACL and preserves download, head, and delete behavior", async () => {
@@ -70,6 +78,7 @@ describe("S3 private prescription storage (F-01) & IAM/MinIO readiness (F-02)", 
     vi.stubEnv("NEXT_PUBLIC_APP_MODE", "full-stack");
     vi.stubEnv("DATABASE_URL", "postgresql://mediserve:pass@rds:5432/mediserve");
     vi.stubEnv("AUTH_SECRET", "prod-auth-secret-minimum-32-characters");
+    vi.stubEnv("DELIVERY_OTP_SECRET", "prod-otp-secret-minimum-32-characters!");
     vi.stubEnv("S3_REGION", "ap-south-1");
     vi.stubEnv("S3_BUCKET", "mediserve-prescriptions-prod");
     vi.stubEnv("PRODUCT_ASSETS_BUCKET", "mediserve-product-assets-prod");
@@ -150,6 +159,7 @@ describe("S3 private prescription storage (F-01) & IAM/MinIO readiness (F-02)", 
     vi.stubEnv("NEXT_PUBLIC_APP_MODE", "full-stack");
     vi.stubEnv("DATABASE_URL", "postgresql://mediserve:pass@rds:5432/mediserve");
     vi.stubEnv("AUTH_SECRET", "prod-auth-secret-minimum-32-characters");
+    vi.stubEnv("DELIVERY_OTP_SECRET", "prod-otp-secret-minimum-32-characters!");
     vi.stubEnv("S3_REGION", "ap-south-1");
     vi.stubEnv("S3_BUCKET", "mediserve-prescriptions-prod");
     vi.stubEnv("PRODUCT_ASSETS_BUCKET", "mediserve-product-assets-prod");
@@ -260,6 +270,7 @@ describe("S3 private prescription storage (F-01) & IAM/MinIO readiness (F-02)", 
     vi.stubEnv("NEXT_PUBLIC_APP_MODE", "full-stack");
     vi.stubEnv("DATABASE_URL", "postgresql://mediserve:pass@rds:5432/mediserve");
     vi.stubEnv("AUTH_SECRET", "prod-auth-secret-minimum-32-characters");
+    vi.stubEnv("DELIVERY_OTP_SECRET", "prod-otp-secret-minimum-32-characters!");
     vi.stubEnv("S3_ENDPOINT", "");
     vi.stubEnv("S3_ACCESS_KEY_ID", "AKIA-MUST-NOT-LEAK");
     vi.stubEnv("S3_SECRET_ACCESS_KEY", "SECRET-MUST-NOT-LEAK");
@@ -330,5 +341,83 @@ describe("S3 private prescription storage (F-01) & IAM/MinIO readiness (F-02)", 
         S3_ACCESS_KEY_ID: "only-key-id-set",
       })
     ).toThrow(/S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY/i);
+  });
+
+  it("never permits automatic product bucket creation in production and restricts it strictly to local dev/test MinIO", async () => {
+    // Production cases must ALWAYS return false regardless of endpoint or S3_AUTO_CREATE_BUCKETS flag
+    for (const prodCase of [
+      { S3_ENDPOINT: "http://minio:9000", S3_AUTO_CREATE_BUCKETS: "true" as const },
+      { S3_ENDPOINT: "http://localhost:9000", S3_AUTO_CREATE_BUCKETS: "true" as const },
+      { S3_ENDPOINT: "http://127.0.0.1:9000", S3_AUTO_CREATE_BUCKETS: "true" as const },
+      { S3_ENDPOINT: "http://127.0.0.1:9000", S3_AUTO_CREATE_BUCKETS: "false" as const },
+      {
+        S3_ENDPOINT: "https://bucket.vpce-123.s3.ap-south-1.vpce.amazonaws.com",
+        S3_AUTO_CREATE_BUCKETS: "true" as const,
+      },
+      { S3_ENDPOINT: undefined, S3_AUTO_CREATE_BUCKETS: "true" as const },
+    ]) {
+      expect(
+        shouldAutoCreateProductBucket({
+          NODE_ENV: "production",
+          ...prodCase,
+        })
+      ).toBe(false);
+    }
+
+    expect(
+      shouldAutoCreateProductBucket({
+        NODE_ENV: "development",
+        S3_ENDPOINT: "http://127.0.0.1:9000",
+        S3_AUTO_CREATE_BUCKETS: undefined,
+      })
+    ).toBe(true);
+
+    // Production with minio + S3_AUTO_CREATE_BUCKETS=true must still NEVER issue CreateBucketCommand
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("NEXT_PUBLIC_APP_MODE", "full-stack");
+    vi.stubEnv("DATABASE_URL", "postgresql://mediserve:pass@rds:5432/mediserve");
+    vi.stubEnv("AUTH_SECRET", "prod-auth-secret-minimum-32-characters");
+    vi.stubEnv("DELIVERY_OTP_SECRET", "prod-otp-secret-minimum-32-characters!");
+    vi.stubEnv("S3_ENDPOINT", "http://minio:9000");
+    vi.stubEnv("S3_AUTO_CREATE_BUCKETS", "true");
+    vi.stubEnv("PRODUCT_ASSETS_BUCKET", "mediserve-product-assets-prod");
+    resetEnvCache();
+
+    mockS3Send.mockImplementation(async (_cfg: unknown, cmd: unknown) => {
+      if (cmd instanceof HeadBucketCommand) {
+        throw new Error("NotFound");
+      }
+      return {};
+    });
+
+    const prodStorage = getProductAssetStorage();
+    await prodStorage.putProductImage({
+      key: prodStorage.generateProductImageKey("calciwell", "webp"),
+      body: Buffer.from("RIFF\x00\x00\x00\x00WEBP"),
+      contentType: "image/webp",
+      sha256: "abc",
+    });
+
+    expect(mockS3Send.mock.calls.some(([, cmd]) => cmd instanceof CreateBucketCommand)).toBe(false);
+
+    // Local development MinIO preserves automatic CreateBucketCommand when missing
+    mockS3Send.mockClear();
+    resetEnvCache();
+    resetProductAssetBucketCacheForTest();
+    vi.stubEnv("NODE_ENV", "development");
+    vi.stubEnv("S3_ENDPOINT", "http://127.0.0.1:9000");
+    vi.stubEnv("S3_AUTO_CREATE_BUCKETS", "");
+    vi.stubEnv("S3_ACCESS_KEY_ID", "minio-dev-key");
+    vi.stubEnv("S3_SECRET_ACCESS_KEY", "minio-dev-secret");
+
+    const devStorage = getProductAssetStorage();
+    await devStorage.putProductImage({
+      key: devStorage.generateProductImageKey("calciwell", "webp"),
+      body: Buffer.from("RIFF\x00\x00\x00\x00WEBP"),
+      contentType: "image/webp",
+      sha256: "abc",
+    });
+
+    expect(mockS3Send.mock.calls.some(([, cmd]) => cmd instanceof CreateBucketCommand)).toBe(true);
   });
 });

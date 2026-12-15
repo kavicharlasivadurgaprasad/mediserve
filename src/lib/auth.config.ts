@@ -4,6 +4,14 @@ import type { NextAuthConfig } from "next-auth";
 const appUrl = process.env.AUTH_URL ?? process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
 export const useSecureCookies = appUrl.startsWith("https://");
 
+export function resolveAuthTrustHost(
+  envInput: Record<string, string | undefined> = process.env
+): boolean {
+  if (envInput.AUTH_TRUST_HOST === "true") return true;
+  if (envInput.AUTH_TRUST_HOST === "false") return false;
+  return envInput.NODE_ENV !== "production";
+}
+
 export function parseUserRole(value: unknown): UserRole | null {
   if (
     value === "CUSTOMER" ||
@@ -18,7 +26,7 @@ export function parseUserRole(value: unknown): UserRole | null {
 
 export const authConfig: NextAuthConfig = {
   secret: process.env.AUTH_SECRET,
-  trustHost: true,
+  trustHost: resolveAuthTrustHost(),
   useSecureCookies,
   cookies: {
     sessionToken: {

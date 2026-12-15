@@ -145,7 +145,7 @@ describe("PostgreSQL schema constraints, immutability, and customer registration
     ).rejects.toThrow(/append-only/i);
   });
 
-  it("rate-limits repeated registration attempts from the same IP", async () => {
+  it("rate-limits repeated registration attempts and ignores untrusted forwarded-IP spoofing", async () => {
     for (let i = 0; i < 10; i += 1) {
       const res = await registerPost(
         new Request("http://127.0.0.1:3000/api/auth/register", {
@@ -171,6 +171,19 @@ describe("PostgreSQL schema constraints, immutability, and customer registration
       })
     );
     expect(blocked.status).toBe(429);
+
+    // Changing X-Forwarded-For without TRUST_PROXY=true must NOT bypass rate limiting
+    const spoofedBypassAttempt = await registerPost(
+      new Request("http://127.0.0.1:3000/api/auth/register", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-forwarded-for": "10.10.9.100",
+        },
+        body: JSON.stringify({ invalid: true }),
+      })
+    );
+    expect(spoofedBypassAttempt.status).toBe(429);
   });
 
   it("queries database-backed categories, multi-batch FEFO availability, filters, sorting, and pagination", async () => {

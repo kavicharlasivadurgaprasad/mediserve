@@ -4,7 +4,7 @@
 
 ## 1. Pre-Flight Checklist
 
-1. Ensure `.env.docker` exists locally (copied from [`.env.docker.example`](../.env.docker.example)), with unique `>= 32`-character random secrets (`AUTH_SECRET`, `DELIVERY_OTP_SECRET`) and strong `POSTGRES_PASSWORD`, `MINIO_ROOT_PASSWORD`, and `S3_SECRET_ACCESS_KEY`.
+1. Ensure `.env.docker` exists locally (copied from [`.env.docker.example`](../.env.docker.example)), with **two separate cryptographically random secrets** (`AUTH_SECRET` and `DELIVERY_OTP_SECRET`, each `>= 32` characters generated independently via `openssl rand -base64 32` — never repeated/predictable characters or shared values) and strong `POSTGRES_PASSWORD`, `MINIO_ROOT_PASSWORD`, and `S3_SECRET_ACCESS_KEY`.
 2. Stop any host Next.js server occupying port `3000` (or set `APP_PORT=3100` in `.env.docker` alongside matching `AUTH_URL` and `NEXT_PUBLIC_APP_URL`).
 3. Verify no secret files exist in git: `git status`.
 
@@ -91,3 +91,12 @@ DELIVERY_PROVISION_PASSWORD="<StrongCourierPass1!>" \
 2. **React Hydration Error `#418` Under UTC Containers:** Date/time formatters must use deterministic `APP_TIMEZONE` (`Asia/Kolkata` / explicit `UTC` for batch expiries) from [src/lib/utils.ts](../src/lib/utils.ts) so container SSR matches host browser timezone formatting.
 3. **Database Unavailable Recovery:** `web` `/api/health/live` stays `200` while `/api/health/ready` returns `503` (`database: "error"`) cleanly without crashing; readiness automatically returns to `200` once PostgreSQL recovers.
 4. **Prisma `libssl` Detection Warning:** `ops` stage installs Debian `openssl` package so `prisma migrate deploy` operates cleanly without fallback warnings.
+5. **Production Ingress, TLS, Proxy & S3 Guardrails:**
+   - **Reverse Proxy / Ingress Upload Limit:** Configure Nginx `client_max_body_size 6m;` (or AWS WAF size inspection rule) in front of Next.js to drop oversized chunked/multipart payloads at the edge before Node.js processes them (`readBoundedMultipartFormData` additionally enforces `5 MB + 64 KB` in-process and `5 MB` per prescription file).
+   - **Canonical Hosts & Proxy Headers:** Set `ALLOWED_HOSTS` (plus canonical `AUTH_URL` / `NEXT_PUBLIC_APP_URL`) and enable `TRUST_PROXY=true` + `AUTH_TRUST_HOST=true` + accurate `TRUSTED_PROXY_HOPS` **only** behind a trusted reverse proxy normalizing `Host` and `X-Forwarded-For`.
+   - **RDS TLS & S3 Provisioning:** Set `DATABASE_SSL_MODE=verify-full` and `DATABASE_SSL_CA_PATH=/etc/ssl/certs/aws-rds-global-bundle.pem` for remote PostgreSQL; pre-provision `S3_BUCKET` and `PRODUCT_ASSETS_BUCKET` via IaC with `S3_AUTO_CREATE_BUCKETS=false` and `S3_FORCE_PATH_STYLE=false` on AWS S3.
+   - **Local `ops` Trivy Policy Verification:** Pass the exact built image reference as the second argument so `scripts/check-trivy-ops.mjs` verifies image identity and both target `Vulnerabilities` arrays cleanly:
+     ```bash
+     trivy image --severity HIGH,CRITICAL --format json --output docker-reports/trivy-ops-full-report.json mediserve-ops:local
+     node scripts/check-trivy-ops.mjs docker-reports/trivy-ops-full-report.json mediserve-ops:local docker-reports/trivy-ops-policy-summary.json
+     ```

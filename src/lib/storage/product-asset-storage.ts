@@ -8,7 +8,7 @@ import {
   S3Client,
 } from "@aws-sdk/client-s3";
 import { DomainError } from "@/lib/domain/errors";
-import { getEnv } from "@/lib/env";
+import { getEnv, type ServerEnv } from "@/lib/env";
 
 export const MAX_PRODUCT_IMAGE_BYTES = 3 * 1024 * 1024; // 3 MB
 
@@ -105,19 +105,53 @@ function createProductS3Client(): S3Client {
   });
 }
 
-let bucketReady = false;
+const LOCAL_MINIO_HOSTS = new Set(["127.0.0.1", "localhost", "::1", "minio"]);
+const readyBuckets = new Set<string>();
 
-async function ensureProductBucket(client: S3Client, bucket: string) {
-  if (bucketReady) return;
+export function isLocalMinioEndpoint(endpoint: string | undefined): boolean {
+  if (!endpoint) return false;
+  try {
+    const parsed = new URL(endpoint);
+    const hostname = parsed.hostname.replace(/^\[(.+)\]$/, "$1").toLowerCase();
+    return LOCAL_MINIO_HOSTS.has(hostname);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Restricts automatic bucket creation strictly to local MinIO dev/test environments.
+ * Production deployments must never auto-create buckets regardless of endpoint or flags.
+ */
+export function shouldAutoCreateProductBucket(
+  env: Pick<ServerEnv, "NODE_ENV" | "S3_ENDPOINT" | "S3_AUTO_CREATE_BUCKETS">
+): boolean {
+  if (env.NODE_ENV === "production") return false;
+  if (env.S3_AUTO_CREATE_BUCKETS === "false") return false;
+  return isLocalMinioEndpoint(env.S3_ENDPOINT);
+}
+
+export function resetProductAssetBucketCacheForTest(): void {
+  readyBuckets.clear();
+}
+
+async function ensureProductBucket(
+  client: S3Client,
+  bucket: string,
+  cacheKey: string,
+  allowAutoCreate: boolean
+) {
+  if (readyBuckets.has(cacheKey)) return;
   try {
     await client.send(new HeadBucketCommand({ Bucket: bucket }));
-    bucketReady = true;
+    readyBuckets.add(cacheKey);
   } catch {
+    if (!allowAutoCreate) return;
     try {
       await client.send(new CreateBucketCommand({ Bucket: bucket }));
-      bucketReady = true;
+      readyBuckets.add(cacheKey);
     } catch {
-      // Ignore if bucket creation restricted on managed AWS IAM; PutObject will still attempt against provisioned bucket
+      // Ignore if bucket creation restricted on managed endpoint; PutObject will still attempt against provisioned bucket
     }
   }
 }
@@ -128,7 +162,16 @@ async function ensureProductBucket(client: S3Client, bucket: string) {
  */
 export function getProductAssetStorage() {
   const env = getEnv();
+  if (env.S3_ENABLED === "false") {
+    throw new DomainError(
+      "STORAGE_DISABLED",
+      "Product asset object storage is disabled in the current environment.",
+      503
+    );
+  }
   const bucket = env.PRODUCT_ASSETS_BUCKET;
+  const allowAutoCreate = shouldAutoCreateProductBucket(env);
+  const bucketCacheKey = `${env.S3_ENDPOINT ?? "aws"}::${bucket}`;
   const client = createProductS3Client();
 
   return {
@@ -157,7 +200,7 @@ export function getProductAssetStorage() {
       if (!isValidProductAssetKey(params.key)) {
         throw new DomainError("INVALID_ASSET_KEY", "Invalid product image storage key.", 400);
       }
-      await ensureProductBucket(client, bucket);
+      await ensureProductBucket(client, bucket, bucketCacheKey, allowAutoCreate);
       await client.send(
         new PutObjectCommand({
           Bucket: bucket,

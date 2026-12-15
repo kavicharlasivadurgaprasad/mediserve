@@ -6,16 +6,23 @@ export const DELIVERY_OTP_LOCKOUT_MINUTES = 15;
 export const DELIVERY_OTP_TTL_MINUTES = 24 * 60;
 
 function deriveServerOtpKey(): Buffer {
-  const configured = process.env.DELIVERY_OTP_SECRET || process.env.AUTH_SECRET;
   if (process.env.NODE_ENV === "production") {
-    if (!configured || configured.length < 16) {
+    const dedicated = process.env.DELIVERY_OTP_SECRET?.trim();
+    if (!dedicated || dedicated.length < 32) {
       throw new Error(
-        "DELIVERY_OTP_SECRET or AUTH_SECRET (>= 16 characters) is required in production."
+        "DELIVERY_OTP_SECRET (minimum 32 characters, separate from AUTH_SECRET) is required in production."
       );
     }
-    return crypto.createHmac("sha256", "MediServe-Delivery-OTP-v1").update(configured).digest();
+    const authSecret = process.env.AUTH_SECRET?.trim();
+    if (authSecret && dedicated === authSecret) {
+      throw new Error("DELIVERY_OTP_SECRET must be distinct from AUTH_SECRET in production.");
+    }
+    return crypto.createHmac("sha256", "MediServe-Delivery-OTP-v1").update(dedicated).digest();
   }
-  const secret = configured || "mediserve-dev-only-ephemeral-fallback-key";
+  const secret =
+    process.env.DELIVERY_OTP_SECRET ||
+    process.env.AUTH_SECRET ||
+    "mediserve-dev-only-ephemeral-fallback-key";
   return crypto.createHmac("sha256", "MediServe-Delivery-OTP-v1").update(secret).digest();
 }
 

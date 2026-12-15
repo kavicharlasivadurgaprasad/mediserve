@@ -40,6 +40,11 @@ jobs:
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version-file: ".nvmrc"
+
+      - name: Setup Node.js from .nvmrc
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version-file: ".nvmrc"
           cache: "npm"
 
       - name: Install dependencies reproducibly (npm ci)
@@ -109,7 +114,7 @@ jobs:
 
       - name: Verify no secret or private key files are tracked in Git
         run: |
-          if git ls-files | grep -E '(^|/)\.env($|\.docker$|\.smoke$|\.local$|\.production$)|\.pem$|\.key$'; then
+          if git ls-files | grep -E '(^|/)\.env($|\.docker$|\.smoke$|\.local$|\.production$|\.staging$|\.test$)|\.(pem|key|p12|pfx)$'; then
             echo "ERROR: Secret or private key file is tracked in Git."
             exit 1
           fi
@@ -143,7 +148,13 @@ jobs:
           {
             echo "### Security Audit & Secret Scanning"
             echo "- Gitleaks redacted history scan executed using \`.gitleaks.toml\`"
-            [ -f security-reports/npm-audit-summary.json ] && echo '```json' && cat security-reports/npm-audit-summary.json && echo '```'
+            if [ -f security-reports/npm-audit-summary.json ]; then
+              AUDIT_STATUS=$(node -e 'const fs=require("fs"); const d=JSON.parse(fs.readFileSync("security-reports/npm-audit-summary.json","utf8")); console.log(d.status || "unknown");')
+              echo "- npm audit outcome: \`${AUDIT_STATUS}\` (\`service_failure\` fails exit 2; \`vulnerability_failure\` fails exit 1)"
+              echo '```json'
+              cat security-reports/npm-audit-summary.json
+              echo '```'
+            fi
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload redacted security reports
@@ -198,6 +209,11 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+
+      - name: Setup Node.js from .nvmrc
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version-file: ".nvmrc"
 
       - name: Setup Node.js from .nvmrc
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
@@ -324,6 +340,11 @@ jobs:
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version-file: ".nvmrc"
+
+      - name: Setup Node.js from .nvmrc
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version-file: ".nvmrc"
           cache: "npm"
 
       - name: Install dependencies reproducibly (npm ci)
@@ -414,6 +435,11 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
 
+      - name: Setup Node.js from .nvmrc
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version-file: ".nvmrc"
+
       - name: Validate Docker Compose manifests
         run: |
           docker compose -f compose.yml config --quiet
@@ -452,10 +478,28 @@ jobs:
             type=gha,scope=web-main
           cache-to: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && format('type=gha,mode=max,scope=web-{0}', github.ref_name) || '' }}
 
-      - name: Verify image contents (standalone, Prisma, public images) & zero secrets
+      - name: Build production ops Docker image (loaded locally, fork-safe cache)
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: ./Dockerfile
+          target: ops
+          load: true
+          push: false
+          tags: mediserve-ops:sha-${{ github.sha }}
+          build-args: |
+            VCS_REF=${{ github.sha }}
+            BUILD_DATE=${{ github.event.head_commit.timestamp || 'ci-build' }}
+          cache-from: |
+            type=gha,scope=ops-${{ github.ref_name }}
+            type=gha,scope=ops-main
+          cache-to: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && format('type=gha,mode=max,scope=ops-{0}', github.ref_name) || '' }}
+
+      - name: Verify image contents (runner & ops) & zero secrets
         run: |
           mkdir -p docker-reports
           docker image inspect "mediserve-web:sha-${{ github.sha }}" --format '{{json .Size}}' > docker-reports/image-size-bytes.txt
+          docker image inspect "mediserve-ops:sha-${{ github.sha }}" --format '{{json .Size}}' > docker-reports/ops-image-size-bytes.txt
           echo "${{ steps.meta.outputs.tags }}" > docker-reports/image-tags.txt
           docker run --rm --entrypoint sh "mediserve-web:sha-${{ github.sha }}" -c '
             test -f /app/server.js
@@ -464,7 +508,15 @@ jobs:
             test -d /app/node_modules/sharp
             test -d /app/public/images/medicines
             if find /app -maxdepth 3 -name ".env*" | grep -q .; then
-              echo "ERROR: .env file found inside runtime image!"
+              echo "ERROR: .env file found inside runner image!"
+              exit 1
+            fi
+          '
+          docker run --rm --entrypoint sh "mediserve-ops:sha-${{ github.sha }}" -c '
+            test -f /app/prisma/schema.prisma
+            test -f /app/scripts/reservation-worker.ts
+            if find /app -maxdepth 3 -name ".env*" | grep -q .; then
+              echo "ERROR: .env file found inside ops image!"
               exit 1
             fi
           '
@@ -488,7 +540,7 @@ jobs:
           severity: "HIGH,CRITICAL"
           exit-code: "0"
 
-      - name: Enforce Trivy gate on fixable HIGH/CRITICAL & Node.js runtime vulnerabilities
+      - name: Enforce Trivy gate on fixable HIGH/CRITICAL & Node.js runtime vulnerabilities (runner)
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: "mediserve-web:sha-${{ github.sha }}"
@@ -497,14 +549,31 @@ jobs:
           ignore-unfixed: true
           exit-code: "1"
 
+      - name: Generate full Trivy container image audit report (ops target)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: "mediserve-ops:sha-${{ github.sha }}"
+          format: "json"
+          output: "docker-reports/trivy-ops-full-report.json"
+          severity: "HIGH,CRITICAL"
+          exit-code: "0"
+
+      - name: Evaluate ops Trivy HIGH/CRITICAL findings against documented exception policy
+        run: |
+          node scripts/check-trivy-ops.mjs \
+            docker-reports/trivy-ops-full-report.json \
+            "mediserve-ops:sha-${{ github.sha }}" \
+            docker-reports/trivy-ops-policy-summary.json
+
       - name: Publish Docker & Trivy summary
         if: always()
         run: |
           {
             echo "### Docker Build & Container Vulnerability Scan"
             [ -f docker-reports/image-size-bytes.txt ] && echo "- Image \`mediserve-web:sha-${{ github.sha }}\` size: \`$(cat docker-reports/image-size-bytes.txt)\` bytes"
-            echo "- Verified standalone server, Prisma runtime, sharp, public images, and zero \`.env\` files."
-            echo "- Trivy config + fixable HIGH/CRITICAL image gate passed."
+            [ -f docker-reports/ops-image-size-bytes.txt ] && echo "- Image \`mediserve-ops:sha-${{ github.sha }}\` size: \`$(cat docker-reports/ops-image-size-bytes.txt)\` bytes"
+            echo "- Verified standalone server, Prisma runtime/ops tooling, sharp, public images, and zero \`.env\` files."
+            echo "- Trivy config + runner fixable HIGH/CRITICAL + ops fixable HIGH/CRITICAL policy gates passed."
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload Docker metadata & Trivy reports
