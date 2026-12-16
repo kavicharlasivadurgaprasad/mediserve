@@ -11,6 +11,7 @@ import {
   UserRole,
 } from "@prisma/client";
 import { recordAuditLog } from "@/lib/audit";
+import { clearSyncTask, getDeliveryAlertsSyncKey, runDebouncedSingleFlight } from "@/lib/cache";
 import { prisma } from "@/lib/db";
 import {
   DELIVERY_OTP_LOCKOUT_MINUTES,
@@ -389,123 +390,131 @@ function mapDeliveryToDetail(row: DeliveryTaskRow): DeliveryTaskDetail {
   };
 }
 
+const DELIVERY_ALERTS_SYNC_INTERVAL_MS = 20_000;
+
 async function syncPartnerNotificationsTx(partnerId: string, now: Date) {
-  const deliveries = await prisma.delivery.findMany({
-    where: { partnerId },
-    orderBy: { updatedAt: "desc" },
-    take: 40,
-    include: {
-      order: {
-        select: {
-          id: true,
-          orderNumber: true,
-          status: true,
-          payment: {
+  await runDebouncedSingleFlight(
+    getDeliveryAlertsSyncKey(partnerId),
+    DELIVERY_ALERTS_SYNC_INTERVAL_MS,
+    async () => {
+      const deliveries = await prisma.delivery.findMany({
+        where: { partnerId },
+        orderBy: { updatedAt: "desc" },
+        take: 40,
+        include: {
+          order: {
             select: {
               id: true,
+              orderNumber: true,
               status: true,
-              collectedAmountPaise: true,
-              codSettlement: {
+              payment: {
                 select: {
                   id: true,
                   status: true,
-                  settledAmountPaise: true,
-                  settlementReference: true,
+                  collectedAmountPaise: true,
+                  codSettlement: {
+                    select: {
+                      id: true,
+                      status: true,
+                      settledAmountPaise: true,
+                      settlementReference: true,
+                    },
+                  },
                 },
               },
             },
           },
         },
-      },
-    },
-  });
-
-  const upserts: Array<{
-    eventKey: string;
-    type: string;
-    severity: "INFO" | "WARNING" | "CRITICAL";
-    title: string;
-    message: string;
-    entityType: string;
-    entityId: string;
-    href: string;
-  }> = [];
-
-  for (const d of deliveries) {
-    if (d.status === DeliveryStatus.ASSIGNED) {
-      upserts.push({
-        eventKey: `delivery-partner:${partnerId}:${d.order.id}:assigned`,
-        type: "DELIVERY_ASSIGNED",
-        severity: "INFO",
-        title: "New Delivery Assigned",
-        message: `Order ${d.order.orderNumber} is awaiting your acceptance.`,
-        entityType: "Order",
-        entityId: d.order.id,
-        href: `/delivery/orders/${d.order.id}`,
       });
-    }
 
-    if (
-      d.status === DeliveryStatus.ACCEPTED &&
-      (d.order.status === OrderStatus.READY_FOR_DISPATCH ||
-        d.order.status === OrderStatus.ASSIGNED_FOR_DELIVERY)
-    ) {
-      upserts.push({
-        eventKey: `delivery-partner:${partnerId}:${d.order.id}:ready-pickup`,
-        type: "ORDER_READY_FOR_PICKUP",
-        severity: "INFO",
-        title: "Package Ready for Pickup",
-        message: `Order ${d.order.orderNumber} is staged at pharmacy counter for pickup confirmation.`,
-        entityType: "Order",
-        entityId: d.order.id,
-        href: `/delivery/orders/${d.order.id}`,
-      });
-    }
+      const upserts: Array<{
+        eventKey: string;
+        type: string;
+        severity: "INFO" | "WARNING" | "CRITICAL";
+        title: string;
+        message: string;
+        entityType: string;
+        entityId: string;
+        href: string;
+      }> = [];
 
-    if (
-      d.order.payment?.status === PaymentStatus.RECONCILIATION_REQUIRED ||
-      d.order.payment?.codSettlement?.status === CodSettlementStatus.DISCREPANCY_OPEN
-    ) {
-      upserts.push({
-        eventKey: `delivery-partner:${partnerId}:${d.order.id}:cod-discrepancy`,
-        type: "COD_DISCREPANCY_FLAGGED",
-        severity: "CRITICAL",
-        title: "COD Discrepancy Alert",
-        message: `Order ${d.order.orderNumber} COD collection requires administrator reconciliation.`,
-        entityType: "Payment",
-        entityId: d.order.payment.id,
-        href: "/delivery/wallet",
-      });
-    }
+      for (const d of deliveries) {
+        if (d.status === DeliveryStatus.ASSIGNED) {
+          upserts.push({
+            eventKey: `delivery-partner:${partnerId}:${d.order.id}:assigned`,
+            type: "DELIVERY_ASSIGNED",
+            severity: "INFO",
+            title: "New Delivery Assigned",
+            message: `Order ${d.order.orderNumber} is awaiting your acceptance.`,
+            entityType: "Order",
+            entityId: d.order.id,
+            href: `/delivery/orders/${d.order.id}`,
+          });
+        }
 
-    if (
-      d.order.payment?.codSettlement &&
-      (d.order.payment.codSettlement.status === CodSettlementStatus.SETTLED ||
-        d.order.payment.codSettlement.status === CodSettlementStatus.DISCREPANCY_RESOLVED)
-    ) {
-      upserts.push({
-        eventKey: `delivery-partner:${partnerId}:${d.order.id}:settlement-verified`,
-        type: "COD_SETTLEMENT_VERIFIED",
-        severity: "INFO",
-        title: "COD Handover Settled",
-        message: `Admin verified settlement ${d.order.payment.codSettlement.settlementReference} for ${d.order.orderNumber}.`,
-        entityType: "CodSettlement",
-        entityId: d.order.payment.codSettlement.id,
-        href: "/delivery/settlements",
-      });
-    }
-  }
+        if (
+          d.status === DeliveryStatus.ACCEPTED &&
+          (d.order.status === OrderStatus.READY_FOR_DISPATCH ||
+            d.order.status === OrderStatus.ASSIGNED_FOR_DELIVERY)
+        ) {
+          upserts.push({
+            eventKey: `delivery-partner:${partnerId}:${d.order.id}:ready-pickup`,
+            type: "ORDER_READY_FOR_PICKUP",
+            severity: "INFO",
+            title: "Package Ready for Pickup",
+            message: `Order ${d.order.orderNumber} is staged at pharmacy counter for pickup confirmation.`,
+            entityType: "Order",
+            entityId: d.order.id,
+            href: `/delivery/orders/${d.order.id}`,
+          });
+        }
 
-  if (upserts.length > 0) {
-    await prisma.staffNotification.createMany({
-      data: upserts.map((u) => ({
-        ...u,
-        audienceRole: UserRole.DELIVERY_PARTNER,
-        createdAt: now,
-      })),
-      skipDuplicates: true,
-    });
-  }
+        if (
+          d.order.payment?.status === PaymentStatus.RECONCILIATION_REQUIRED ||
+          d.order.payment?.codSettlement?.status === CodSettlementStatus.DISCREPANCY_OPEN
+        ) {
+          upserts.push({
+            eventKey: `delivery-partner:${partnerId}:${d.order.id}:cod-discrepancy`,
+            type: "COD_DISCREPANCY_FLAGGED",
+            severity: "CRITICAL",
+            title: "COD Discrepancy Alert",
+            message: `Order ${d.order.orderNumber} COD collection requires administrator reconciliation.`,
+            entityType: "Payment",
+            entityId: d.order.payment.id,
+            href: "/delivery/wallet",
+          });
+        }
+
+        if (
+          d.order.payment?.codSettlement &&
+          (d.order.payment.codSettlement.status === CodSettlementStatus.SETTLED ||
+            d.order.payment.codSettlement.status === CodSettlementStatus.DISCREPANCY_RESOLVED)
+        ) {
+          upserts.push({
+            eventKey: `delivery-partner:${partnerId}:${d.order.id}:settlement-verified`,
+            type: "COD_SETTLEMENT_VERIFIED",
+            severity: "INFO",
+            title: "COD Handover Settled",
+            message: `Admin verified settlement ${d.order.payment.codSettlement.settlementReference} for ${d.order.orderNumber}.`,
+            entityType: "CodSettlement",
+            entityId: d.order.payment.codSettlement.id,
+            href: "/delivery/settlements",
+          });
+        }
+      }
+
+      if (upserts.length > 0) {
+        await prisma.staffNotification.createMany({
+          data: upserts.map((u) => ({
+            ...u,
+            audienceRole: UserRole.DELIVERY_PARTNER,
+            createdAt: now,
+          })),
+          skipDuplicates: true,
+        });
+      }
+    }
+  );
 }
 
 export const deliveryPartnerService = {
@@ -825,6 +834,7 @@ export const deliveryPartnerService = {
       userAgent: meta?.userAgent ?? null,
     });
 
+    clearSyncTask(getDeliveryAlertsSyncKey(actor.userId));
     return this.getAssignedDeliveryDetail(actor, orderId);
   },
 
@@ -1635,6 +1645,8 @@ export const deliveryPartnerService = {
         userAgent: meta?.userAgent ?? null,
       });
 
+      clearSyncTask(getDeliveryAlertsSyncKey(actor.userId));
+
       throw new DomainError(
         "COD_AMOUNT_MISMATCH",
         `Collected amount (${txOutcome.reportedAmountPaise} paise) does not match expected COD total (${txOutcome.expectedAmountPaise} paise). Flagged for admin reconciliation.`,
@@ -1670,6 +1682,7 @@ export const deliveryPartnerService = {
       userAgent: meta?.userAgent ?? null,
     });
 
+    clearSyncTask(getDeliveryAlertsSyncKey(actor.userId));
     return this.getAssignedDeliveryDetail(actor, orderId);
   },
 
@@ -2063,6 +2076,7 @@ export const deliveryPartnerService = {
       userAgent: meta?.userAgent ?? null,
     });
 
+    clearSyncTask(getDeliveryAlertsSyncKey(actor.userId));
     return {
       batchReference,
       submittedCount: uniqueOrderIds.length,

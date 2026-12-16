@@ -25,11 +25,13 @@
 
 ## 3. Staff Provisioning & Seeding via `ops` Target
 
-Privileged staff accounts are **never** seeded automatically during `web` startup and zero default admin credentials are baked into Docker images.
+Privileged staff accounts are **never** seeded automatically during `web` startup and zero default admin or demo credentials exist in the codebase or Docker images. Demo seeding (`prisma/seed.ts` and `prisma db seed`) is **for local development/test databases only** and **must NEVER be run against production**. It rejects `NODE_ENV=production`, never falls back to `DATABASE_URL`, permits only `DEMO_SEED_DATABASE_URL` targeting approved local hosts (`127.0.0.1`, `localhost`, `::1`) and approved dev/test DB names (`mediserve`, `mediserve_dev`, `mediserve_test`, `mediserve_e2e`), and requires an explicit operator-supplied `DEMO_ADMIN_PASSWORD` (`>= 12` chars with upper/lower/digit/symbol).
 
 ```bash
-# Synthetic development catalogue & demo accounts (only if bootstrapping an empty sandbox DB)
-docker compose --env-file .env.docker -f compose.prod.yml --profile ops run --rm ops npx prisma db seed
+# Local development/test synthetic demo seed ONLY (replace placeholders with local dev credentials; NEVER run against production)
+DEMO_SEED_DATABASE_URL="postgresql://mediserve:<local-dev-password>@127.0.0.1:5433/mediserve?schema=public" \
+DEMO_ADMIN_PASSWORD="<OperatorLocalDevPass1!>" \
+  npx prisma db seed
 
 # Provision Administrator (create-only; existing emails are rejected without modification)
 ADMIN_PROVISION_PASSWORD="<StrongAdminPass1!>" \
@@ -93,8 +95,21 @@ DELIVERY_PROVISION_PASSWORD="<StrongCourierPass1!>" \
 4. **Prisma `libssl` Detection Warning:** `ops` stage installs Debian `openssl` package so `prisma migrate deploy` operates cleanly without fallback warnings.
 5. **Production Ingress, TLS, Proxy & S3 Guardrails:**
    - **Reverse Proxy / Ingress Upload Limit:** Configure Nginx `client_max_body_size 6m;` (or AWS WAF size inspection rule) in front of Next.js to drop oversized chunked/multipart payloads at the edge before Node.js processes them (`readBoundedMultipartFormData` additionally enforces `5 MB + 64 KB` in-process and `5 MB` per prescription file).
-   - **Canonical Hosts & Proxy Headers:** Set `ALLOWED_HOSTS` (plus canonical `AUTH_URL` / `NEXT_PUBLIC_APP_URL`) and enable `TRUST_PROXY=true` + `AUTH_TRUST_HOST=true` + accurate `TRUSTED_PROXY_HOPS` **only** behind a trusted reverse proxy normalizing `Host` and `X-Forwarded-For`.
-   - **RDS TLS & S3 Provisioning:** Set `DATABASE_SSL_MODE=verify-full` and `DATABASE_SSL_CA_PATH=/etc/ssl/certs/aws-rds-global-bundle.pem` for remote PostgreSQL; pre-provision `S3_BUCKET` and `PRODUCT_ASSETS_BUCKET` via IaC with `S3_AUTO_CREATE_BUCKETS=false` and `S3_FORCE_PATH_STYLE=false` on AWS S3.
+   - **Canonical Hosts, Reverse Proxy Boundary & Forwarded Headers:**
+     - `compose.prod.yml` defaults `AUTH_TRUST_HOST` to `false`, `TRUST_PROXY` to `false`, leaves `TRUSTED_PROXY_HOPS` unset (`${TRUSTED_PROXY_HOPS:-}`), and binds `web` exclusively to `127.0.0.1:${APP_PORT:-3000}:3000` (loopback-only local Compose listener).
+     - When `NODE_ENV=production` and `TRUST_PROXY=true`, **both** an explicitly supplied non-loopback `ALLOWED_HOSTS` (plus `AUTH_URL`) and an explicit integer `TRUSTED_PROXY_HOPS` (`1..5`) are required. `AUTH_URL` alone does **not** satisfy `ALLOWED_HOSTS`. Startup env validation (`src/instrumentation.ts` / `getEnv()`) and runtime validation (`hasTrustedProxyBoundaryConfig()` / `validateRequestHost()`) both fail closed if `ALLOWED_HOSTS` is missing, empty, malformed, or loopback-only, if `TRUSTED_PROXY_HOPS` is missing or invalid, or if **both** `X-Forwarded-Host` and `X-Forwarded-Proto` are absent or mismatched.
+     - Loopback `Host` headers (`localhost`, `127.0.0.1`, `[::1]`) and loopback entries in `TRUSTED_PROXY_UPSTREAM_HOSTS` are **unconditionally rejected** under `TRUST_PROXY=true` — loopback `Host` values can never authenticate a proxy.
+     - **Architecture A — Same-Host Nginx Reverse Proxy (Loopback Compose Upstream):**
+       - `web` stays bound strictly to `127.0.0.1:3000` and inaccessible to external clients (enforced by loopback bind plus host firewall & AWS Security Group blocking external ingress to port `3000`).
+       - On-host Nginx terminates TLS (`443`), exposes the only public listener, overwrites `Host`, `X-Forwarded-Host`, `X-Forwarded-Proto`, and `X-Forwarded-For` (`proxy_set_header Host app.mediserve.example.com;`, `proxy_set_header X-Forwarded-Host app.mediserve.example.com;`, `proxy_set_header X-Forwarded-Proto $scheme;`, `proxy_set_header X-Forwarded-For $remote_addr;`), and forwards to `http://127.0.0.1:3000`.
+       - Set `TRUST_PROXY=true`, `TRUSTED_PROXY_HOPS=1`, `AUTH_TRUST_HOST=true`, and `ALLOWED_HOSTS=app.mediserve.example.com` (never loopback).
+     - **Architecture B — Future AWS ALB Behind On-Host Private Reverse Proxy:**
+       - Because `compose.prod.yml` binds `web` to `127.0.0.1:3000`, direct cross-host ALB-to-container loopback access is **not** supported by the current Compose stack.
+       - Instead, the target AWS architecture places an AWS ALB in front of a **private on-host reverse proxy** (e.g., Nginx listening on the EC2 private VPC interface), which acts as the trusted normalization boundary and forwards locally to `http://127.0.0.1:3000`.
+       - Require restrictive AWS Security Group ingress rules on the on-host proxy port (allowing traffic **only** from the ALB Security Group), **no public or external direct access** to application port `3000`, proxy header overwriting (`Host`, `X-Forwarded-Host`, `X-Forwarded-Proto`, `X-Forwarded-For`), explicit external `ALLOWED_HOSTS`, and exact `TRUSTED_PROXY_HOPS` matching the trusted proxy hops (`2` when both ALB and on-host Nginx append in order, or `1` if on-host Nginx replaces cleanly to its canonical boundary).
+       - _(Status: Actual AWS ALB, VPC, Security Groups, host firewall rules, and TLS termination are future infrastructure work and have **not** been provisioned or verified live.)_
+   - **RDS TLS & Prisma CLI Migrations:** Place the verified official AWS RDS CA bundle at `certs/rds/aws-rds-global-bundle.pem` (see [`certs/rds/README.md`](../certs/rds/README.md)), mounted read-only into `migrate`, `web`, `reservation-worker`, and `ops` at `/etc/ssl/rds`. Set `DATABASE_SSL_MODE=verify-full`, `DATABASE_SSL_CA_PATH=/etc/ssl/rds/aws-rds-global-bundle.pem`, and `DATABASE_URL=postgresql://<user>:<pass>@<rds-endpoint>:5432/<db>?schema=public&sslmode=verify-full&sslrootcert=/etc/ssl/rds/aws-rds-global-bundle.pem`. Both `buildPgPoolConfig()`, `scripts/worker-healthcheck.mjs`, and `prisma.config.ts` enforce `verify-full` + CA verification uniformly (`pg` connection strings strip client query overrides so `rejectUnauthorized: true` and `ca` cannot be downgraded, while Prisma CLI receives explicit `sslmode=verify-full` and `sslrootcert`).
+   - **S3 Provisioning:** Pre-provision `S3_BUCKET` and `PRODUCT_ASSETS_BUCKET` via IaC with `S3_AUTO_CREATE_BUCKETS=false` and `S3_FORCE_PATH_STYLE=false` on AWS S3.
    - **Local `ops` Trivy Policy Verification:** Pass the exact built image reference as the second argument so `scripts/check-trivy-ops.mjs` verifies image identity and both target `Vulnerabilities` arrays cleanly:
      ```bash
      trivy image --severity HIGH,CRITICAL --format json --output docker-reports/trivy-ops-full-report.json mediserve-ops:local

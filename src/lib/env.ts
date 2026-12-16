@@ -1,4 +1,11 @@
 import { z } from "zod";
+import {
+  parseStrictCommaList,
+  parseTrustedProxyHops,
+  validateAndNormalizeHost,
+  validateExplicitProxyAllowedHosts,
+  validateUpstreamHostList,
+} from "@/lib/request-origin";
 
 export const DEFAULT_PRESCRIPTION_MAX_BYTES = 5 * 1024 * 1024; // 5 MB policy cap per AGENTS.md
 
@@ -17,8 +24,9 @@ const serverEnvSchema = z
     AUTH_URL: z.string().url().optional(),
     AUTH_TRUST_HOST: z.enum(["true", "false"]).optional(),
     ALLOWED_HOSTS: z.string().optional(),
+    TRUSTED_PROXY_UPSTREAM_HOSTS: z.string().optional(),
     TRUST_PROXY: z.enum(["true", "false"]).default("false"),
-    TRUSTED_PROXY_HOPS: z.coerce.number().int().min(1).max(5).default(1),
+    TRUSTED_PROXY_HOPS: z.string().optional(),
     S3_ENDPOINT: z.string().url().optional(),
     S3_REGION: z.string().min(1).default("ap-south-1"),
     S3_ENABLED: z.enum(["true", "false"]).default("true"),
@@ -99,6 +107,67 @@ const serverEnvSchema = z
           "S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY must either both be set (static credentials) or both be omitted (AWS IAM default credential chain)",
       });
     }
+
+    if (val.ALLOWED_HOSTS !== undefined) {
+      const parts = parseStrictCommaList(val.ALLOWED_HOSTS);
+      if (!parts || parts.some((part) => validateAndNormalizeHost(part) === null)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["ALLOWED_HOSTS"],
+          message:
+            "ALLOWED_HOSTS must be a comma-separated list of valid non-empty hostnames/ports.",
+        });
+      }
+    }
+
+    if (val.TRUSTED_PROXY_UPSTREAM_HOSTS !== undefined) {
+      const upstreamCheck = validateUpstreamHostList(val.TRUSTED_PROXY_UPSTREAM_HOSTS);
+      if (!upstreamCheck.valid) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["TRUSTED_PROXY_UPSTREAM_HOSTS"],
+          message:
+            upstreamCheck.reason ??
+            "TRUSTED_PROXY_UPSTREAM_HOSTS must contain only valid non-loopback hostnames/ports.",
+        });
+      }
+    }
+
+    if (
+      val.TRUSTED_PROXY_HOPS !== undefined &&
+      !(val.TRUST_PROXY === "false" && val.TRUSTED_PROXY_HOPS === "")
+    ) {
+      if (parseTrustedProxyHops({ TRUSTED_PROXY_HOPS: val.TRUSTED_PROXY_HOPS }) === null) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["TRUSTED_PROXY_HOPS"],
+          message: "TRUSTED_PROXY_HOPS must be an integer between 1 and 5.",
+        });
+      }
+    }
+
+    if (val.TRUST_PROXY === "true") {
+      if (parseTrustedProxyHops({ TRUSTED_PROXY_HOPS: val.TRUSTED_PROXY_HOPS }) === null) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["TRUSTED_PROXY_HOPS"],
+          message: "TRUSTED_PROXY_HOPS (integer 1-5) is explicitly required when TRUST_PROXY=true.",
+        });
+      }
+
+      if (val.NODE_ENV === "production") {
+        const allowlistCheck = validateExplicitProxyAllowedHosts(val.ALLOWED_HOSTS);
+        if (!allowlistCheck.valid) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ["ALLOWED_HOSTS"],
+            message:
+              allowlistCheck.reason ??
+              "TRUST_PROXY=true in production requires an explicit non-loopback ALLOWED_HOSTS list.",
+          });
+        }
+      }
+    }
   });
 
 export type ServerEnv = z.infer<typeof serverEnvSchema>;
@@ -117,9 +186,14 @@ export function parseEnv(input: Record<string, string | undefined>): ServerEnv {
     DELIVERY_OTP_SECRET: input.DELIVERY_OTP_SECRET || undefined,
     AUTH_URL: input.AUTH_URL || undefined,
     AUTH_TRUST_HOST: input.AUTH_TRUST_HOST || undefined,
-    ALLOWED_HOSTS: input.ALLOWED_HOSTS || undefined,
+    ALLOWED_HOSTS: input.ALLOWED_HOSTS !== undefined ? input.ALLOWED_HOSTS : undefined,
+    TRUSTED_PROXY_UPSTREAM_HOSTS:
+      input.TRUSTED_PROXY_UPSTREAM_HOSTS !== undefined
+        ? input.TRUSTED_PROXY_UPSTREAM_HOSTS
+        : undefined,
     TRUST_PROXY: input.TRUST_PROXY || undefined,
-    TRUSTED_PROXY_HOPS: input.TRUSTED_PROXY_HOPS || undefined,
+    TRUSTED_PROXY_HOPS:
+      input.TRUSTED_PROXY_HOPS !== undefined ? input.TRUSTED_PROXY_HOPS : undefined,
     S3_ENDPOINT: input.S3_ENDPOINT || undefined,
     S3_REGION: input.S3_REGION || undefined,
     S3_ENABLED: input.S3_ENABLED || undefined,

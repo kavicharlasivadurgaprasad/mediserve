@@ -4,6 +4,7 @@ import bcrypt from "bcryptjs";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { DeliveryPartnerAvailability, Prisma, PrismaClient, UserRole } from "@prisma/client";
 import { z } from "zod";
+import { buildPgPoolConfig } from "../../src/lib/db";
 
 export interface ProvisionCliConfig {
   role: UserRole;
@@ -212,7 +213,7 @@ export async function runProvisionCli(config: ProvisionCliConfig): Promise<void>
     return;
   }
 
-  const adapter = new PrismaPg({ connectionString });
+  const adapter = new PrismaPg(buildPgPoolConfig(connectionString));
   const prisma = new PrismaClient({ adapter });
 
   try {

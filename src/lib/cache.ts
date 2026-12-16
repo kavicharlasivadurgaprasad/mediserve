@@ -67,6 +67,10 @@ export function shouldRunSyncTask(key: string, minIntervalMs: number): boolean {
   return true;
 }
 
+export function getDeliveryAlertsSyncKey(partnerId: string): string {
+  return `sync:delivery-alerts:${partnerId}`;
+}
+
 export function clearSyncTask(key: string): void {
   syncLastRun.delete(key);
   syncInFlight.delete(key);

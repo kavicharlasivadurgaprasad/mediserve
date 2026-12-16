@@ -12,11 +12,14 @@ WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
 
 # Apply upstream Debian Bookworm security patches once across all downstream targets
-# Include ca-certificates so TLS calls to AWS S3/HTTPS endpoints verify cleanly.
+# Include ca-certificates so TLS calls to AWS S3/HTTPS endpoints verify cleanly, and
+# prepare a predictable read-only mount point for the AWS RDS global CA bundle.
 RUN apt-get update \
  && apt-get upgrade -y --no-install-recommends \
  && apt-get install -y --no-install-recommends ca-certificates \
- && rm -rf /var/lib/apt/lists/*
+ && rm -rf /var/lib/apt/lists/* \
+ && mkdir -p /etc/ssl/rds \
+ && chmod 0755 /etc/ssl/rds
 
 # ------------------------------------------------------------------------------
 # Stage 1: Deterministic Dependency Install & Prisma Client Generation
@@ -24,6 +27,7 @@ RUN apt-get update \
 FROM base AS deps
 
 COPY package.json package-lock.json prisma.config.ts ./
+COPY src/lib/db-tls.mjs ./src/lib/db-tls.mjs
 COPY prisma/schema.prisma ./prisma/schema.prisma
 
 # Package install scripts execute only allowlisted Prisma/esbuild setup (`allowScripts`)

@@ -477,12 +477,25 @@ describe("Security Remediation Verification (W-01 through W-06)", () => {
       expect(hostileProxyRes.status).toBe(400);
       expect(hostileProxyRes.headers.get("location")).toBeNull();
 
-      // Proxy redirects cleanly to canonical allowlisted host when unauthenticated
+      // Loopback upstream Host with forwarded headers is rejected by default when TRUST_PROXY=true
       vi.stubEnv("TRUST_PROXY", "true");
-      const validProxyRes = await proxy(
+      vi.stubEnv("TRUSTED_PROXY_HOPS", "1");
+      const defaultLoopbackProxyRes = await proxy(
         new NextRequest("http://127.0.0.1:3000/shop?cat=wellness", {
           headers: {
             host: "127.0.0.1:3000",
+            "x-forwarded-host": "app.mediserve.example.com",
+            "x-forwarded-proto": "https",
+          },
+        })
+      );
+      expect(defaultLoopbackProxyRes.status).toBe(400);
+
+      // Normalizing reverse proxy (Host overwritten to allowlisted canonical domain) redirects cleanly
+      const validProxyRes = await proxy(
+        new NextRequest("http://127.0.0.1:3000/shop?cat=wellness", {
+          headers: {
+            host: "app.mediserve.example.com",
             "x-forwarded-host": "app.mediserve.example.com",
             "x-forwarded-proto": "https",
           },
@@ -492,6 +505,19 @@ describe("Security Remediation Verification (W-01 through W-06)", () => {
       expect(validProxyRes.headers.get("location")).toBe(
         "https://app.mediserve.example.com/login?callbackUrl=%2Fshop%3Fcat%3Dwellness"
       );
+
+      // Loopback entries in TRUSTED_PROXY_UPSTREAM_HOSTS must still be rejected cleanly
+      vi.stubEnv("TRUSTED_PROXY_UPSTREAM_HOSTS", "127.0.0.1:3000");
+      const rejectedLoopbackRes = await proxy(
+        new NextRequest("http://127.0.0.1:3000/shop?cat=wellness", {
+          headers: {
+            host: "127.0.0.1:3000",
+            "x-forwarded-host": "app.mediserve.example.com",
+            "x-forwarded-proto": "https",
+          },
+        })
+      );
+      expect(rejectedLoopbackRes.status).toBe(400);
 
       expect(resolveAuthTrustHost({ NODE_ENV: "production" })).toBe(false);
       expect(resolveAuthTrustHost({ NODE_ENV: "production", AUTH_TRUST_HOST: "true" })).toBe(true);

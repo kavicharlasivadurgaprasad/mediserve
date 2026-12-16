@@ -1,5 +1,10 @@
 import { expect, test } from "@playwright/test";
-import { ensureArtifactDir, saveTestScreenshot, saveTestVideo } from "./helpers/artifacts";
+import {
+  ensureArtifactDir,
+  requireDemoAdminPassword,
+  saveTestScreenshot,
+  saveTestVideo,
+} from "./helpers/artifacts";
 
 test("Administrator Dashboard: role redirect, RBAC gates, analytics, customer/staff/catalogue/inventory/delivery/COD workflows, mobile responsiveness, and screen recording", async ({
   browser,
@@ -42,9 +47,7 @@ test("Administrator Dashboard: role redirect, RBAC gates, analytics, customer/st
 
   await adminPage.goto("/login");
   await adminPage.getByLabel("Email address").fill("admin.demo@mediserve.local");
-  await adminPage
-    .getByLabel(/^Password$/i)
-    .fill(process.env.SEED_DEMO_PASSWORD ?? "MediServe@2026");
+  await adminPage.getByLabel(/^Password$/i).fill(requireDemoAdminPassword());
   await adminPage.getByRole("button", { name: /^Sign in$/i }).click();
   await expect(adminPage).toHaveURL(/\/admin$/, { timeout: 20000 });
 

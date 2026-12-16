@@ -145,9 +145,13 @@ services:
     read_only: true
     tmpfs:
       - /tmp:rw,noexec,nosuid,size=32m
+    volumes:
+      - ${RDS_CA_CERTS_DIR:-./certs/rds}:/etc/ssl/rds:ro
     environment:
       NODE_ENV: production
-      DATABASE_URL: postgresql://${POSTGRES_USER:-mediserve}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-mediserve}?schema=public
+      DATABASE_URL: ${DATABASE_URL:-postgresql://${POSTGRES_USER:-mediserve}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-mediserve}?schema=public}
+      DATABASE_SSL_MODE: ${DATABASE_SSL_MODE:-}
+      DATABASE_SSL_CA_PATH: ${DATABASE_SSL_CA_PATH:-/etc/ssl/rds/aws-rds-global-bundle.pem}
     networks:
       - mediserve_internal
     mem_limit: 384m
@@ -186,6 +190,8 @@ services:
     tmpfs:
       - /tmp:rw,noexec,nosuid,size=64m
       - /app/.next/cache:rw,noexec,nosuid,uid=1001,gid=1001,mode=0755,size=64m
+    volumes:
+      - ${RDS_CA_CERTS_DIR:-./certs/rds}:/etc/ssl/rds:ro
     stop_grace_period: 15s
     ports:
       - "127.0.0.1:${APP_PORT:-3000}:3000"
@@ -197,15 +203,17 @@ services:
       NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-http://127.0.0.1:3000}
       NEXT_PUBLIC_APP_MODE: ${NEXT_PUBLIC_APP_MODE:-full-stack}
       LOG_LEVEL: ${LOG_LEVEL:-info}
-      DATABASE_URL: postgresql://${POSTGRES_USER:-mediserve}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-mediserve}?schema=public
+      DATABASE_URL: ${DATABASE_URL:-postgresql://${POSTGRES_USER:-mediserve}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-mediserve}?schema=public}
+      DATABASE_SSL_MODE: ${DATABASE_SSL_MODE:-}
+      DATABASE_SSL_CA_PATH: ${DATABASE_SSL_CA_PATH:-/etc/ssl/rds/aws-rds-global-bundle.pem}
       PG_POOL_MAX: ${PG_POOL_MAX:-10}
       AUTH_SECRET: ${AUTH_SECRET}
       DELIVERY_OTP_SECRET: ${DELIVERY_OTP_SECRET}
       AUTH_URL: ${AUTH_URL:-http://127.0.0.1:3000}
       ALLOWED_HOSTS: ${ALLOWED_HOSTS:-localhost:3000,127.0.0.1:3000}
-      AUTH_TRUST_HOST: ${AUTH_TRUST_HOST:-true}
+      AUTH_TRUST_HOST: ${AUTH_TRUST_HOST:-false}
       TRUST_PROXY: ${TRUST_PROXY:-false}
-      TRUSTED_PROXY_HOPS: ${TRUSTED_PROXY_HOPS:-1}
+      TRUSTED_PROXY_HOPS: ${TRUSTED_PROXY_HOPS:-}
       S3_ENDPOINT: http://minio:9000
       S3_REGION: ${S3_REGION:-ap-south-1}
       S3_ENABLED: ${S3_ENABLED:-true}
@@ -259,11 +267,15 @@ services:
     read_only: true
     tmpfs:
       - /tmp:rw,noexec,nosuid,size=32m
+    volumes:
+      - ${RDS_CA_CERTS_DIR:-./certs/rds}:/etc/ssl/rds:ro
     stop_grace_period: 15s
     environment:
       NODE_ENV: production
       LOG_LEVEL: ${LOG_LEVEL:-info}
-      DATABASE_URL: postgresql://${POSTGRES_USER:-mediserve}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-mediserve}?schema=public
+      DATABASE_URL: ${DATABASE_URL:-postgresql://${POSTGRES_USER:-mediserve}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-mediserve}?schema=public}
+      DATABASE_SSL_MODE: ${DATABASE_SSL_MODE:-}
+      DATABASE_SSL_CA_PATH: ${DATABASE_SSL_CA_PATH:-/etc/ssl/rds/aws-rds-global-bundle.pem}
       PG_POOL_MAX: "4"
       CHECKOUT_RESERVATION_MINUTES: ${CHECKOUT_RESERVATION_MINUTES:-15}
       FEFO_MIN_SHELF_LIFE_DAYS: ${FEFO_MIN_SHELF_LIFE_DAYS:-7}
@@ -279,13 +291,7 @@ services:
         max-file: "3"
     command: ["npm", "run", "checkout:worker"]
     healthcheck:
-      test:
-        [
-          "CMD",
-          "node",
-          "-e",
-          "import('pg').then(async ({Client}) => { const c = new Client({ connectionString: process.env.DATABASE_URL }); await c.connect(); await c.query('SELECT 1'); await c.end(); process.exit(0); }).catch(() => process.exit(1))",
-        ]
+      test: ["CMD", "node", "scripts/worker-healthcheck.mjs"]
       interval: 30s
       timeout: 5s
       retries: 3
@@ -310,10 +316,14 @@ services:
     read_only: true
     tmpfs:
       - /tmp:rw,noexec,nosuid,size=32m
+    volumes:
+      - ${RDS_CA_CERTS_DIR:-./certs/rds}:/etc/ssl/rds:ro
     environment:
       NODE_ENV: production
       LOG_LEVEL: ${LOG_LEVEL:-info}
-      DATABASE_URL: postgresql://${POSTGRES_USER:-mediserve}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-mediserve}?schema=public
+      DATABASE_URL: ${DATABASE_URL:-postgresql://${POSTGRES_USER:-mediserve}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-mediserve}?schema=public}
+      DATABASE_SSL_MODE: ${DATABASE_SSL_MODE:-}
+      DATABASE_SSL_CA_PATH: ${DATABASE_SSL_CA_PATH:-/etc/ssl/rds/aws-rds-global-bundle.pem}
     networks:
       - mediserve_internal
     mem_limit: 256m

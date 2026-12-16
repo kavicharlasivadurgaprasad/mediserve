@@ -13,7 +13,12 @@ import {
   UserRole,
 } from "@prisma/client";
 import { recordAuditLog } from "@/lib/audit";
-import { clearSyncTask, invalidateCacheTags, runDebouncedSingleFlight } from "@/lib/cache";
+import {
+  clearSyncTask,
+  getDeliveryAlertsSyncKey,
+  invalidateCacheTags,
+  runDebouncedSingleFlight,
+} from "@/lib/cache";
 import { prisma } from "@/lib/db";
 import {
   assertValidBatchAdjustment,
@@ -2111,7 +2116,7 @@ export const adminServerService = {
       input.settlementReference?.trim() ||
       `STL-${Date.now()}-${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
 
-    const settlement = await prisma.$transaction(async (tx) => {
+    const settlementResult = await prisma.$transaction(async (tx) => {
       const lockedPayments = await tx.$queryRaw<
         Array<{
           id: string;
@@ -2195,8 +2200,18 @@ export const adminServerService = {
         },
       });
 
-      return created;
+      const deliveryRow = await tx.delivery.findUnique({
+        where: { orderId: payment.orderId },
+        select: { partnerId: true },
+      });
+
+      return { settlement: created, partnerId: deliveryRow?.partnerId ?? null };
     });
+
+    const { settlement, partnerId } = settlementResult;
+    if (partnerId) {
+      clearSyncTask(getDeliveryAlertsSyncKey(partnerId));
+    }
 
     await recordAuditLog({
       actorId: actor.userId,

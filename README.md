@@ -53,16 +53,45 @@ docker compose logs minio-init
 - **Private Bucket Verification:** `minio-init` creates `mediserve-prescriptions-dev`, disables anonymous access (`private`), creates least-privilege IAM policy `mediserve-rx-policy`, and binds `S3_ACCESS_KEY_ID`.
 - **MinIO Web Console:** Bound to `http://127.0.0.1:9001` (sign in using `MINIO_ROOT_USER` / `MINIO_ROOT_PASSWORD` from `.env`).
 
-### 3. Apply Migrations & Seed Synthetic Data
+### 3. Apply Migrations & Seed Synthetic Data (Local Dev Only)
 
 ```bash
 npm install
 npx prisma validate
 npx prisma migrate deploy
-npx prisma db seed
+
+# Local development/test synthetic seed ONLY (NEVER run against production or remote databases)
+DEMO_SEED_DATABASE_URL="postgresql://mediserve:<local-dev-password>@127.0.0.1:5433/mediserve?schema=public" \
+DEMO_ADMIN_PASSWORD="<StrongLocalDevDemoPassword1!>" \
+  npx prisma db seed
 ```
 
-- Verify migration status with `npx prisma migrate status`. Never run `npx prisma migrate reset` against an active database with customer records — `npx prisma db seed` idempotently upserts synthetic catalogue records and baseline role accounts (`patient.demo@mediserve.local`, `pharmacist.demo@mediserve.local`, `admin.demo@mediserve.local`, `delivery.demo@mediserve.local`; override local dev seed password via `SEED_DEMO_PASSWORD`) while preserving existing users.
+- Verify migration status with `npx prisma migrate status`. Never run `npx prisma migrate reset` against an active database with customer records.
+- **Seed Database Isolation:** Under Prisma `7.10.1` (`prisma.config.ts`), `prisma migrate deploy` uses `DATABASE_URL`, whereas `npx prisma db seed` and `prisma/seed.ts` **never fall back to `DATABASE_URL`** and refuse to run when `NODE_ENV=production`. Both `DEMO_SEED_DATABASE_URL` (strictly local loopback hosts `127.0.0.1`, `localhost`, or `[::1]` targeting `mediserve`, `mediserve_dev`, `mediserve_test`, or `mediserve_e2e`) and an explicit strong `DEMO_ADMIN_PASSWORD` (`>= 12` chars with uppercase, lowercase, digit, and symbol; zero hardcoded fallback password) are required before connecting.
+- **Existing User Protection & Atomic Execution:** `prisma/seed.ts` executes its ownership preflight and all catalogue, inventory, and demo-user writes inside a single PostgreSQL `Serializable` transaction (with bounded retries only on serialization conflicts `P2034` that rerun the full preflight). Non-seed user accounts (registered customers and provisioned staff) are never modified by demo seeding. If any of the 4 synthetic demo email addresses (`patient.demo@mediserve.local`, `pharmacist.demo@mediserve.local`, `admin.demo@mediserve.local`, `delivery.demo@mediserve.local`) already exists without explicit seed ownership (`isSeedManaged = true` with matching role), or registers concurrently mid-seed, `prisma/seed.ts` **fails closed and rolls back all writes**, preserving that account's password hash, role, and active status. Only accounts explicitly created as `isSeedManaged = true` with a matching role are updated on re-seed.
+
+#### Reconciling Legacy Local Demo Accounts (Local Dev Only)
+
+Migration `20261216000000_add_user_is_seed_managed` defaults all pre-existing `User` rows to `isSeedManaged = false` and never infers ownership from email or role. Consequently, pre-existing local demo accounts created prior to that migration intentionally trigger the fail-closed guard on re-seed. **Never run reconciliation or demo seeding against production or remote databases.**
+
+1. **Inspect existing local demo accounts first (read-only on `127.0.0.1:5433`):**
+
+   ```bash
+   docker compose exec -T postgres psql -U mediserve -d mediserve -c \
+     "SELECT id, email, role, \"isActive\", \"isSeedManaged\", \"createdAt\" FROM \"User\" WHERE email IN ('patient.demo@mediserve.local', 'pharmacist.demo@mediserve.local', 'admin.demo@mediserve.local', 'delivery.demo@mediserve.local');"
+   ```
+
+2. **Option A — Intentionally reset a disposable local database** (if preserving prior local demo data is unnecessary; resets only the local container DB, never run on production):
+   - Recreate only your disposable local dev/test database (e.g., `DROP DATABASE mediserve_test;` for `npm run test:integration`, or reset the local dev `mediserve` database after verifying no needed data exists) and re-run `npx prisma migrate deploy` followed by the `npx prisma db seed` command above.
+
+3. **Option B — Explicit manual reconciliation (local dev only, after operator verification):**
+   - Only after inspecting the output of step 1, confirming the exact `id`, `email`, and expected `role`, and confirming the account is a synthetic local fixture rather than an operator/customer account, opt each verified row in individually:
+
+   ```bash
+   # LOCAL DEV ONLY — substitute verified row id, email, and role after explicit confirmation
+   docker compose exec -T postgres psql -U mediserve -d mediserve -c \
+     "UPDATE \"User\" SET \"isSeedManaged\" = true WHERE id = '<verified-id>' AND email = 'patient.demo@mediserve.local' AND role = 'CUSTOMER';"
+   ```
 
 ### 4. Start the Application
 
@@ -168,6 +197,8 @@ npm run checkout:expire    # Expire stale temporary checkout reservations cleanl
 npm run build
 PORT=3110 npm run test:e2e
 ```
+
+> **Note:** `npm run test:integration` (`scripts/run-isolated-integration.mjs`) validates `INTEGRATION_DATABASE_URL` or local `DATABASE_URL` against loopback hosts (`127.0.0.1`, `localhost`, `[::1]`) and approved database names before executing `prisma migrate deploy`, `prisma db seed` (Targeting `mediserve_test` only), or Vitest. Remote/RDS targets fail closed prior to spawning any Prisma CLI process.
 
 ---
 

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { saveTestScreenshot } from "./helpers/artifacts";
+import { requireDemoAdminPassword, saveTestScreenshot } from "./helpers/artifacts";
 
 test("Full Cash on Delivery journey: checkout placement, confirmation, cart partial clear, order history, live tracking progression, cancellation, and IDOR check", async ({
   browser,
@@ -112,9 +112,7 @@ test("Full Cash on Delivery journey: checkout placement, confirmation, cart part
   const staffPage = await staffCtx.newPage();
   await staffPage.goto("/login");
   await staffPage.getByLabel("Email address").fill("admin.demo@mediserve.local");
-  await staffPage
-    .getByLabel(/^Password$/i)
-    .fill(process.env.SEED_DEMO_PASSWORD ?? "MediServe@2026");
+  await staffPage.getByLabel(/^Password$/i).fill(requireDemoAdminPassword());
   await staffPage.getByRole("button", { name: /^Sign in$/i }).click();
   await expect(staffPage).toHaveURL(/\/admin$/, { timeout: 20000 });
 

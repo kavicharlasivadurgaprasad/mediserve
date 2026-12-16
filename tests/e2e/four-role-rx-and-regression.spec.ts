@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { requireDemoAdminPassword } from "./helpers/artifacts";
 
 const VALID_PNG_BYTES = Buffer.from([
   0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
@@ -12,7 +13,7 @@ test("Complete 4-Role Rx Order Lifecycle + Marketplace Regression + Reduced-Moti
   browser,
 }) => {
   test.setTimeout(240_000);
-  const demoPass = process.env.SEED_DEMO_PASSWORD ?? "MediServe@2026";
+  const demoPass = requireDemoAdminPassword();
 
   // 1. Customer registers, checks reduced-motion, tablet responsiveness, search/wishlist, and Rx cart block
   const custCtx = await browser.newContext({ viewport: { width: 1440, height: 900 } });

@@ -1,12 +1,16 @@
 import { expect, test } from "@playwright/test";
-import { ensureArtifactDir, saveTestScreenshot, saveTestVideo } from "./helpers/artifacts";
-
-const SEED_PASS = process.env.SEED_DEMO_PASSWORD ?? "MediServe@2026";
+import {
+  ensureArtifactDir,
+  requireDemoAdminPassword,
+  saveTestScreenshot,
+  saveTestVideo,
+} from "./helpers/artifacts";
 
 test("Patient & Employee Portals, Workspace Enforcement, Admin Staff Onboarding, Forced Password Change & Cross-Role Isolation", async ({
   browser,
 }, testInfo) => {
   test.setTimeout(540_000);
+  const SEED_PASS = requireDemoAdminPassword();
   const videoDir = await ensureArtifactDir(testInfo, "portal-videos");
 
   const consoleErrors: string[] = [];

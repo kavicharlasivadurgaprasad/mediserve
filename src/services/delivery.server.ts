@@ -10,6 +10,7 @@ import {
   UserRole,
 } from "@prisma/client";
 import { recordAuditLog } from "@/lib/audit";
+import { clearSyncTask, getDeliveryAlertsSyncKey } from "@/lib/cache";
 import { prisma } from "@/lib/db";
 import { DomainError } from "@/lib/domain/errors";
 import {
@@ -46,7 +47,7 @@ export const deliveryServerService = {
     const now = new Date();
     const note = input.note?.trim() || "Assigned delivery partner.";
 
-    await prisma.$transaction(async (tx) => {
+    const previousPartnerId = await prisma.$transaction(async (tx) => {
       const partner = await tx.user.findUnique({
         where: { id: input.partnerId },
         select: { id: true, role: true, isActive: true, name: true },
@@ -259,6 +260,8 @@ export const deliveryServerService = {
           href: `/delivery/orders/${lockedOrder.id}`,
         },
       });
+
+      return previousPartnerId;
     });
 
     await recordAuditLog({
@@ -271,6 +274,11 @@ export const deliveryServerService = {
       ipAddress: meta?.ipAddress ?? null,
       userAgent: meta?.userAgent ?? null,
     });
+
+    clearSyncTask(getDeliveryAlertsSyncKey(input.partnerId));
+    if (previousPartnerId && previousPartnerId !== input.partnerId) {
+      clearSyncTask(getDeliveryAlertsSyncKey(previousPartnerId));
+    }
 
     return orderServerService.getOrderDetail(actor, orderId);
   },

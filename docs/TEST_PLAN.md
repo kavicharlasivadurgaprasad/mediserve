@@ -31,7 +31,7 @@ This test plan covers end-to-end functional, transactional, database, security, 
 - **Administrator:** Seeded synthetic account (`admin.demo@mediserve.local`) & test-scoped `ADMIN` accounts in `mediserve_test`
 - **Delivery Partners:** Seeded synthetic courier (`delivery.demo@mediserve.local` — Vikram Rao) + multiple isolated test partners (`Partner A`, `Partner B`, `Suspended Partner`) in `mediserve_test`
 
-> Seed passwords in dev/test use `SEED_DEMO_PASSWORD` / local test-only synthetic hashes and are never rendered in UI or committed `.env` files.
+> Seed passwords in dev/test use operator-supplied `DEMO_ADMIN_PASSWORD` against explicit local `DEMO_SEED_DATABASE_URL` and are never hardcoded, rendered in UI, or committed to `.env` files.
 
 ---
 
@@ -54,8 +54,10 @@ npm run checkout:expire
 npm run build
 
 # 4. Playwright Full Browser E2E Regression (against single production server)
-npx prisma db seed
-PORT=3126 npx playwright test
+DEMO_SEED_DATABASE_URL="postgresql://mediserve:<local-dev-password>@127.0.0.1:5433/mediserve?schema=public" \
+DEMO_ADMIN_PASSWORD="<OperatorLocalE2EPassword1!>" \
+  npx prisma db seed
+DEMO_ADMIN_PASSWORD="<OperatorLocalE2EPassword1!>" PORT=3126 npx playwright test
 
 # 5. Dependency Vulnerability & Container Validation
 npm audit --omit=dev

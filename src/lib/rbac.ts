@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { jsonError } from "@/lib/api-response";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
-import { resolveSafeRequestHost, resolveSanitizedHeaderHost } from "@/lib/request-origin";
+import { validateRequestHost } from "@/lib/request-origin";
 
 export interface AuthenticatedActor {
   userId: string;
@@ -119,16 +119,25 @@ export function assertSameOriginRequest(req: Request): void {
   const origin = req.headers.get("origin");
   if (!origin) return;
 
-  const headerHost = resolveSanitizedHeaderHost(req.headers);
-  const allowedHost = resolveSafeRequestHost(req.headers);
-  if (headerHost && !allowedHost) {
+  let reqUrl: URL | null = null;
+  try {
+    reqUrl = new URL(req.url);
+  } catch {
+    reqUrl = null;
+  }
+
+  const hostValidation = validateRequestHost(
+    req.headers,
+    reqUrl?.protocol ?? "http:",
+    reqUrl?.host ?? null
+  );
+  if (!hostValidation.allowed || !hostValidation.host) {
     throw new AuthorizationError("CSRF_ORIGIN_MISMATCH", "Untrusted request host.", 403);
   }
-  if (!allowedHost) return;
 
   try {
     const parsedOrigin = new URL(origin);
-    if (parsedOrigin.host.toLowerCase() !== allowedHost.toLowerCase()) {
+    if (parsedOrigin.host.toLowerCase() !== hostValidation.host.toLowerCase()) {
       throw new AuthorizationError("CSRF_ORIGIN_MISMATCH", "Cross-origin request blocked.", 403);
     }
   } catch (error) {

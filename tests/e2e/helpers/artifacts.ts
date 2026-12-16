@@ -57,3 +57,17 @@ export async function saveTestVideo(
     throw error;
   }
 }
+
+/**
+ * Reads the explicit synthetic demo-account password required for E2E specs.
+ * Never falls back to any hardcoded password literal.
+ */
+export function requireDemoAdminPassword(): string {
+  const password = process.env.DEMO_ADMIN_PASSWORD?.trim();
+  if (!password) {
+    throw new Error(
+      "DEMO_ADMIN_PASSWORD environment variable is required to run E2E tests against seeded demo accounts."
+    );
+  }
+  return password;
+}

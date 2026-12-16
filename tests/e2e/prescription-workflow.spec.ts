@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { saveTestScreenshot } from "./helpers/artifacts";
+import { requireDemoAdminPassword, saveTestScreenshot } from "./helpers/artifacts";
 
 const VALID_PNG_BYTES = Buffer.from([
   0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
@@ -79,9 +79,7 @@ test("Customer uploads prescription, pharmacist approves TelmaFlow 40 (max 2), a
   await pharmPage.goto("/pharmacist");
   await expect(pharmPage).toHaveURL(/\/login\?callbackUrl=%2Fpharmacist$/);
   await pharmPage.getByLabel("Email address").fill("pharmacist.demo@mediserve.local");
-  await pharmPage
-    .getByLabel(/^Password$/i)
-    .fill(process.env.SEED_DEMO_PASSWORD ?? "MediServe@2026");
+  await pharmPage.getByLabel(/^Password$/i).fill(requireDemoAdminPassword());
   await pharmPage.getByRole("button", { name: /^Sign in$/i }).click();
   await expect(pharmPage).toHaveURL(/\/pharmacist$/, { timeout: 20000 });
   await pharmPage.getByRole("link", { name: /^Prescriptions$/i }).click();

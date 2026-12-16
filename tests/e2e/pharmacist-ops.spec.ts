@@ -1,5 +1,10 @@
 import { expect, test } from "@playwright/test";
-import { ensureArtifactDir, saveTestScreenshot, saveTestVideo } from "./helpers/artifacts";
+import {
+  ensureArtifactDir,
+  requireDemoAdminPassword,
+  saveTestScreenshot,
+  saveTestVideo,
+} from "./helpers/artifacts";
 
 test("Pharmacist Operations Portal: role redirect, RBAC gate, overview metrics, COD fulfillment prep synced to customer tracking, inventory, alerts, notifications, and video walkthrough", async ({
   browser,
@@ -80,9 +85,7 @@ test("Pharmacist Operations Portal: role redirect, RBAC gate, overview metrics, 
 
   await pharmPage.goto("/login");
   await pharmPage.getByLabel("Email address").fill("pharmacist.demo@mediserve.local");
-  await pharmPage
-    .getByLabel(/^Password$/i)
-    .fill(process.env.SEED_DEMO_PASSWORD ?? "MediServe@2026");
+  await pharmPage.getByLabel(/^Password$/i).fill(requireDemoAdminPassword());
   await pharmPage.getByRole("button", { name: /^Sign in$/i }).click();
   await expect(pharmPage).toHaveURL(/\/pharmacist$/, { timeout: 20000 });
 

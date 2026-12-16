@@ -4,7 +4,11 @@ import { chromium } from "@playwright/test";
 import pg from "pg";
 
 const BASE_URL = process.env.PERF_BASE_URL ?? "http://127.0.0.1:3130";
-const SEED_PASS = process.env.SEED_DEMO_PASSWORD ?? "MediServe@2026";
+const SEED_PASS = process.env.DEMO_ADMIN_PASSWORD;
+if (!SEED_PASS) {
+  console.error("DEMO_ADMIN_PASSWORD environment variable is required to run perf-measure.");
+  process.exit(1);
+}
 const OUT_FILE = process.argv[2] ?? "/tmp/mediserve-perf-report.json";
 
 function loadEnv() {

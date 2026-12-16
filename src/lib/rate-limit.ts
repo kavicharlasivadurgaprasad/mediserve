@@ -1,5 +1,6 @@
 import { isIP } from "node:net";
 import { DomainError } from "@/lib/domain/errors";
+import { parseTrustedProxyHops } from "@/lib/request-origin";
 
 export interface RateLimitResult {
   allowed: boolean;
@@ -87,8 +88,17 @@ export function parseTrustedClientIp(
     return null;
   }
 
-  const rawHops = options?.trustedProxyHops ?? Number(process.env.TRUSTED_PROXY_HOPS ?? "1");
-  const hops = Number.isFinite(rawHops) && rawHops >= 1 ? Math.min(5, Math.floor(rawHops)) : 1;
+  const hops =
+    options?.trustedProxyHops !== undefined
+      ? Number.isInteger(options.trustedProxyHops) &&
+        options.trustedProxyHops >= 1 &&
+        options.trustedProxyHops <= 5
+        ? options.trustedProxyHops
+        : null
+      : parseTrustedProxyHops(process.env);
+  if (hops === null) {
+    return null;
+  }
 
   const forwardedFor = headers.get("x-forwarded-for");
   if (forwardedFor) {

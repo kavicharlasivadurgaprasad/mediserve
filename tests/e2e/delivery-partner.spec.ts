@@ -1,12 +1,17 @@
 import { expect, test } from "@playwright/test";
-import { ensureArtifactDir, saveTestScreenshot, saveTestVideo } from "./helpers/artifacts";
+import {
+  ensureArtifactDir,
+  requireDemoAdminPassword,
+  saveTestScreenshot,
+  saveTestVideo,
+} from "./helpers/artifacts";
 
 test("Delivery Partner 4-role integration: RBAC gate, availability, accept, pharmacy pickup, Out for Delivery, Customer OTP regeneration, OTP+COD verification, wallet handover, Admin settlement, and mobile responsiveness", async ({
   browser,
 }, testInfo) => {
   test.setTimeout(240_000);
   const videoDir = await ensureArtifactDir(testInfo, "delivery-videos");
-  const demoPass = process.env.SEED_DEMO_PASSWORD ?? "MediServe@2026";
+  const demoPass = requireDemoAdminPassword();
 
   // 1. Customer registers, checks /delivery RBAC denial, and places a real COD order
   const custCtx = await browser.newContext({ viewport: { width: 1440, height: 900 } });

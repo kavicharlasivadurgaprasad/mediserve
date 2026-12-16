@@ -40,11 +40,6 @@ jobs:
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version-file: ".nvmrc"
-
-      - name: Setup Node.js from .nvmrc
-        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
-        with:
-          node-version-file: ".nvmrc"
           cache: "npm"
 
       - name: Install dependencies reproducibly (npm ci)
@@ -214,18 +209,16 @@ jobs:
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version-file: ".nvmrc"
-
-      - name: Setup Node.js from .nvmrc
-        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
-        with:
-          node-version-file: ".nvmrc"
           cache: "npm"
 
       - name: Install dependencies reproducibly (npm ci)
         run: npm ci
 
       - name: Apply Prisma migrations & synthetic seed on isolated CI database
+        env:
+          DEMO_SEED_DATABASE_URL: postgresql://mediserve_ci:mediserve_ci_password@127.0.0.1:5433/mediserve_test?schema=public
         run: |
+          export DEMO_ADMIN_PASSWORD="$(node -e "console.log(require('crypto').randomBytes(18).toString('base64url') + 'Aa1!')")"
           npx prisma generate
           npx prisma migrate deploy
           npx prisma migrate status
@@ -340,11 +333,6 @@ jobs:
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version-file: ".nvmrc"
-
-      - name: Setup Node.js from .nvmrc
-        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
-        with:
-          node-version-file: ".nvmrc"
           cache: "npm"
 
       - name: Install dependencies reproducibly (npm ci)
@@ -376,7 +364,15 @@ jobs:
           docker logs mediserve-ci-minio || true
           exit 1
 
+      - name: Generate ephemeral CI E2E demo password
+        run: |
+          PASS="$(node -e "console.log(require('crypto').randomBytes(18).toString('base64url') + 'Aa1!')")"
+          echo "::add-mask::$PASS"
+          echo "DEMO_ADMIN_PASSWORD=$PASS" >> "$GITHUB_ENV"
+
       - name: Migrate, seed synthetic catalogue & create E2E S3 buckets
+        env:
+          DEMO_SEED_DATABASE_URL: postgresql://mediserve_ci:mediserve_ci_password@127.0.0.1:5433/mediserve_e2e?schema=public
         run: |
           npx prisma generate
           npx prisma migrate deploy
