@@ -26,9 +26,11 @@ RUN apt-get update \
 # ------------------------------------------------------------------------------
 FROM base AS deps
 
-COPY package.json package-lock.json prisma.config.ts ./
-COPY src/lib/db-tls.mjs ./src/lib/db-tls.mjs
+COPY package.json package-lock.json ./
+COPY prisma.config.ts ./
 COPY prisma/schema.prisma ./prisma/schema.prisma
+COPY src/lib/db-tls.mjs ./src/lib/db-tls.mjs
+COPY src/lib/seed-config.mjs ./src/lib/seed-config.mjs
 
 # Package install scripts execute only allowlisted Prisma/esbuild setup (`allowScripts`)
 RUN --mount=type=cache,target=/root/.npm \
